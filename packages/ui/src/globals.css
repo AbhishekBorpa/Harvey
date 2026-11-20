@@ -1,0 +1,26 @@
+@import "./design/tokens.css";
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Tailwind preflight already resets button/svg/a. Re-declaring `border: 0`
+   here sets border-style:none after the utilities layer, which silently kills
+   every `border` utility on buttons. */

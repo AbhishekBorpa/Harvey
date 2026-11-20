@@ -1,0 +1,34 @@
+{
+  "name": "@harvey/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/server.ts",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@harvey/testing": "workspace:*",
+    "@types/node": "^22.0.0",
+    "eslint": "^8.57.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.0.0"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^8.0.0",
+    "@harvey/audit": "workspace:*",
+    "@harvey/db": "workspace:*",
+    "@harvey/identity": "workspace:*",
+    "@harvey/permissions": "workspace:*",
+    "@harvey/shared": "workspace:*",
+    "dotenv": "^18.0.10",
+    "drizzle-orm": "^0.33.0",
+    "fastify": "^4.28.0",
+    "fastify-plugin": "^4.5.1",
+    "zod": "^3.23.0"
+  }
+}

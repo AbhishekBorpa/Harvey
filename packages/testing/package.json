@@ -1,0 +1,26 @@
+{
+  "name": "@harvey/testing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@harvey/db": "workspace:*",
+    "drizzle-orm": "^0.33.0",
+    "pg": "^8.11.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "eslint": "^8.57.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.0.0"
+  }
+}

@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# builds
+.next/
+dist/
+out/
+*.tsbuildinfo
+
+# env
+.env
+.env.local
+.env.*.local
+
+# local data
+dump.rdb
+coverage/
+
+# macOS
+.DS_Store

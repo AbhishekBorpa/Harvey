@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "jsxFactory": "React.createElement",
+    "jsxFragmentFactory": "React.Fragment",
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "@harvey/shared": ["packages/shared/src/index.ts"],
+      "@harvey/ui": ["packages/ui/src/index.ts"],
+      "@harvey/db": ["packages/db/src/index.ts"],
+      "@harvey/permissions": ["packages/permissions/src/index.ts"],
+      "@harvey/audit": ["packages/audit/src/index.ts"],
+      "@harvey/identity": ["packages/identity/src/index.ts"]
+    }
+  }
+}

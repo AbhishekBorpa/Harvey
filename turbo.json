@@ -1,0 +1,16 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "pipeline": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "lib/**"]
+    },
+    "lint": {},
+    "test": {},
+    "dev": {
+      "cache": false
+    }
+  },
+  "globalEnv": ["DATABASE_URL", "REDIS_URL", "NEXTAUTH_SECRET"],
+  "globalProxy": ["PORT"]
+}

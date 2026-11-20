@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistant screen — missing state designs</title>
+<style>
+/* Tokens copied verbatim from packages/ui/src/design/tokens.css.
+   No new colours, fonts, radii or spacing values are introduced below. */
+:root{
+  --ink:#100F0C; --ink2:#524F49; --icon:#706D66; --meta:#706D66; --faint:#ADABA5;
+  --line:#ECEBE9; --fill:#F6F5F4; --card:#FAFAF9;
+  --blue:#3B7EA1; --green:#4E7D68; --amber:#A5762A; --red:#B23B3B;
+  --hover-dark:#26241F; --hover-ghost-bg:#FCFCFB; --hover-ghost-border:#E2E1DE;
+  --hover-card:#F4F3F1; --hover-tb:#EFEEEB; --sep:#DFDEDA; --chip-plain-bg:#F1F0EE;
+  --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --serif:"Signifier","Tiempos Text","Times New Roman",Times,serif;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 40px 64px;background:#fff;color:var(--ink);font-family:var(--sans);font-size:13.5px;line-height:1.4;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+svg{display:block}
+h1{font-family:var(--serif);font-size:26.5px;font-weight:400;margin:0 0 4px}
+h2{font-size:12.5px;font-weight:600;margin:0 0 4px}
+h3{font-size:11.5px;font-weight:600;color:var(--meta);margin:0 0 12px;letter-spacing:.01em}
+p{margin:0}
+.lead{color:var(--meta);margin-bottom:28px}
+section{margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-items:start}
+.cell{min-width:0}
+.cell .label{font-size:11.5px;color:var(--meta);margin-bottom:8px}
+.note{font-size:11.5px;color:var(--meta);margin-top:10px;line-height:1.5}
+.note code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink2)}
+
+/* ---- component base styles (identical to the live screen) ---- */
+.quick-btn{display:flex;align-items:center;gap:9px;height:39px;padding:0 12px 0 6px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13.5px;letter-spacing:-.005em;color:var(--ink2);width:100%}
+.quick-btn:hover{background:var(--hover-ghost-bg);border-color:var(--hover-ghost-border)}
+.qi{width:26px;height:26px;border-radius:6px;background:var(--fill);display:flex;align-items:center;justify-content:center;color:var(--blue);flex:0 0 26px}
+.tb{display:flex;align-items:center;gap:7px;height:28px;padding:0 8px;border-radius:6px;font-size:13px;letter-spacing:-.005em;color:var(--ink2);white-space:nowrap}
+.tb:hover{background:var(--hover-tb)}
+.ask{height:32px;padding:0 14px;border-radius:8px;background:var(--ink);color:#fff;font-size:13.5px}
+.ask:hover{background:var(--hover-dark)}
+.chip{display:flex;align-items:center;gap:8px;height:39px;padding:0 11.5px 0 2.5px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px;letter-spacing:-.005em;color:var(--ink2);white-space:nowrap}
+.chip:hover{background:var(--hover-ghost-bg);border-color:var(--hover-ghost-border)}
+.ci{width:29px;height:29px;border-radius:7px;background:var(--fill);display:flex;align-items:center;justify-content:center;flex:0 0 29px}
+.pill{display:flex;align-items:center;gap:8px;height:32px;padding:0 11px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:13.5px}
+.pill:hover{background:var(--hover-ghost-bg);border-color:var(--hover-ghost-border)}
+.card{height:111px;background:var(--card);border-radius:8px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;width:100%}
+.card:hover{background:var(--hover-card)}
+.card-title{font-size:13.5px;line-height:1.35;letter-spacing:-.005em;color:var(--ink)}
+.card-meta{display:flex;align-items:center;justify-content:space-between;color:var(--meta)}
+.card-meta .left{display:flex;align-items:center;gap:7px;font-size:12.5px;letter-spacing:-.005em}
+
+/* ---- proposed states ---- */
+.demo-hover{background:var(--hover-ghost-bg)!important;border-color:var(--hover-ghost-border)!important}
+.demo-hover.tb{background:var(--hover-tb)!important}
+.demo-hover.ask{background:var(--hover-dark)!important}
+.demo-hover.card{background:var(--hover-card)!important}
+.demo-active{background:var(--fill)!important;border-color:var(--line)!important}
+.demo-active.tb{background:var(--hover-tb)!important}
+.demo-active.ask{background:var(--hover-dark)!important}
+.demo-active.card{background:var(--fill)!important}
+.demo-focus{outline:2px solid var(--blue);outline-offset:2px}
+.demo-disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
+.demo-disabled.ask{background:var(--faint)!important;color:#fff!important;opacity:1;cursor:not-allowed;pointer-events:none}
+
+/* ---- empty ---- */
+.empty{padding:24px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.empty .line{color:var(--ink2);margin-bottom:10px}
+.empty .action{color:var(--blue);font-size:13px}
+.empty .action:hover{color:var(--ink)}
+
+/* ---- loading ---- */
+.spinner{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--ink2);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-row{display:flex;align-items:center;gap:8px;height:32px;color:var(--meta)}
+.skel{background:var(--fill);border-radius:4px;height:11px;animation:pulse 1.2s ease-in-out infinite}
+.skel.w60{width:60%}.skel.w35{width:35%}
+@keyframes pulse{50%{opacity:.55}}
+.ask-loading{display:flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:8px;background:var(--ink);color:#fff;font-size:13.5px;opacity:.9}
+
+/* ---- error ---- */
+.error{border:1px solid var(--red);border-radius:8px;background:var(--card);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.error .msg{color:var(--red);font-size:13px}
+.error .retry{color:var(--red);font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
+.field-error{border:1px solid var(--red)!important;border-radius:8px}
+.field-error-label{color:var(--red);font-size:11.5px;margin-top:6px}
+
+/* ---- overflow ---- */
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.clamp1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.overflow-card{height:111px;width:226px;background:var(--card);border-radius:8px;padding:16px;display:flex;flex-direction:column;justify-content:space-between}
+.overflow-chip{max-width:150px}
+.overflow-nav{width:204px;border:1px solid var(--line);border-radius:6px;padding:0 10px;height:35.5px;display:flex;align-items:center;color:var(--ink2);font-size:13.5px}
+
+/* ---- list / pagination ---- */
+.list{width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.list .head{height:38px;display:flex;align-items:center;padding:0 12px;background:var(--fill);color:var(--meta);font-size:11.5px;font-weight:600}
+.list .row{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-top:1px solid var(--line);font-size:13.5px}
+.list .row span:last-child{color:var(--meta);font-size:11.5px}
+.list .foot{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-top:1px solid var(--line)}
+.load-more{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:12.5px;color:var(--ink2)}
+.load-more:hover{background:var(--hover-ghost-bg);border-color:var(--hover-ghost-border)}
+.count{color:var(--meta);font-size:11.5px}
+</style>
+</head>
+<body>
+
+<h1>Assistant screen — missing state designs</h1>
+<p class="lead">Every value below comes from <code>packages/ui/src/design/tokens.css</code>. No new colours, fonts, radii, spacing values or illustrations. This is a design preview only — nothing here is wired into the app yet.</p>
+
+<section>
+  <h2>1 · Interactive states</h2>
+  <h3>Default / hover / active / focus / disabled — same tokens, no new greens or greys</h3>
+  <div class="grid">
+    <div class="cell"><div class="label">Quick button · default</div><button class="quick-btn"><span class="qi"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.3" y="2.6" width="11.4" height="10.8" rx="1.9"/><path d="M2.3 6.5h11.4M6.7 6.5v6.9"/></svg></span>Create review table</button></div>
+    <div class="cell"><div class="label">Quick button · hover</div><button class="quick-btn demo-hover"><span class="qi"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.3" y="2.6" width="11.4" height="10.8" rx="1.9"/><path d="M2.3 6.5h11.4M6.7 6.5v6.9"/></svg></span>Create review table</button></div>
+    <div class="cell"><div class="label">Quick button · active</div><button class="quick-btn demo-active"><span class="qi"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.3" y="2.6" width="11.4" height="10.8" rx="1.9"/><path d="M2.3 6.5h11.4M6.7 6.5v6.9"/></svg></span>Create review table</button></div>
+    <div class="cell"><div class="label">Quick button · focus</div><button class="quick-btn demo-focus"><span class="qi"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.3" y="2.6" width="11.4" height="10.8" rx="1.9"/><path d="M2.3 6.5h11.4M6.7 6.5v6.9"/></svg></span>Create review table</button></div>
+    <div class="cell"><div class="label">Quick button · disabled</div><button class="quick-btn demo-disabled"><span class="qi"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.3" y="2.6" width="11.4" height="10.8" rx="1.9"/><path d="M2.3 6.5h11.4M6.7 6.5v6.9"/></svg></span>Create review table</button></div>
+  </div>
+  <div class="grid" style="margin-top:18px">
+    <div class="cell"><div class="label">Toolbar · default</div><button class="tb">Files and sources</button></div>
+    <div class="cell"><div class="label">Toolbar · hover</div><button class="tb demo-hover">Files and sources</button></div>
+    <div class="cell"><div class="label">Toolbar · active</div><button class="tb demo-active">Files and sources</button></div>
+    <div class="cell"><div class="label">Toolbar · focus</div><button class="tb demo-focus">Files and sources</button></div>
+    <div class="cell"><div class="label">Toolbar · disabled</div><button class="tb demo-disabled">Files and sources</button></div>
+  </div>
+  <div class="grid" style="margin-top:18px">
+    <div class="cell"><div class="label">Ask Harvey · default</div><button class="ask">Ask Harvey</button></div>
+    <div class="cell"><div class="label">Ask Harvey · hover</div><button class="ask demo-hover">Ask Harvey</button></div>
+    <div class="cell"><div class="label">Ask Harvey · active</div><button class="ask demo-active">Ask Harvey</button></div>
+    <div class="cell"><div class="label">Ask Harvey · focus</div><button class="ask demo-focus">Ask Harvey</button></div>
+    <div class="cell"><div class="label">Ask Harvey · disabled</div><button class="ask demo-disabled">Ask Harvey</button></div>
+  </div>
+  <div class="grid" style="margin-top:18px">
+    <div class="cell"><div class="label">Chip · default</div><button class="chip"><span class="ci"></span>Web search</button></div>
+    <div class="cell"><div class="label">Chip · hover</div><button class="chip demo-hover"><span class="ci"></span>Web search</button></div>
+    <div class="cell"><div class="label">Chip · active</div><button class="chip demo-active"><span class="ci"></span>Web search</button></div>
+    <div class="cell"><div class="label">Chip · focus</div><button class="chip demo-focus"><span class="ci"></span>Web search</button></div>
+    <div class="cell"><div class="label">Chip · disabled</div><button class="chip demo-disabled"><span class="ci"></span>Web search</button></div>
+  </div>
+  <p class="note">Active: <code>--fill</code> for outline buttons and cards, <code>--hover-dark</code> for the dark button, <code>--hover-tb</code> for toolbar. Disabled: <code>opacity:.45</code> for outline elements; the dark button uses <code>--faint</code> at full opacity so its label stays legible. Focus: 2px <code>--blue</code> outline, 2px offset (already implemented).</p>
+</section>
+
+<section>
+  <h2>2 · Empty states</h2>
+  <h3>One line of text + one action. No illustration.</h3>
+  <div class="empty">
+    <p class="line">No recommended workflows yet.</p>
+    <button class="action">Browse all workflows</button>
+  </div>
+  <div class="empty" style="border-top:0;margin-top:20px">
+    <p class="line">No sources connected to this workspace.</p>
+    <button class="action">Add a source</button>
+  </div>
+  <p class="note">Meta line uses <code>--ink2</code>; the single action uses <code>--blue</code> (the only non-neutral accent permitted for links). Text only, no icon block, no centred illustration.</p>
+</section>
+
+<section>
+  <h2>3 · Loading states</h2>
+  <h3>Never a bare spinner — always a label (brief: no spinner over 200ms without a progress label)</h3>
+  <div class="grid">
+    <div class="cell">
+      <div class="label">Ask Harvey · submitting</div>
+      <div class="ask-loading"><span class="spinner"></span>Asking Harvey…</div>
+    </div>
+    <div class="cell">
+      <div class="label">Tool strip · resolving sources</div>
+      <div class="loading-row"><span class="spinner"></span>Retrieving sources…</div>
+    </div>
+    <div class="cell">
+      <div class="label">Workflow cards · skeleton</div>
+      <div class="card" style="gap:10px"><div class="skel w60"></div><div class="skel w35"></div></div>
+    </div>
+    <div class="cell">
+      <div class="label">Inline list · loading</div>
+      <div class="loading-row"><span class="spinner"></span>Loading workflows…</div>
+    </div>
+    <div class="cell">
+      <div class="label">Progress label + determinate state</div>
+      <div class="loading-row"><span class="spinner"></span>Reading 3 of 12 documents…</div>
+    </div>
+  </div>
+  <p class="note">Spinner track <code>--line</code>, head <code>--ink2</code> (no new colour). Skeleton blocks use <code>--fill</code> with an opacity pulse — no shimmer gradient, because that would introduce a colour. Skeleton keeps the real card geometry (111px, 8px radius, 16px padding).</p>
+</section>
+
+<section>
+  <h2>4 · Error states</h2>
+  <h3>Say what failed, give one recovery action. Never imply a fact we don't have.</h3>
+  <div class="grid">
+    <div class="cell" style="grid-column:span 2">
+      <div class="label">Composer · request failed (inline, non-blocking)</div>
+      <div class="error"><span class="msg">Couldn't reach Harvey. Your question wasn't sent.</span><button class="retry">Retry</button></div>
+    </div>
+    <div class="cell" style="grid-column:span 2">
+      <div class="label">Composer · field error</div>
+      <div style="border:1px solid var(--line);border-radius:8px;background:var(--fill);height:95px;padding:12px" class="field-error"><textarea style="border:0;background:none;resize:none;outline:none;width:100%;height:100%;font:inherit;color:var(--ink)" placeholder="Ask Harvey anything..."></textarea></div>
+      <p class="field-error-label">Enter a question before asking Harvey.</p>
+    </div>
+    <div class="cell">
+      <div class="label">Inline · no permitted sources (fail closed)</div>
+      <div class="error"><span class="msg">No documents in your permitted matters.</span></div>
+    </div>
+  </div>
+  <p class="note">Error text and 1px border use <code>--red</code>; surface remains <code>--card</code>/<code>--fill</code>. No red fill. The permission case states the absence plainly rather than exposing counts from matters the caller can't see.</p>
+</section>
+
+<section>
+  <h2>5 · Long-text overflow</h2>
+  <h3>Truncate, never wrap into a new rhythm. Full value available on hover via <code>title</code>.</h3>
+  <div class="grid">
+    <div class="cell">
+      <div class="label">Workflow card title · 2 lines max</div>
+      <div class="overflow-card"><span class="card-title clamp2">Extract terms from stock purchase agreements and related ancillary documentation</span><span class="card-meta"><span class="left">Output · 2 steps</span></span></div>
+    </div>
+    <div class="cell">
+      <div class="label">Source chip · single line, ellipsis</div>
+      <button class="chip overflow-chip"><span class="ci"></span><span class="clamp1">Casablanca Master Agreements</span></button>
+    </div>
+    <div class="cell">
+      <div class="label">Sidebar matter · single line, ellipsis</div>
+      <div class="overflow-nav"><span class="clamp1">Statements (A&amp;W) — FY26 quarterly review pack</span></div>
+    </div>
+  </div>
+  <p class="note">Card keeps its exact 111px height so the grid never shifts. <code>-webkit-line-clamp:2</code> on the title; <code>text-overflow:ellipsis</code> on chips and nav children. No resize, no scrollbar inside cards.</p>
+</section>
+
+<section>
+  <h2>6 · 200-item list / pagination</h2>
+  <h3>Used by “View all”. 46px rows, 38px header, hairline dividers, no zebra striping.</h3>
+  <div class="list">
+    <div class="head"><span style="flex:1">Workflow</span><span style="width:120px">Kind</span><span style="width:80px">Steps</span><span style="width:80px">Owner</span></div>
+    <div class="row"><span style="flex:1">Draft a client alert</span><span style="width:120px">Draft</span><span style="width:80px">5</span><span style="width:80px">5</span></div>
+    <div class="row"><span style="flex:1">Generate post-closing timeline</span><span style="width:120px">Output</span><span style="width:80px">2</span><span style="width:80px">3</span></div>
+    <div class="row"><span style="flex:1">Extract chronology of key events</span><span style="width:120px">Review</span><span style="width:80px">2</span><span style="width:80px">2</span></div>
+    <div class="row"><span style="flex:1">Extract terms from stock purchase agreements</span><span style="width:120px">Output</span><span style="width:80px">2</span><span style="width:80px">4</span></div>
+    <div class="foot"><span class="count">Showing 4 of 200</span><button class="load-more">Load more</button></div>
+  </div>
+  <p class="note">Rows and header use the brief's table metrics exactly. Cursor pagination (<code>?cursor=&amp;limit=</code>) with “Load more” rather than numbered pages. The count is the caller's permitted count only, never a global total.</p>
+</section>
+
+</body>
+</html>

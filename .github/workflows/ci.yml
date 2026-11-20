@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  typecheck-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: harvey
+          POSTGRES_USER: harvey
+          POSTGRES_PASSWORD: harvey
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U harvey -d harvey"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://harvey:harvey@localhost:5432/harvey
+      REDIS_URL: redis://localhost:6379
+      NEXTAUTH_SECRET: ci-secret-ci-secret-ci-secret-1234
+      TEST_DATABASE_URL: postgresql://harvey:harvey@localhost:5432/harvey_test
+      TEST_ADMIN_DATABASE_URL: postgresql://harvey:harvey@localhost:5432/harvey
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Apply migrations
+        run: pnpm db:migrate
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test

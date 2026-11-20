@@ -1,0 +1,16 @@
+{
+  "name": "harvey",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "db:migrate": "pnpm --filter @harvey/db migrate",
+    "db:seed": "pnpm --filter @harvey/db seed"
+  }
+}
