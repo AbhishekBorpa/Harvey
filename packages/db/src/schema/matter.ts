@@ -17,6 +17,15 @@ export const matter = pgTable("matter", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
+export const matterWall = pgTable("matter_wall", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  matterId: uuid("matter_id").references(() => matter.id).notNull(),
+  principalType: text("principal_type").notNull(), // user | group
+  principalId: uuid("principal_id").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const matterAcl = pgTable("matter_acl", {
   id: uuid("id").primaryKey().defaultRandom(),
   matterId: uuid("matter_id")

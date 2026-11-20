@@ -3,22 +3,14 @@
 import { useState } from "react";
 import { Button, Dialog } from "@harvey/ui";
 import { Notice } from "@/components/notice";
-import { routingRules, tenants } from "@/lib/fixtures";
-import { formatDate } from "@/lib/format";
 import type { RoutingRule } from "@/lib/types";
 
-export function RoutingTable() {
-  const [rules, setRules] = useState(routingRules);
+export function RoutingTable({ initialRules = [] }: { initialRules?: RoutingRule[] }) {
+  const [rules, setRules] = useState(initialRules);
   const [editing, setEditing] = useState<RoutingRule | null>(null);
   const [chain, setChain] = useState("");
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
-
-  const overrides = tenants.flatMap((tenant) =>
-    tenant.overrides
-      .filter((override) => override.key.startsWith("models."))
-      .map((override) => ({ tenant, override })),
-  );
 
   function open(rule: RoutingRule) {
     setEditing(rule);
@@ -60,8 +52,8 @@ export function RoutingTable() {
                     ))}
                   </span>
                 </td>
-                <td className="ad-td">{rule.updatedBy}</td>
-                <td className="ad-td">{formatDate(rule.updatedAt)}</td>
+                <td className="ad-td">Owner console</td>
+                <td className="ad-td">Live</td>
                 <td className="ad-td">
                   <button type="button" onClick={() => open(rule)} className="ad-link text-[12px]">
                     Edit
@@ -72,38 +64,6 @@ export function RoutingTable() {
           </tbody>
         </table>
       </div>
-
-      <h2 className="ad-section-head">Per-tenant overrides</h2>
-      {overrides.length === 0 ? (
-        <div className="rounded-10 border border-line bg-card p-16 text-[12.5px] text-ink2">
-          No model overrides on any tenant.
-        </div>
-      ) : (
-        <div className="ad-table-wrap">
-          <table className="ad-table">
-            <thead>
-              <tr>
-                <th className="ad-th">Tenant</th>
-                <th className="ad-th">Key</th>
-                <th className="ad-th">Value</th>
-                <th className="ad-th">Reason</th>
-                <th className="ad-th">Expires</th>
-              </tr>
-            </thead>
-            <tbody>
-              {overrides.map(({ tenant, override }) => (
-                <tr className="ad-tr" key={override.id}>
-                  <td className="ad-td"><span className="ad-identity">{tenant.name}</span></td>
-                  <td className="ad-td"><span className="ad-code">{override.key}</span></td>
-                  <td className="ad-td">{override.value}</td>
-                  <td className="ad-td">{override.reason}</td>
-                  <td className="ad-td">{formatDate(override.expiresAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
 
       <Dialog
         open={editing !== null}

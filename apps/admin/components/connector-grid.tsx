@@ -8,7 +8,6 @@ import { Notice } from "@/components/notice";
 import { OverflowMenu } from "@/components/overflow-menu";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { StatusPill } from "@/components/status-pill";
-import { connectors as seed } from "@/lib/fixtures";
 import { formatDateTime } from "@/lib/format";
 import type { Connector } from "@/lib/types";
 
@@ -18,8 +17,8 @@ const statusTone = {
   disabled: { label: "Disabled", tone: "red" as const },
 };
 
-export function ConnectorGrid() {
-  const [rows, setRows] = useState(seed);
+export function ConnectorGrid({ initialRows = [] }: { initialRows?: Connector[] }) {
+  const [rows, setRows] = useState(initialRows);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [disableTarget, setDisableTarget] = useState<Connector | null>(null);

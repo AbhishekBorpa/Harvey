@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Button, Dialog } from "@harvey/ui";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { StatusPill, TenantStatusPill } from "@/components/status-pill";
-import { adminAudit, entitlementRows, limitRows } from "@/lib/fixtures";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import type { Tenant } from "@/lib/types";
 
@@ -52,10 +51,8 @@ export function TenantDetail({ tenant }: { tenant: Tenant }) {
     window.setTimeout(() => setNotice(null), 4000);
   }
 
-  const planLimit = (key: string) =>
-    limitRows.find((row) => row.key === key)?.values[tenant.plan] ?? "—";
-
-  const tenantEvents = adminAudit.filter((event) => event.tenantId === tenant.id);
+  const planLimit = (_key: string) => "Not configured";
+  const tenantEvents: Array<{ id: string; action: string; actor: string; reason: string; traceId: string; createdAt: string }> = [];
   const usagePercent = tenant.spendCapUsd
     ? Math.min(100, Math.round((tenant.spend30dUsd / tenant.spendCapUsd) * 100))
     : 0;
@@ -154,16 +151,9 @@ export function TenantDetail({ tenant }: { tenant: Tenant }) {
                 </tr>
               </thead>
               <tbody>
-                {entitlementRows
-                  .filter((row) => row.values[tenant.plan] !== "No")
-                  .map((row) => (
-                    <tr className="ad-tr" key={row.key}>
-                      <td className="ad-td"><span className="ad-identity">{row.label}</span></td>
-                      <td className="ad-td"><span className="ad-code">{row.key}</span></td>
-                      <td className="ad-td">{row.values[tenant.plan]}</td>
-                      <td className="ad-td">Plan</td>
-                    </tr>
-                  ))}
+                <tr className="ad-tr">
+                  <td className="ad-td" colSpan={4}>Load plan entitlements from the plans page.</td>
+                </tr>
               </tbody>
             </table>
           </div>

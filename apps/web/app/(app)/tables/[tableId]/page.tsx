@@ -2,28 +2,42 @@
 
 import * as React from "react";
 
-const rows = [
-  ["SEC_Filing_10-K_2023.pdf", "The document does not outline negotiation as…", "indet", "The document does not outline negotiation as…", "The document does not outline negotiation a…"],
-  ["Construction Dispute Resolution_2023.pdf", "The building company McNaulty and Sons, an…", "disputed", "The dialogue and decisions by both parties to r…", "The document does not outline negotiation a…"],
-  ["Commercial Lease Agreement Dispute.pdf", "The lessor, Greenfield Properties, and the lesse…", "resolved", "The parties engaged in negotiations that led to…", "Negotiation was a key component, allowing t…"],
-  ["Intellectual Property Rights Agreement.pdf", "The claimant, Lisa Tran, and the defendant, Inn…", "disputed", "The parties failed to reach an agreeable resolut…", "The agreement lacked clear negotiation guid…"],
-  ["Family Business Partnership Dispute.pdf", "The partners, Mark and Susan Thompson", "resolved", "The parties reached an amicable agreement…", "Negotiation was essential in this case, facilit…"],
-  ["Real Estate Sale Dispute.pdf", "The buyer, Emily Carter, and the seller, John S…", "resolved", "Despite initial negotiations, the buyer found dis…", "The case illustrates a breakdown in negotiati…"],
-  ["Merger Agreement Dispute.pdf", "The companies, Tech Innovations Inc. and Futu…", "indet", "Through extensive negotiations, both compani…", "Successful negotiation allowed both firms to…"],
-];
-
-const statusStyles: Record<string, { bg: string; border: string; color: string }> = {
-  indet: { bg: "bg-white", border: "border-[#E2E1DE]", color: "text-[#4A4746]" },
-  disputed: { bg: "bg-[#FDF3F4]", border: "border-[#F7E3E6]", color: "text-[#A8565F]" },
-  resolved: { bg: "bg-[#F2F7F3]", border: "border-[#E1EDE5]", color: "text-[#4E7D68]" },
-};
-
-export default function ReviewTablePage() {
+export default function ReviewTablePage({ params }: { params: Promise<{ tableId: string }> }) {
+  const resolved = React.use(params);
+  const tableId = resolved.tableId;
+  const [title, setTitle] = React.useState("Review table");
+  const [tableRows, setTableRows] = React.useState<Array<Record<string, unknown>>>([]);
+  const [tableColumns, setTableColumns] = React.useState<Array<{ name?: string }>>([]);
+  React.useEffect(() => {
+    fetch(`/api/review-tables/${tableId}`, { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message || "Failed");
+        setTitle(data.table?.name ?? "Review table");
+        setTableColumns(Array.isArray(data.table?.columns) ? data.table.columns : []);
+        setTableRows(Array.isArray(data.table?.rows) ? data.table.rows : []);
+      })
+      .catch(() => {});
+  }, [tableId]);
   return (
     <div className="connector-rail sheet fixed inset-0 z-50 flex flex-col overflow-hidden">
       <div className="topbar flex-shrink-0 h-[50px] flex items-center gap-10 px-20">
-        <span className="title text-[12.5px] font-serif font-normal text-ink2">Credit Agreements &amp; Amendments</span>
-        <button className="icon-btn w-[22px] h-[22px] rounded-6 flex items-center justify-center text-rail-icon hover:bg-[#1C1A18] hover:text-[#DEDCDB]" aria-label="Rename">
+        <span className="title text-[12.5px] font-serif font-normal text-ink2">{title}</span>
+        <button
+          onClick={async () => {
+            const nextTitle = window.prompt("Rename review table", title);
+            if (!nextTitle?.trim()) return;
+            await fetch(`/api/review-tables/${tableId}`, {
+              method: "PATCH",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: nextTitle.trim() }),
+            });
+            setTitle(nextTitle.trim());
+          }}
+          className="icon-btn w-[22px] h-[22px] rounded-6 flex items-center justify-center text-rail-icon hover:bg-[#1C1A18] hover:text-[#DEDCDB]"
+          aria-label="Rename"
+        >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17z" /></svg>
         </button>
         <span className="spacer flex-1" />
@@ -73,7 +87,7 @@ export default function ReviewTablePage() {
           <thead>
             <tr>
               <th className="numcell w-[41px] sticky top-0 z-2 bg-white h-[42px] px-16 text-left text-[10.5px] font-normal text-head vertical-align-middle whitespace-nowrap border-t border-line border-b border-line"><span className="chk w-[13px] h-[13px] border border-[#D9D8D5] rounded-4 inline-block vertical-align-middle" /></th>
-              {["File", "Agreement Parties", "Force Majeure Cla…", "Concise Summary", "Date of execution"].map((col) => (
+              {["File", ...(tableColumns.map((column) => column.name ?? "Column"))].map((col) => (
                 <th key={col} className="sticky top-0 z-2 bg-white h-[42px] px-16 text-left text-[10.5px] font-normal text-head vertical-align-middle whitespace-nowrap border-t border-line border-b border-line border-l-[#F0F0F0]">
                   <div className="cellhead flex items-center gap-7">
                     <span className="lbl overflow-hidden text-overflow-ellipsis">{col}</span>
@@ -88,21 +102,27 @@ export default function ReviewTablePage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, i) => {
-              const s = statusStyles[row[2]];
+            {tableRows.length === 0 ? (
+              <tr>
+                <td className="h-[80px] border-b border-[#EDEDED] px-16 text-[12px] text-meta" colSpan={Math.max(1, tableColumns.length + 1)}>
+                  No review rows yet. Add documents or run extraction to populate this table.
+                </td>
+              </tr>
+            ) : tableRows.map((row, i) => {
+              const documentId = typeof row["documentId"] === "string" ? row["documentId"] : "";
               return (
-                <tr key={row[0]} className="hover:bg-[#FCFCFB]">
-                  <td className="num text-center text-muted text-[9.5px] p-0 h-[35.5px] px-11 border-b border-[#EDEDED] whitespace-nowrap overflow-hidden text-overflow-ellipsis vertical-align-middle">{i + 1}</td>
-                  <td className="filecell pl-6 pr-8 h-[35.5px] px-11 border-b border-[#EDEDED] whitespace-nowrap overflow-hidden text-overflow-ellipsis vertical-align-middle">
-                    <div className="fcell flex items-center gap-7 min-w-0">
-                      <span className="pdf w-[16px] h-[16px] shrink-0 rounded-4 bg-chip-pdf flex items-center justify-center"><svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="#B0303F"><path d="M12.1 2.8 18.9 21h-4.2l-1.3-3.9h-4.1L8 21H3.8L10.3 2.8zm-.1 5.6-1.3 4.6h2.6z" /></svg></span>
-                      <span className="fname overflow-hidden text-overflow-ellipsis whitespace-nowrap">{row[0]}</span>
-                    </div>
-                  </td>
-                  <td className="h-[35.5px] px-11 border-b border-[#EDEDED] text-[10.5px] text-cell whitespace-nowrap overflow-hidden text-overflow-ellipsis vertical-align-middle">{row[1]}</td>
-                  <td className="h-[35.5px] px-11 border-b border-[#EDEDED] text-[10.5px] text-cell whitespace-nowrap overflow-hidden text-overflow-ellipsis vertical-align-middle"><span className={`badge inline-flex items-center h-[17px] px-6 rounded-5 border-[1px] font-sans text-[9.5px] font-medium tracking-[-0.004em] ${s.bg} ${s.border} ${s.color}`}>{row[2] === "indet" ? "Indeterminate" : row[2] === "disputed" ? "Disputed" : "Resolved"}</span></td>
-                  <td className="h-[35.5px] px-11 border-b border-[#EDEDED] text-[10.5px] text-cell whitespace-nowrap overflow-hidden text-overflow-ellipsis vertical-align-middle">{row[3]}</td>
-                  <td className="h-[35.5px] px-11 border-b border-[#EDEDED] text-[10.5px] text-cell whitespace-nowrap overflow-hidden text-overflow-ellipsis vertical-align-middle">{row[4]}</td>
+                <tr key={documentId || i} className="hover:bg-[#FCFCFB]">
+                  <td className="num text-center text-muted text-[9.5px] p-0 h-[35.5px] px-11 border-b border-[#EDEDED]">{i + 1}</td>
+                  <td className="h-[35.5px] px-11 border-b border-[#EDEDED] text-[10.5px] text-cell">{documentId}</td>
+                  {tableColumns.map((column, columnIndex) => {
+                    const key = column.name ?? `column_${columnIndex}`;
+                    const value = row[key];
+                    return (
+                      <td key={key} className="h-[35.5px] px-11 border-b border-[#EDEDED] text-[10.5px] text-cell">
+                        {typeof value === "string" || typeof value === "number" ? String(value) : "—"}
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}

@@ -19,8 +19,11 @@
   "dependencies": {
     "@harvey/audit": "workspace:*",
     "@harvey/db": "workspace:*",
+    "@harvey/models": "workspace:*",
     "@harvey/shared": "workspace:*",
     "bullmq": "^5.0.0",
+    "dotenv": "^18.0.10",
+    "drizzle-orm": "^0.33.0",
     "ioredis": "^5.3.0"
   }
 }

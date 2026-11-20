@@ -13,6 +13,9 @@ const steps = [
 ];
 
 export default function AgentNewPage() {
+  const [name, setName] = React.useState("");
+  const [description, setDescription] = React.useState("");
+  const [status, setStatus] = React.useState<string | null>(null);
   const [instructions, setInstructions] = React.useState(
     `You are a diligence associate preparing a first-pass summary for the deal team.
 
@@ -24,6 +27,26 @@ export default function AgentNewPage() {
 
 If a document cannot be read, list it under "Not reviewed" with the reason. Do not guess.`
   );
+
+  const publishAgent = async () => {
+    if (!name.trim() || !instructions.trim()) {
+      setStatus("Name and instructions are required.");
+      return;
+    }
+    setStatus("Publishing…");
+    const response = await fetch("/api/agents", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({
+        name: name.trim(),
+        instructions: instructions.trim(),
+        config: { description: description.trim(), status: "published" },
+      }),
+    });
+    const data = await response.json();
+    setStatus(response.ok ? "Agent published" : data.error?.message ?? "Publish failed");
+  };
 
   return (
     <div className="work flex h-screen overflow-hidden">
@@ -46,7 +69,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
           <Button variant="ghost" size="sm" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
             Test run
           </Button>
-          <Button variant="dark" size="sm" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium">
+          <Button variant="dark" size="sm" onClick={publishAgent} className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium">
             Publish
           </Button>
         </div>
@@ -79,18 +102,19 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
 
         <div className="form flex-1 min-w-0 overflow-y-auto p-[26px]_[30px]_[40px]">
           <h2 className="m-0 text-[16px] font-semibold tracking-[-0.012em]">Instructions</h2>
+          {status && <p className="mt-8 mb-12 text-[12px] text-meta">{status}</p>}
           <p className="sub mt-6 mb-22 text-[12.5px] text-meta">
             Tell the agent what to do, what to read and what to return. Keep it specific.
           </p>
 
           <div className="field mb-18">
             <label htmlFor="name" className="block text-[12px] font-medium text-ink2 mb-6">Agent name</label>
-            <input id="name" className="inp w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none" />
+            <input id="name" value={name} onChange={(event) => setName(event.target.value)} className="inp w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none" />
           </div>
 
           <div className="field mb-18">
             <label htmlFor="desc" className="block text-[12px] font-medium text-ink2 mb-6">Description</label>
-            <input id="desc" className="inp w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none" />
+            <input id="desc" value={description} onChange={(event) => setDescription(event.target.value)} className="inp w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none" />
           </div>
 
           <div className="field mb-18">

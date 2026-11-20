@@ -6,21 +6,17 @@ import { Notice } from "@/components/notice";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { StatusPill } from "@/components/status-pill";
 import { ToggleSwitch } from "@/components/toggle-switch";
-import { tenants } from "@/lib/fixtures";
 import { formatDateTime } from "@/lib/format";
-import type { Connector } from "@/lib/types";
+import type { Connector, Tenant } from "@/lib/types";
 
 type Pending =
   | { kind: "toggle"; tenantId: string; tenantName: string; enable: boolean }
   | { kind: "credentials" }
   | null;
 
-export function ConnectorDetail({ connector }: { connector: Connector }) {
-  const [enabled, setEnabled] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(tenants.map((tenant) => [
-      tenant.id,
-      tenant.connectors.some((item) => item.name === connector.name),
-    ])),
+export function ConnectorDetail({ connector, initialTenants = [] }: { connector: Connector; initialTenants?: Tenant[] }) {
+  const [enabled, setEnabled] = useState<Record<string, boolean>>(
+    Object.fromEntries(initialTenants.map((tenant) => [tenant.id, false]))
   );
   const [pending, setPending] = useState<Pending>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -81,7 +77,7 @@ export function ConnectorDetail({ connector }: { connector: Connector }) {
                 </tr>
               </thead>
               <tbody>
-                {tenants.map((tenant) => (
+                {initialTenants.map((tenant) => (
                   <tr className="ad-tr" key={tenant.id}>
                     <td className="ad-td"><span className="ad-identity">{tenant.name}</span></td>
                     <td className="ad-td">{tenant.plan}</td>

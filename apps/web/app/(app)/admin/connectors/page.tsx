@@ -2,62 +2,68 @@
 
 import * as React from "react";
 
-const connectors = [
-  { name: "iManage", type: "API + MCP", status: "connected" as const, lastSynced: "2h ago" },
-  { name: "SharePoint", type: "API", status: "connected" as const, lastSynced: "45m ago" },
-  { name: "NetDocuments", type: "API", status: "disconnected" as const, lastSynced: "—" },
-  { name: "Google Drive", type: "API", status: "connected" as const, lastSynced: "3d ago" },
-];
+type C = { id: string; name: string; kind: string; enabled: boolean; health: string; authorisedUsers: string | null };
 
 export default function AdminConnectorsPage() {
+  const [conns, setConns] = React.useState<C[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const load = React.useCallback(() => {
+    setLoading(true);
+    fetch("/api/admin/connectors", { credentials: "include" })
+      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || "Failed"); setConns(d.connectors ?? []); })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  React.useEffect(() => { load(); }, [load]);
+
+  const toggle = async (c: C) => {
+    await fetch(`/api/admin/connectors/${c.id}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: !c.enabled }),
+    });
+    load();
+  };
+
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">
       <div className="head flex items-flex-start gap-20">
         <div>
-          <h1 className="m-0 text-[26.5px] font-semibold tracking-[-0.022em] leading-[1.2] text-ink">
-            Connectors
-          </h1>
-          <p className="mt-8 text-[13.5px] tracking-[-0.005em] text-meta">
-            Enable document sources for your workspace
-          </p>
-        </div>
-        <div className="hacts ml-auto flex items-center gap-8">
-          <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta w-[260px] max-w-full">
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-              <circle cx="7.1" cy="7.1" r="4.4" />
-              <path d="M10.4 10.4 13.2 13.2" />
-            </svg>
-            <input type="text" placeholder="Search connectors" aria-label="Search connectors" className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink" />
-          </label>
+          <h1 className="m-0 text-[26.5px] font-semibold tracking-[-0.022em] leading-[1.2] text-ink">Connectors</h1>
+          <p className="mt-8 text-[13.5px] tracking-[-0.005em] text-meta">What Harvey can reach, who authorised it, and what is broken.</p>
         </div>
       </div>
 
-      <div className="tablewrap border border-line rounded-10 overflow-hidden mt-34">
-        <div className="thead grid grid-cols-[26px_2fr_1.5fr_1fr_1fr_26px] items-center gap-12 px-[14px] h-[38px] bg-card border-b border-line text-[11px] text-faint font-medium">
-          <span></span>
-          <span>Connector</span>
-          <span>Type</span>
-          <span>Status</span>
-          <span>Last synced</span>
-          <span></span>
+      {loading && <p className="mt-24 text-[13.5px] text-meta">Loading connectors…</p>}
+      {error && <p className="mt-24 text-[13.5px] text-red">{error}</p>}
+
+      {!loading && !error && (
+        <div className="border border-line rounded-10 overflow-hidden mt-24">
+          <table className="w-full border-collapse">
+            <thead className="bg-card">
+              <tr>{["Connector", "Kind", "Enabled", "Authorised", "Health", ""].map((h) => <th key={h} className="text-left text-[10.5px] font-medium tracking-[0.03em] uppercase text-faint px-16 py-[9px] border-b border-line">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {conns.map((c) => (
+                <tr key={c.id} className="hover:bg-[#FCFCFB]">
+                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><b className="text-ink font-medium">{c.name}</b></td>
+                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{c.kind}</td>
+                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]">
+                    <button onClick={() => toggle(c)} className={`inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border ${c.enabled ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-white border-line2 text-meta"}`}><i className={`w-[5px] h-[5px] rounded-full ${c.enabled ? "bg-green" : "bg-[#B7B5B0]"}`} />{c.enabled ? "On" : "Off"}</button>
+                  </td>
+                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{c.authorisedUsers ?? "—"}</td>
+                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{c.health}</td>
+                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><button className="text-[11.5px] text-meta hover:text-ink hover:underline">Manage</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        {connectors.map((c) => (
-          <div key={c.name} className="drow grid grid-cols-[26px_2fr_1.5fr_1fr_1fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 cursor-pointer hover:bg-[#FCFCFB]">
-            <span className="chk w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 block" />
-            <span className="dname flex items-center gap-9 text-ink whitespace-nowrap overflow-hidden text-overflow-ellipsis">{c.name}</span>
-            <span className="ty text-meta text-[12px]">{c.type}</span>
-            <span className={`st ${c.status === "connected" ? "text-[#4E7D68]" : "text-[#B23B3B]"}`}>{c.status === "connected" ? "Connected" : "Disconnected"}</span>
-            <span className="ls text-meta text-[12px]">{c.lastSynced}</span>
-            <button className="dots w-[24px] h-[24px] rounded-6 flex items-center justify-center text-faint hover:bg-fill hover:text-ink2" aria-label="More">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                <circle cx="5.5" cy="12" r="1.6" />
-                <circle cx="12" cy="12" r="1.6" />
-                <circle cx="18.5" cy="12" r="1.6" />
-              </svg>
-            </button>
-          </div>
-        ))}
-      </div>
+      )}
     </main>
   );
 }

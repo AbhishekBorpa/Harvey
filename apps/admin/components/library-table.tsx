@@ -7,7 +7,6 @@ import { Notice } from "@/components/notice";
 import { OverflowMenu } from "@/components/overflow-menu";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { StatusPill } from "@/components/status-pill";
-import { libraryItems as seed, plans } from "@/lib/fixtures";
 import { formatDate } from "@/lib/format";
 import type { LibraryItem, LibraryKind, LibraryStatus } from "@/lib/types";
 
@@ -17,8 +16,8 @@ const statusTone: Record<LibraryStatus, { label: string; tone: "green" | "amber"
   deprecated: { label: "Deprecated", tone: "red" },
 };
 
-export function LibraryTable() {
-  const [rows, setRows] = useState(seed);
+export function LibraryTable({ initialRows = [] }: { initialRows?: LibraryItem[] }) {
+  const [rows, setRows] = useState(initialRows);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("all");
   const [pending, setPending] = useState<Pending>(null);
@@ -217,7 +216,7 @@ function PublishDialog({
           {scope === "plan" ? (
             <select id="publish-ref" className="ad-field" value={ref} onChange={(e) => setRef(e.target.value)}>
               <option value="">Choose a plan</option>
-              {plans.map((plan) => <option key={plan} value={plan}>{plan}</option>)}
+              {["Trial", "Team", "Firm", "Enterprise"].map((plan) => <option key={plan} value={plan}>{plan}</option>)}
             </select>
           ) : scope === "tenant" ? (
             <input id="publish-ref" className="ad-field" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Tenant slug" />

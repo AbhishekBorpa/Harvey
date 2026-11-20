@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { adminAudit } from "@/lib/fixtures";
+import type { AdminAuditEvent } from "@/lib/types";
 import { formatDateTime } from "@/lib/format";
 
-export function AuditTable() {
+export function AuditTable({ initialRows = [] }: { initialRows?: AdminAuditEvent[] }) {
   const [actor, setActor] = useState("");
   const [action, setAction] = useState("");
   const [target, setTarget] = useState("");
@@ -12,7 +12,7 @@ export function AuditTable() {
   const [to, setTo] = useState("");
 
   const rows = useMemo(() => {
-    return adminAudit.filter((event) => {
+    return initialRows.filter((event) => {
       const matches = (value: string, query: string) =>
         !query || value.toLowerCase().includes(query.toLowerCase());
       const inRange =
@@ -25,7 +25,7 @@ export function AuditTable() {
         inRange
       );
     });
-  }, [actor, action, target, from, to]);
+  }, [initialRows, actor, action, target, from, to]);
 
   return (
     <>
@@ -76,7 +76,7 @@ export function AuditTable() {
       </div>
 
       <div className="ad-table-footer">
-        <span>Showing {rows.length} of {adminAudit.length} admin actions</span>
+        <span>Showing {rows.length} of {initialRows.length} admin actions</span>
         <span>Append-only · separate from tenant audit_event</span>
       </div>
     </>

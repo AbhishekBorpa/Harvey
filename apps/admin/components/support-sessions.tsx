@@ -4,9 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Dialog } from "@harvey/ui";
 import { Notice } from "@/components/notice";
 import { StatusPill } from "@/components/status-pill";
-import { tenants } from "@/lib/fixtures";
 import { formatDateTime } from "@/lib/format";
-import { supportSessions as seed } from "@/lib/fixtures";
 import type { SupportSession } from "@/lib/types";
 
 const statusTone = {
@@ -25,11 +23,17 @@ function remaining(expiresAt: string, now: number | null): string {
   return `${hours}h ${minutes}m remaining`;
 }
 
-export function SupportSessions() {
-  const [sessions, setSessions] = useState(seed);
+export function SupportSessions({
+  initialSessions = [],
+  initialTenants = [],
+}: {
+  initialSessions?: SupportSession[];
+  initialTenants?: Array<{ id: string; name: string }>;
+}) {
+  const [sessions, setSessions] = useState(initialSessions);
   const [now, setNow] = useState<number | null>(null);
   const [requesting, setRequesting] = useState(false);
-  const [tenantId, setTenantId] = useState(tenants[0].id);
+  const [tenantId, setTenantId] = useState(initialTenants[0]?.id ?? "");
   const [reason, setReason] = useState("");
   const [scope, setScope] = useState<"read" | "full">("read");
   const [duration, setDuration] = useState("2");
@@ -132,7 +136,7 @@ export function SupportSessions() {
           <div>
             <label className="ad-field-label" htmlFor="support-tenant">Tenant</label>
             <select id="support-tenant" className="ad-field" value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
-              {tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}
+              {initialTenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}
             </select>
           </div>
           <div>
@@ -171,9 +175,10 @@ export function SupportSessions() {
         <div className="mt-20 flex justify-end gap-8 border-t border-line pt-16">
           <Button variant="ghost" onClick={() => setRequesting(false)}>Cancel</Button>
           <Button variant="dark" disabled={!ready} onClick={() => {
-            const tenant = tenants.find((item) => item.id === tenantId)!;
+            const tenant = initialTenants.find((item) => item.id === tenantId);
+            if (!tenant) return;
             const next: SupportSession = {
-              id: `SS-${2049 + sessions.length - seed.length}`,
+              id: `SS-${2049 + sessions.length}`,
               tenant: tenant.name,
               requestedBy: "ops@harvey",
               approvedBy: null,
@@ -183,13 +188,24 @@ export function SupportSessions() {
               expiresAt: new Date(Date.now() + (breakGlass ? 1 : hours) * 3_600_000).toISOString(),
               status: "pending",
             };
-            setSessions((current) => [next, ...current]);
-            announce(`${next.id} requested. Awaiting approval in the customer console.`);
-            setRequesting(false);
-            setReason("");
-            setApprover("");
-            setBreakGlass(false);
-            setPostNote("");
+            fetch("/api/admin/support-sessions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ tenantId, scope, reason: reason.trim(), durationHours: breakGlass ? 1 : hours }),
+            }).then(async (response) => {
+              if (!response.ok) {
+                const body = await response.json().catch(() => null);
+                announce(body?.error?.message ?? "Support request failed.");
+                return;
+              }
+              setSessions((current) => [next, ...current]);
+              announce(`${next.id} requested. Awaiting approval in the customer console.`);
+              setRequesting(false);
+              setReason("");
+              setApprover("");
+              setBreakGlass(false);
+              setPostNote("");
+            });
           }}>Request access</Button>
         </div>
       </Dialog>

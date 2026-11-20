@@ -6,6 +6,7 @@ import type { DbClient } from "@harvey/db";
 import type { StubIdentity } from "@harvey/identity";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { audit, AuditAction } from "@harvey/audit";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
 export interface AuthRoutesOptions {
   db: DbClient;
@@ -28,6 +29,125 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
     const [ws] = await db.select().from(workspace).orderBy(asc(workspace.createdAt)).limit(1);
     return ws ?? null;
   }
+
+  fastify.get("/config", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    return reply.send({
+      oidc: {
+        configured: Boolean(process.env["OIDC_ISSUER"] && process.env["OIDC_CLIENT_ID"] && process.env["OIDC_CLIENT_SECRET"]),
+        issuer: process.env["OIDC_ISSUER"] ? true : false,
+      },
+      scim: {
+        configured: Boolean(process.env["SCIM_BEARER_TOKEN"]),
+      },
+      trace_id: traceId,
+    });
+  });
+
+  fastify.get("/sso/start", async (request, reply) => {
+    const issuer = process.env["OIDC_ISSUER"];
+    const clientId = process.env["OIDC_CLIENT_ID"];
+    const redirectUri = process.env["OIDC_REDIRECT_URI"];
+    if (!issuer || !clientId || !redirectUri) {
+      throw new AppError(ErrorCode.INTERNAL_ERROR, "OIDC is not configured", 503, request.id);
+    }
+    const discovery = await fetch(`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`);
+    if (!discovery.ok) throw new AppError(ErrorCode.INTERNAL_ERROR, "OIDC discovery unavailable", 503, request.id);
+    const metadata = await discovery.json() as { authorization_endpoint?: string };
+    if (!metadata.authorization_endpoint) throw new AppError(ErrorCode.INTERNAL_ERROR, "OIDC authorization endpoint unavailable", 503, request.id);
+    const state = crypto.randomUUID();
+    const nonce = crypto.randomUUID();
+    reply.setCookie("oidc_state", state, { httpOnly: true, secure: process.env["NODE_ENV"] === "production", sameSite: "lax", path: "/", maxAge: 600 });
+    reply.setCookie("oidc_nonce", nonce, { httpOnly: true, secure: process.env["NODE_ENV"] === "production", sameSite: "lax", path: "/", maxAge: 600 });
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: "openid email profile",
+      state,
+      nonce,
+    });
+    return reply.redirect(`${metadata.authorization_endpoint}?${params.toString()}`);
+  });
+
+  fastify.get<{ Querystring: { code?: string; state?: string } }>("/sso/callback", async (request, reply) => {
+    const issuer = process.env["OIDC_ISSUER"];
+    const clientId = process.env["OIDC_CLIENT_ID"];
+    const clientSecret = process.env["OIDC_CLIENT_SECRET"];
+    const redirectUri = process.env["OIDC_REDIRECT_URI"];
+    if (!issuer || !clientId || !clientSecret || !redirectUri) {
+      throw new AppError(ErrorCode.INTERNAL_ERROR, "OIDC is not configured", 503, request.id);
+    }
+    if (!request.query.code || !request.query.state || request.cookies["oidc_state"] !== request.query.state) {
+      throw new AppError(ErrorCode.UNAUTHORIZED, "Invalid OIDC state", 401, request.id);
+    }
+    const nonce = request.cookies["oidc_nonce"];
+    const discoveryResponse = await fetch(`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`);
+    if (!discoveryResponse.ok) throw new AppError(ErrorCode.INTERNAL_ERROR, "OIDC discovery unavailable", 503, request.id);
+    const metadata = await discoveryResponse.json() as {
+      token_endpoint?: string;
+      jwks_uri?: string;
+    };
+    if (!metadata.token_endpoint || !metadata.jwks_uri) {
+      throw new AppError(ErrorCode.INTERNAL_ERROR, "OIDC metadata incomplete", 503, request.id);
+    }
+    const tokenResponse = await fetch(metadata.token_endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: request.query.code,
+        redirect_uri: redirectUri,
+        client_id: clientId,
+        client_secret: clientSecret,
+      }),
+    });
+    if (!tokenResponse.ok) throw new AppError(ErrorCode.UNAUTHORIZED, "OIDC code exchange failed", 401, request.id);
+    const tokens = await tokenResponse.json() as { id_token?: string };
+    if (!tokens.id_token) throw new AppError(ErrorCode.UNAUTHORIZED, "OIDC id_token missing", 401, request.id);
+    const JWKS = createRemoteJWKSet(new URL(metadata.jwks_uri));
+    const { payload } = await jwtVerify(tokens.id_token, JWKS, {
+      issuer,
+      audience: clientId,
+    });
+    if (nonce && payload["nonce"] !== nonce) {
+      throw new AppError(ErrorCode.UNAUTHORIZED, "Invalid OIDC nonce", 401, request.id);
+    }
+    const email = typeof payload["email"] === "string" ? payload["email"] : null;
+    const subject = typeof payload.sub === "string" ? payload.sub : null;
+    if (!email || !subject) throw new AppError(ErrorCode.UNAUTHORIZED, "OIDC identity incomplete", 401, request.id);
+
+    const ws = await defaultWorkspace();
+    if (!ws) throw new AppError(ErrorCode.INTERNAL_ERROR, "No workspace configured", 500, request.id);
+    let [dbUser] = await db.select().from(user).where(and(eq(user.workspaceId, ws.id), eq(user.email, email)));
+    if (!dbUser) {
+      [dbUser] = await db.insert(user).values({
+        workspaceId: ws.id,
+        email,
+        name: typeof payload["name"] === "string" ? payload["name"] : email.split("@")[0],
+        status: "active",
+        idpSubject: subject,
+      }).returning();
+    } else if (dbUser.idpSubject !== subject) {
+      await db.update(user).set({ idpSubject: subject, updatedAt: new Date() }).where(eq(user.id, dbUser.id));
+    }
+    const sessionId = await identity.createSession(dbUser.id, ws.id, ws.region);
+    reply.setCookie("session", sessionId, {
+      httpOnly: true,
+      secure: process.env["NODE_ENV"] === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    reply.clearCookie("oidc_state", { path: "/" });
+    reply.clearCookie("oidc_nonce", { path: "/" });
+    await audit({
+      db,
+      logger,
+      event: { workspaceId: ws.id, actorId: dbUser.id, action: AuditAction.SESSION_CREATED, resourceType: "session", traceId: request.id, payload: { auth: "oidc", subject } },
+    });
+    return reply.redirect(process.env["OIDC_APP_REDIRECT_URI"] ?? "http://localhost:3000/assistant");
+  });
 
   fastify.post("/session", async (request, reply) => {
     const traceId = request.id ?? crypto.randomUUID();

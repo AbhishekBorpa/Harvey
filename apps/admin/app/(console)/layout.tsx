@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Rail } from "@/components/rail";
+import { and, eq, gt } from "drizzle-orm";
+import { createDbClient, ownerSession } from "@harvey/db";
 
 export default async function ConsoleLayout({
   children,
@@ -9,7 +11,15 @@ export default async function ConsoleLayout({
   children: React.ReactNode;
 }) {
   const jar = await cookies();
-  if (!jar.get("owner_session")) redirect("/login");
+  const ownerSessionId = jar.get("owner_session")?.value;
+  if (!ownerSessionId) redirect("/login");
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const [session] = await db.select().from(ownerSession).where(and(
+    eq(ownerSession.id, ownerSessionId),
+    eq(ownerSession.mfaVerified, true),
+    gt(ownerSession.expiresAt, new Date()),
+  ));
+  if (!session) redirect("/login");
 
   return (
     <div className="ad-shell">

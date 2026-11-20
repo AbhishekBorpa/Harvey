@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Button, Dialog } from "@harvey/ui";
 import { Icon } from "@/components/icon";
-import { plans } from "@/lib/fixtures";
 
 export function ProvisionDialog() {
   const [open, setOpen] = useState(false);
@@ -56,7 +55,7 @@ export function ProvisionDialog() {
           <div>
             <label className="ad-field-label" htmlFor="provision-plan">Plan</label>
             <select id="provision-plan" className="ad-field" value={plan} onChange={(e) => setPlan(e.target.value)}>
-              {plans.map((item) => <option key={item} value={item}>{item}</option>)}
+              {["Trial", "Team", "Firm", "Enterprise"].map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </div>
         </div>
@@ -71,9 +70,19 @@ export function ProvisionDialog() {
           <Button
             variant="dark"
             disabled={!ready}
-            onClick={() => {
-              setNotice(`${name.trim()} queued for provisioning. Audit event recorded.`);
-              close();
+            onClick={async () => {
+              const response = await fetch("/api/admin/tenants", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, slug, region, plan, reason }),
+              });
+              if (!response.ok) {
+                const body = await response.json().catch(() => null);
+                setNotice(body?.error?.message ?? "Provisioning failed.");
+              } else {
+                setNotice(`${name.trim()} provisioned. Audit event recorded.`);
+                close();
+              }
               window.setTimeout(() => setNotice(null), 4000);
             }}
           >

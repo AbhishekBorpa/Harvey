@@ -1,5 +1,8 @@
 import { ReliabilityPanel } from "@/components/reliability-panel";
 import { StatusPill } from "@/components/status-pill";
+import { createDbClient, incident, run } from "@harvey/db";
+import { count, eq, isNull } from "drizzle-orm";
+import type { FailedRun } from "@/lib/types";
 
 function Metric({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -11,7 +14,21 @@ function Metric({ label, value, note }: { label: string; value: string; note: st
   );
 }
 
-export default function ReliabilityPage() {
+export default async function ReliabilityPage() {
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const activeIncidents = await db.select().from(incident).where(isNull(incident.resolvedAt));
+  const failedRuns = await db.select({ value: count() }).from(run).where(eq(run.status, "failed"));
+  const totalRuns = await db.select({ value: count() }).from(run);
+  const failedRows = await db.select().from(run).where(eq(run.status, "failed")).limit(50);
+  const initialFailedRuns: FailedRun[] = failedRows.map((row) => ({
+    id: row.id,
+    tenant: row.workspaceId,
+    kind: row.kind,
+    name: row.refId,
+    failedAt: row.startedAt.toISOString(),
+    error: row.error ?? "RUN_FAILED",
+    retriable: true,
+  }));
   return (
     <main className="ad-page">
       <div className="ad-page-head">
@@ -22,20 +39,18 @@ export default function ReliabilityPage() {
             controls. Error samples never include document content.
           </p>
         </div>
-        <StatusPill label="1 active incident" tone="red" />
+        <StatusPill label={`${activeIncidents.length} active incident${activeIncidents.length === 1 ? "" : "s"}`} tone={activeIncidents.length ? "red" : "green"} />
       </div>
 
       <div className="ad-tiles">
-        <Metric label="Queue depth" value="1,696" note="ingestion + runs" />
-        <Metric label="Run failure rate" value="2.4%" note="last 24h" />
-        <Metric label="Retrieval hit rate" value="94.8%" note="last 24h" />
-        <Metric label="p95 first token" value="1.8s" note="all regions" />
-        <Metric label="Model error rate" value="0.9%" note="last 24h" />
-        <Metric label="Regions" value="6" note="all healthy" />
+        <Metric label="Failed runs" value={String(failedRuns[0]?.value ?? 0)} note="all workspaces" />
+        <Metric label="Total runs" value={String(totalRuns[0]?.value ?? 0)} note="all workspaces" />
+        <Metric label="Active incidents" value={String(activeIncidents.length)} note="unresolved" />
+        <Metric label="Critical incidents" value={String(activeIncidents.filter((row) => row.severity === "critical").length)} note="open + mitigated" />
       </div>
 
       <div className="mt-32">
-        <ReliabilityPanel />
+        <ReliabilityPanel initialFailedRuns={initialFailedRuns} />
       </div>
     </main>
   );

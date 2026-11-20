@@ -17,19 +17,63 @@ const rows = [
   ["Casablanca", "£60m", "02 Feb 2027", "SONIA + 300bp", "England & Wales"],
 ];
 
-export default function WorkflowDetailPage() {
+export default function WorkflowDetailPage({ params }: { params: Promise<{ workflowId: string }> }) {
+  const resolved = React.use(params);
+  const workflowId = resolved.workflowId;
+  const [workflowName, setWorkflowName] = React.useState("Workflow");
+  const [runState, setRunState] = React.useState<string | null>(null);
+  const [pendingRunId, setPendingRunId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    fetch(`/api/workflows/${workflowId}`, { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (response.ok && data.workflow?.name) setWorkflowName(data.workflow.name);
+      })
+      .catch(() => {});
+  }, [workflowId]);
+
+  const runWorkflow = async () => {
+    setRunState("Submitting…");
+    setPendingRunId(null);
+    const response = await fetch(`/api/workflows/${workflowId}/runs`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
+    const data = await response.json();
+    if (response.status === 202) {
+      setPendingRunId(data.run?.id ?? null);
+      setRunState("Awaiting approval");
+    } else if (response.ok) {
+      setRunState("Run started");
+    } else {
+      setRunState(data.error?.message ?? "Run failed");
+    }
+  };
+
+  const approveRun = async () => {
+    if (!pendingRunId) return;
+    setRunState("Approving…");
+    const response = await fetch(`/api/workflows/runs/${pendingRunId}/approve`, {
+      method: "POST",
+      credentials: "include",
+    });
+    const data = await response.json();
+    setRunState(response.ok ? "Approved and queued" : data.error?.message ?? "Approval failed");
+  };
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[22px_40px_44px_32px]">
       <div style={{ display: "flex", alignItems: "center" }}>
         <div className="crumb flex items-center gap-7 text-[12.5px] text-faint">
-          <Link href="/workflows">Workflows</Link><span>/</span><b className="text-ink font-medium">Extract terms from credit agreements</b>
+          <Link href="/workflows">Workflows</Link><span>/</span><b className="text-ink font-medium">{workflowName}</b>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
           <button className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-hover-ghost-bg hover:border-hover-ghost-border" onClick={() => {}}>
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11.6 2.6 13.4 4.4 6.6 11.2l-2.4.6.6-2.4z" /></svg>
             Customise
           </button>
-          <button className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap bg-ink text-white hover:bg-hover-dark" onClick={() => {}}>
+          <button className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap bg-ink text-white hover:bg-hover-dark" onClick={runWorkflow}>
             <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4.6 2.6 13 8l-8.4 5.4z" /></svg>
             Run workflow
           </button>
@@ -44,7 +88,7 @@ export default function WorkflowDetailPage() {
           <svg width="21" height="21" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="2" y="2.6" width="12" height="10.8" rx="1.6" /><path d="M2 6.4h12M6.4 6.4v7" /></svg>
         </span>
         <div>
-          <h1 className="m-0 text-[22px] font-semibold tracking-[-0.018em]">Extract terms from credit agreements</h1>
+          <h1 className="m-0 text-[22px] font-semibold tracking-[-0.018em]">{workflowName}</h1>
           <p className="mt-6 text-[13px] text-meta max-w-[620px] leading-[1.5]">Upload credit agreements, and Harvey will generate a table containing key terms from each document with a citation for every cell.</p>
           <div className="tags flex items-center gap-7 mt-10 flex-wrap">
             {["Review", "4 steps", "~5 min", "Transactional", "1,284 runs this month"].map((tag) => (
@@ -114,10 +158,16 @@ export default function WorkflowDetailPage() {
             <div className="drop border-1 border-dashed border-[#E3E2DF] rounded-8 p-14 text-center text-meta text-[11.5px] mb-14">
               <b className="block text-ink2 font-medium text-[12px] mb-2">Add agreements</b>Drag files here or browse
             </div>
-            <button className="runbtn w-full h-[34px] rounded-8 bg-ink text-white font-sans text-[12.5px] font-medium flex items-center justify-center gap-7 hover:bg-hover-dark">
+            <button onClick={runWorkflow} className="runbtn w-full h-[34px] rounded-8 bg-ink text-white font-sans text-[12.5px] font-medium flex items-center justify-center gap-7 hover:bg-hover-dark">
               <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4.6 2.6 13 8l-8.4 5.4z" /></svg>
               Run workflow
             </button>
+            {runState && <p className="mt-9 text-[11px] text-meta text-center">{runState}</p>}
+            {pendingRunId && (
+              <button onClick={approveRun} className="mt-8 w-full h-[32px] rounded-8 border border-line bg-white font-sans text-[12px] text-ink hover:bg-fill">
+                Approve pending run
+              </button>
+            )}
             <p className="rnote mt-9 text-[11px] text-faint text-center">You review the table before anything is saved.</p>
           </div>
 

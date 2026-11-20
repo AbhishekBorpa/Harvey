@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { StatusPill } from "@/components/status-pill";
-import { adminAudit, planPrice, tenants } from "@/lib/fixtures";
+import { createDbClient, adminAudit, tenant, plan, incident, run } from "@harvey/db";
+import { count, eq, isNull } from "drizzle-orm";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 
 function Tile({
@@ -21,16 +22,29 @@ function Tile({
   );
 }
 
-export default function OverviewPage() {
-  const seats = tenants.reduce((sum, tenant) => sum + tenant.seatsUsed, 0);
-  const mrr = tenants.reduce((sum, tenant) => sum + planPrice[tenant.plan], 0);
-  const modelCost = tenants.reduce((sum, tenant) => sum + tenant.spend30dUsd, 0);
+export default async function OverviewPage() {
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const tenants = await db.select().from(tenant);
+  const plans = await db.select().from(plan);
+  const audits = await db.select().from(adminAudit).orderBy(adminAudit.createdAt);
+  const activeIncidents = await db.select().from(incident).where(isNull(incident.resolvedAt));
+  const [[runCount], [failedCount]] = await Promise.all([
+    db.select({ value: count() }).from(run),
+    db.select({ value: count() }).from(run).where(eq(run.status, "failed")),
+  ]);
+  const mrr = tenants.reduce((sum, row) => {
+    const planRow = plans.find((item) => item.id === row.planId);
+    return sum + (planRow?.priceSeatMonth ?? 0);
+  }, 0);
 
-  const attention = [
-    { name: "Northgate Capital", reason: "94% of monthly spend cap", tone: "red" as const },
-    { name: "Alderney Health", reason: "Suspended — security review", tone: "red" as const },
-    { name: "Marlowe & Finch", reason: "Domain verification incomplete", tone: "amber" as const },
-  ];
+  const attention = tenants
+    .filter((row) => row.status === "suspended" || row.status === "trial")
+    .slice(0, 5)
+    .map((row) => ({
+      name: row.name,
+      reason: row.status === "suspended" ? "Suspended — review required" : "Trial workspace",
+      tone: row.status === "suspended" ? "red" as const : "amber" as const,
+    }));
 
   return (
     <main className="ad-page">
@@ -45,12 +59,12 @@ export default function OverviewPage() {
       </div>
 
       <div className="ad-tiles">
-        <Tile label="Tenants" value={String(tenants.length)} note="1 trial · 1 suspended" />
-        <Tile label="Seats" value={formatNumber(seats)} note="of 1,865 licensed" />
+        <Tile label="Tenants" value={String(tenants.length)} note={`${tenants.filter((row) => row.status === "trial").length} trial · ${tenants.filter((row) => row.status === "suspended").length} suspended`} />
+        <Tile label="Seats" value="—" note="usage rollups not yet linked" />
         <Tile label="MRR" value={formatMoney(mrr)} note="across active tenants" />
-        <Tile label="Model cost (30d)" value={formatMoney(modelCost)} note={`${Math.round((modelCost / mrr) * 100)}% of MRR`} />
-        <Tile label="Incidents" value="1" note="INC-204 · monitoring" />
-        <Tile label="Eval health" value="Passing" note="last release · 4 areas" />
+        <Tile label="Runs" value={formatNumber(runCount.value)} note={`${failedCount.value} failed`} />
+        <Tile label="Incidents" value={String(activeIncidents.length)} note="unresolved" />
+        <Tile label="Eval health" value="Unknown" note="no release gate feed" />
       </div>
 
       <div className="ad-columns mt-32">
@@ -72,12 +86,12 @@ export default function OverviewPage() {
                 </tr>
               </thead>
               <tbody>
-                {adminAudit.slice(0, 5).map((event) => (
+                {[...audits].reverse().slice(0, 5).map((event) => (
                   <tr className="ad-tr" key={event.id}>
-                    <td className="ad-td"><span className="ad-identity">{event.action}</span><div className="ad-meta-line">{event.target}</div></td>
-                    <td className="ad-td">{event.actor}</td>
+                    <td className="ad-td"><span className="ad-identity">{event.action}</span><div className="ad-meta-line">{event.targetType}</div></td>
+                    <td className="ad-td">{event.actorId}</td>
                     <td className="ad-td">{event.reason}</td>
-                    <td className="ad-td">{formatDateTime(event.createdAt)}</td>
+                    <td className="ad-td">{formatDateTime(event.createdAt.toISOString())}</td>
                   </tr>
                 ))}
               </tbody>

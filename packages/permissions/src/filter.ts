@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
-import { document, groupMember, matter, matterAcl } from "@harvey/db";
+import { document, groupMember, matter, matterAcl, matterWall } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import type { Logger } from "@harvey/shared";
 
@@ -43,7 +43,7 @@ async function permittedMatterIds(
     .where(eq(groupMember.userId, user.id));
   const groupIds = groupRows.map((row) => row.id);
 
-  const rows = await db
+  const aclRows = await db
     .select({ id: matterAcl.matterId })
     .from(matterAcl)
     .innerJoin(matter, eq(matterAcl.matterId, matter.id))
@@ -59,7 +59,23 @@ async function permittedMatterIds(
       ),
     );
 
-  return rows.map((row) => row.id);
+  // Ethical walls: block access to walled matters entirely.
+  const wallRows = await db
+    .select({ id: matterWall.matterId })
+    .from(matterWall)
+    .innerJoin(matter, eq(matterWall.matterId, matter.id))
+    .where(
+      and(
+        eq(matter.workspaceId, user.workspaceId),
+        or(
+          and(eq(matterWall.principalType, "user"), eq(matterWall.principalId, user.id)),
+          and(eq(matterWall.principalType, "group"), inArray(matterWall.principalId, groupIds)),
+        )!,
+      ),
+    );
+
+  const walled = new Set(wallRows.map((row) => row.id));
+  return aclRows.map((row) => row.id).filter((id) => !walled.has(id));
 }
 
 /**

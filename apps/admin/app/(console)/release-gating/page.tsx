@@ -1,6 +1,21 @@
 import { ReleaseGating } from "@/components/release-gating";
+import { createDbClient, releaseGate } from "@harvey/db";
+import { asc } from "drizzle-orm";
+import type { ReleaseRow } from "@/lib/types";
 
-export default function ReleaseGatingPage() {
+export default async function ReleaseGatingPage() {
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const rows = await db.select().from(releaseGate).orderBy(asc(releaseGate.updatedAt));
+  const initialRows: ReleaseRow[] = rows.map((row) => ({
+    id: row.id,
+    version: row.version,
+    channel: row.channel,
+    status: row.status as ReleaseRow["status"],
+    rollout: row.rollout,
+    heldFor: Array.isArray(row.heldFor) ? row.heldFor as ReleaseRow["heldFor"] : [],
+    updatedAt: row.updatedAt.toISOString(),
+    notes: row.notes ?? "",
+  }));
   return (
     <main className="ad-page">
       <div className="ad-page-head">
@@ -12,7 +27,7 @@ export default function ReleaseGatingPage() {
           </p>
         </div>
       </div>
-      <ReleaseGating />
+      <ReleaseGating initialRows={initialRows} />
     </main>
   );
 }

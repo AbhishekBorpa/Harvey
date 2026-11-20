@@ -12,6 +12,59 @@ const columns = [
 ];
 
 export default function TableNewPage() {
+  const [title, setTitle] = React.useState("");
+  const [matterId, setMatterId] = React.useState("");
+  const [matters, setMatters] = React.useState<Array<{ id: string; name: string }>>([]);
+  const [selectedDocuments, setSelectedDocuments] = React.useState<string[]>([]);
+  const [documents, setDocuments] = React.useState<Array<{ id: string; name: string }>>([]);
+  const [status, setStatus] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    fetch("/api/matters", { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (response.ok) setMatters(data.matters ?? []);
+      })
+      .catch(() => {});
+  }, []);
+
+  React.useEffect(() => {
+    if (!matterId) {
+      setDocuments([]);
+      setSelectedDocuments([]);
+      return;
+    }
+    fetch(`/api/documents?matterId=${matterId}`, { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (response.ok) {
+          setDocuments(data.documents ?? []);
+          setSelectedDocuments((data.documents ?? []).map((document: { id: string }) => document.id));
+        }
+      })
+      .catch(() => {});
+  }, [matterId]);
+
+  const createTable = async () => {
+    if (!title.trim()) {
+      setStatus("Table title is required.");
+      return;
+    }
+    setStatus("Creating…");
+    const response = await fetch("/api/review-tables", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({
+        name: title.trim(),
+        matterId: matterId || undefined,
+        columns,
+        rows: selectedDocuments.map((documentId) => ({ documentId })),
+      }),
+    });
+    const data = await response.json();
+    setStatus(response.ok ? "Review table created" : data.error?.message ?? "Create failed");
+  };
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">
       <div className="head flex items-flex-start gap-20">
@@ -23,6 +76,7 @@ export default function TableNewPage() {
             Extract terms across a document set into a structured table.
           </p>
         </div>
+        {status && <p className="mt-16 text-[12.5px] text-meta">{status}</p>}
         <div className="hacts ml-auto flex items-center gap-8">
           <Link href="/tables">
             <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
@@ -37,6 +91,8 @@ export default function TableNewPage() {
           <label htmlFor="title" className="block text-[12px] font-medium text-ink2 mb-6">Table title</label>
           <input
             id="title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
             className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
             placeholder="e.g. Credit agreements — key terms"
           />
@@ -44,10 +100,9 @@ export default function TableNewPage() {
 
         <div className="field mb-18">
           <label htmlFor="matter" className="block text-[12px] font-medium text-ink2 mb-6">Matter</label>
-          <select id="matter" className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
-            <option>Delta Supply</option>
-            <option>Statements (A&W)</option>
-            <option>Supply Agreements</option>
+          <select id="matter" value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
+            <option value="">Select a matter</option>
+            {matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.name}</option>)}
           </select>
         </div>
 
@@ -56,10 +111,15 @@ export default function TableNewPage() {
           <div className="border border-[#E3E2DF] rounded-8 bg-white p-10 min-h-[120px]">
             <p className="text-[11.5px] text-meta">Select the documents to include in this review table.</p>
             <div className="mt-6 flex flex-wrap gap-4">
-              {["Delta_Supply_Agreement_2024.pdf", "Amendment_No2_Delta_Supply.pdf", "Delta_Supply_Side_Letter.pdf"].map((doc) => (
-                <span key={doc} className="flex items-center gap-6 h-[30px] px-10 rounded-8 border border-[#E3E2DF] bg-white font-sans text-[12.5px] whitespace-nowrap">
-                  <input type="checkbox" defaultChecked className="w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 text-ink focus:ring-0" />
-                  {doc}
+              {documents.map((doc) => (
+                <span key={doc.id} className="flex items-center gap-6 h-[30px] px-10 rounded-8 border border-[#E3E2DF] bg-white font-sans text-[12.5px] whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={selectedDocuments.includes(doc.id)}
+                    onChange={(event) => setSelectedDocuments((current) => event.target.checked ? [...current, doc.id] : current.filter((id) => id !== doc.id))}
+                    className="w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 text-ink focus:ring-0"
+                  />
+                  {doc.name}
                 </span>
               ))}
             </div>
@@ -86,7 +146,7 @@ export default function TableNewPage() {
               Cancel
             </Button>
           </Link>
-          <Button variant="dark" size="md" className="w-[120px]">
+          <Button variant="dark" size="md" onClick={createTable} className="w-[120px]">
             Create table
           </Button>
         </div>

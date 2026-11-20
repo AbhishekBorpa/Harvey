@@ -14,9 +14,22 @@ import { createIdentity } from "@harvey/identity";
 import { createDbClient } from "@harvey/db";
 import { authRoutes } from "./routes/auth.routes";
 import { mattersRoutes } from "./routes/matters.routes";
+import { ownerRoutes } from "./routes/owner.routes";
+import { documentsRoutes } from "./routes/documents.routes";
+import { threadsRoutes } from "./routes/threads.routes";
+import { retrievalRoutes } from "./routes/retrieval.routes";
+import { adminRoutes } from "./routes/admin.routes";
+import { workflowsRoutes } from "./routes/workflows.routes";
+import { agentsRoutes } from "./routes/agents.routes";
+import { reviewTablesRoutes } from "./routes/review-tables.routes";
+import { guidanceRoutes } from "./routes/guidance.routes";
+import { libraryRoutes } from "./routes/library.routes";
+import { workspaceOwnerRoutes } from "./routes/workspace-owner.routes";
 import { sessionMiddleware } from "./middleware/session";
 import { policyMiddleware } from "./middleware/policy";
 import { traceMiddleware } from "./middleware/trace";
+import { idempotencyMiddleware } from "./middleware/idempotency";
+import { scimRoutes } from "./routes/scim.routes";
 
 export interface BuiltApp {
   app: ReturnType<typeof Fastify>;
@@ -55,6 +68,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   await app.register(fp(traceMiddleware));
   await app.register(fp(sessionMiddleware), { identity });
   await app.register(fp(policyMiddleware));
+  await app.register(idempotencyMiddleware, { db });
 
   app.setErrorHandler((error, request, reply) => {
     const traceId = request.id ?? crypto.randomUUID();
@@ -80,6 +94,18 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   // Routes
   await app.register(authRoutes, { prefix: "/auth", db, identity });
   await app.register(mattersRoutes, { prefix: "/matters", db });
+  await app.register(ownerRoutes, { prefix: "/owner", db });
+  await app.register(documentsRoutes, { prefix: "/documents", db });
+  await app.register(threadsRoutes, { prefix: "/threads", db });
+  await app.register(retrievalRoutes, { prefix: "/retrieval", db });
+  await app.register(adminRoutes, { prefix: "/admin", db });
+  await app.register(workflowsRoutes, { prefix: "/workflows", db });
+  await app.register(agentsRoutes, { prefix: "/agents", db });
+  await app.register(reviewTablesRoutes, { prefix: "/review-tables", db });
+  await app.register(guidanceRoutes, { prefix: "/guidance", db });
+  await app.register(libraryRoutes, { prefix: "/library", db });
+  await app.register(workspaceOwnerRoutes, { prefix: "/workspace-owner", db });
+  await app.register(scimRoutes, { prefix: "/scim/v2", db });
 
   return { app, db, identity };
 }

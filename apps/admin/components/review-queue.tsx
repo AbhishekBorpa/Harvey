@@ -5,7 +5,6 @@ import { Notice } from "@/components/notice";
 import { OverflowMenu } from "@/components/overflow-menu";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { StatusPill } from "@/components/status-pill";
-import { reviewQueue as seed } from "@/lib/fixtures";
 import { formatDateTime } from "@/lib/format";
 import type { ReviewItem, ReviewStatus } from "@/lib/types";
 
@@ -17,8 +16,8 @@ const statusTone: Record<ReviewStatus, { label: string; tone: "amber" | "green" 
 
 type Pending = { kind: "approve" | "reject"; item: ReviewItem } | null;
 
-export function ReviewQueue() {
-  const [rows, setRows] = useState(seed);
+export function ReviewQueue({ initialRows = [] }: { initialRows?: ReviewItem[] }) {
+  const [rows, setRows] = useState(initialRows);
   const [status, setStatus] = useState("all");
   const [pending, setPending] = useState<Pending>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -106,9 +105,20 @@ export function ReviewQueue() {
         onConfirm={() => {
           if (!target) return;
           const nextStatus: ReviewStatus = target.kind === "approve" ? "approved" : "rejected";
-          setRows((current) => current.map((row) => row.id === target.item.id ? { ...row, status: nextStatus } : row));
-          announce(`${target.item.name} ${nextStatus}. Audit event recorded.`);
-          setPending(null);
+          fetch("/api/admin/content-review", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: target.item.id, decision: nextStatus, reason: `${target.item.name} ${nextStatus}` }),
+          }).then(async (response) => {
+            if (!response.ok) {
+              const body = await response.json().catch(() => null);
+              announce(body?.error?.message ?? "Review action failed.");
+              return;
+            }
+            setRows((current) => current.map((row) => row.id === target.item.id ? { ...row, status: nextStatus } : row));
+            announce(`${target.item.name} ${nextStatus}. Audit event recorded.`);
+            setPending(null);
+          });
         }}
       />
 

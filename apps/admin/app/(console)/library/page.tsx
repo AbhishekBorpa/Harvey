@@ -1,6 +1,28 @@
 import { LibraryTable } from "@/components/library-table";
+import { createDbClient, libraryItem } from "@harvey/db";
+import { asc } from "drizzle-orm";
+import type { LibraryItem as LibraryItemType } from "@/lib/types";
 
-export default function LibraryPage() {
+export default async function LibraryPage() {
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const rows = await db.select().from(libraryItem).orderBy(asc(libraryItem.createdAt));
+  const items: LibraryItemType[] = rows.map((row) => ({
+    id: row.id,
+    name: row.title,
+    kind: row.kind as LibraryItemType["kind"],
+    status: "draft",
+    version: "1.0",
+    publishedScope: "all",
+    publishedRef: "All tenants",
+    updatedBy: "Published by workspace",
+    updatedAt: row.updatedAt.toISOString(),
+    description: row.body.slice(0, 160),
+    versions: [{
+      version: "1.0",
+      at: row.updatedAt.toISOString(),
+      note: "Created from workspace library",
+    }],
+  }));
   return (
     <main className="ad-page">
       <div className="ad-page-head">
@@ -13,7 +35,7 @@ export default function LibraryPage() {
           </p>
         </div>
       </div>
-      <LibraryTable />
+      <LibraryTable initialRows={items} />
     </main>
   );
 }

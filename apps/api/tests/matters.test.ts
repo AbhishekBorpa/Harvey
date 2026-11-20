@@ -122,6 +122,36 @@ describe("M1 acceptance — login, list, create", () => {
     expect(res.json().error.code).toBe("validation_error");
   });
 
+  it("replays a successful matter create for the same key and rejects key reuse", async () => {
+    const { cookie } = await login("demo@firm.com");
+    const payload = { name: "Idempotent Matter", client: "Acme", number: "IDEM-1" };
+    const first = await built.app.inject({
+      method: "POST",
+      url: "/matters",
+      headers: { cookie, "idempotency-key": "same-matter-key" },
+      payload,
+    });
+    expect(first.statusCode).toBe(201);
+
+    const replay = await built.app.inject({
+      method: "POST",
+      url: "/matters",
+      headers: { cookie, "idempotency-key": "same-matter-key" },
+      payload,
+    });
+    expect(replay.statusCode).toBe(201);
+    expect(replay.json()).toEqual(first.json());
+
+    const conflict = await built.app.inject({
+      method: "POST",
+      url: "/matters",
+      headers: { cookie, "idempotency-key": "same-matter-key" },
+      payload: { ...payload, name: "Different Matter" },
+    });
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json().error.code).toBe("idempotency_conflict");
+  });
+
   it("rejects unauthenticated requests", async () => {
     const res = await built.app.inject({ method: "GET", url: "/matters" });
     expect(res.statusCode).toBe(401);

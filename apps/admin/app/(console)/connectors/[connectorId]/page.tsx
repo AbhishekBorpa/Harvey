@@ -2,7 +2,10 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ConnectorDetail } from "@/components/connector-detail";
 import { StatusPill } from "@/components/status-pill";
-import { getConnector } from "@/lib/fixtures";
+import { createDbClient, connector, connectorTenant, tenant as tenantTable } from "@harvey/db";
+import { count, eq } from "drizzle-orm";
+import type { Connector as ConnectorType } from "@/lib/types";
+import type { Tenant } from "@/lib/types";
 
 export default async function ConnectorPage({
   params,
@@ -10,8 +13,47 @@ export default async function ConnectorPage({
   params: Promise<{ connectorId: string }>;
 }) {
   const { connectorId } = await params;
-  const connector = getConnector(connectorId);
-  if (!connector) notFound();
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const [row] = await db.select().from(connector).where(eq(connector.id, connectorId));
+  if (!row) notFound();
+  const [enabledCount] = await db.select({ value: count() }).from(connectorTenant).where(eq(connectorTenant.connectorId, connectorId));
+  const tenantRows = await db.select().from(tenantTable);
+  const initialTenants: Tenant[] = tenantRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    plan: "Trial",
+    region: row.region,
+    status: row.status as Tenant["status"],
+    seatsUsed: 0,
+    seatsLimit: 0,
+    documents: 0,
+    runs30d: 0,
+    createdAt: row.createdAt.toISOString(),
+    lastAdminAction: "No owner action recorded",
+    idp: "Not configured",
+    scimEnabled: false,
+    domains: [],
+    dataStores: [],
+    connectors: [],
+    spendCapUsd: 0,
+    spend30dUsd: 0,
+    overrides: [],
+  }));
+  const liveConnector: ConnectorType = {
+    id: row.id,
+    name: row.name,
+    kind: row.kind as ConnectorType["kind"],
+    scopes: Array.isArray(row.scopes) ? row.scopes as string[] : [],
+    status: row.status === "ga" ? "certified" : row.status === "preview" ? "preview" : "disabled",
+    partnerRef: row.partnerRef ?? "—",
+    docsUrl: row.docsUrl ?? "",
+    authFailureRate: 0,
+    lastSync: "—",
+    enabledTenants: enabledCount.value,
+    errorSamples: [],
+    certification: [],
+  };
 
   return (
     <main className="ad-page">
@@ -20,21 +62,21 @@ export default async function ConnectorPage({
           <div className="mb-8 flex items-center gap-8">
             <Link href="/connectors" className="ad-link text-[11.5px]">Connectors</Link>
             <span className="text-faint">/</span>
-            <span className="text-[11.5px] text-meta">{connector.id}</span>
+            <span className="text-[11.5px] text-meta">{liveConnector.id}</span>
           </div>
           <div className="flex items-center gap-12">
-            <h1 className="ad-title">{connector.name}</h1>
+            <h1 className="ad-title">{liveConnector.name}</h1>
             <StatusPill
-              label={connector.status}
-              tone={connector.status === "certified" ? "green" : connector.status === "preview" ? "amber" : "red"}
+              label={liveConnector.status}
+              tone={liveConnector.status === "certified" ? "green" : liveConnector.status === "preview" ? "amber" : "red"}
             />
           </div>
           <p className="ad-subtitle">
-            {connector.kind} connector · {connector.scopes.length} scopes · partner reference {connector.partnerRef}
+            {liveConnector.kind} connector · {liveConnector.scopes.length} scopes · partner reference {liveConnector.partnerRef}
           </p>
         </div>
       </div>
-      <ConnectorDetail connector={connector} />
+      <ConnectorDetail connector={liveConnector} initialTenants={initialTenants} />
     </main>
   );
 }

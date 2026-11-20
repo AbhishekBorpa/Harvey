@@ -3,7 +3,9 @@ import Link from "next/link";
 import { TenantDetail } from "@/components/tenant-detail";
 import { TenantActions } from "@/components/tenant-actions";
 import { TenantStatusPill } from "@/components/status-pill";
-import { getTenant } from "@/lib/fixtures";
+import { createDbClient, plan, tenant as tenantTable } from "@harvey/db";
+import { eq } from "drizzle-orm";
+import type { Tenant } from "@/lib/types";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 
 export default async function TenantPage({
@@ -12,7 +14,31 @@ export default async function TenantPage({
   params: Promise<{ tenantId: string }>;
 }) {
   const { tenantId } = await params;
-  const tenant = getTenant(tenantId);
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const [row] = await db.select().from(tenantTable).leftJoin(plan, eq(tenantTable.planId, plan.id)).where(eq(tenantTable.id, tenantId));
+  if (!row) notFound();
+  const tenant: Tenant = {
+    id: row.tenant.id,
+    name: row.tenant.name,
+    slug: row.tenant.slug,
+    plan: (row.plan?.name ?? "Trial") as Tenant["plan"],
+    region: row.tenant.region,
+    status: row.tenant.status as Tenant["status"],
+    seatsUsed: 0,
+    seatsLimit: 0,
+    documents: 0,
+    runs30d: 0,
+    createdAt: row.tenant.createdAt.toISOString().slice(0, 10),
+    lastAdminAction: "No owner action recorded",
+    idp: "Not configured",
+    scimEnabled: false,
+    domains: [],
+    dataStores: [],
+    connectors: [],
+    spendCapUsd: 0,
+    spend30dUsd: 0,
+    overrides: [],
+  };
   if (!tenant) notFound();
 
   return (

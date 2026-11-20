@@ -5,14 +5,13 @@ import { Button, Dialog } from "@harvey/ui";
 import { Notice } from "@/components/notice";
 import { OverflowMenu } from "@/components/overflow-menu";
 import { StatusPill } from "@/components/status-pill";
-import { releases as seed } from "@/lib/fixtures";
 import { formatDate } from "@/lib/format";
 import type { ReleaseRow } from "@/lib/types";
 
 type Pending = { kind: "hold" | "release"; row: ReleaseRow } | null;
 
-export function ReleaseGating() {
-  const [rows, setRows] = useState(seed);
+export function ReleaseGating({ initialRows = [] }: { initialRows?: ReleaseRow[] }) {
+  const [rows, setRows] = useState(initialRows);
   const [pending, setPending] = useState<Pending>(null);
   const [target, setTarget] = useState<ReleaseRow | null>(null);
   const [holds, setHolds] = useState("");
@@ -127,11 +126,20 @@ export function ReleaseGating() {
             disabled={!ready}
             onClick={() => {
               if (!pending || !target) return;
+              const parsed: ReleaseRow["heldFor"] = pending.kind === "hold"
+                ? holdList.map((ref) => ({ type: /^(eu|us|ap)-/.test(ref) ? "region" as const : "tenant" as const, ref }))
+                : [];
+              fetch("/api/admin/release-gates", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: target.id, action: pending.kind, heldFor: parsed, reason: reason.trim() }),
+              }).then(async (response) => {
+                if (!response.ok) {
+                  const body = await response.json().catch(() => null);
+                  announce(body?.error?.message ?? "Release action failed.");
+                  return;
+                }
               if (pending.kind === "hold") {
-                const parsed: ReleaseRow["heldFor"] = holdList.map((ref) => ({
-                  type: /^(eu|us|ap)-/.test(ref) ? "region" : "tenant",
-                  ref,
-                }));
                 setRows((current) => current.map((row) => row.id === target.id
                   ? { ...row, status: "gated", heldFor: parsed, updatedAt: "2026-11-19", notes: reason.trim() }
                   : row));
@@ -143,6 +151,7 @@ export function ReleaseGating() {
                 announce(`${target.version} released. Audit event recorded.`);
               }
               setPending(null);
+              });
             }}
           >
             {pending?.kind === "hold" ? "Hold release" : "Release"}

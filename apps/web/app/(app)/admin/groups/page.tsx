@@ -2,14 +2,19 @@
 
 import * as React from "react";
 
-const groups = [
-  { name: "M&A group", members: 12, source: "local", matters: "Delta Supply, Statements (A&W)" },
-  { name: "Litigation", members: 8, source: "local", matters: "Supply Agreements" },
-  { name: "Real Estate", members: 6, source: "scim", matters: "—" },
-  { name: "Employment", members: 4, source: "local", matters: "—" },
-];
+type G = { id: string; name: string; source: string; member_count: number; leader_user_id: string | null; created_at: string };
 
 export default function AdminGroupsPage() {
+  const [groups, setGroups] = React.useState<G[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    fetch("/api/admin/groups", { credentials: "include" })
+      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || "Failed"); setGroups(d.groups ?? []); })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">
       <div className="head flex items-flex-start gap-20">
@@ -38,32 +43,35 @@ export default function AdminGroupsPage() {
         </div>
       </div>
 
-      <div className="tablewrap border border-line rounded-10 overflow-hidden mt-34">
-        <div className="thead grid grid-cols-[26px_2fr_1fr_1fr_1.5fr_26px] items-center gap-12 px-[14px] h-[38px] bg-card border-b border-line text-[11px] text-faint font-medium">
-          <span></span>
-          <span>Group</span>
-          <span>Members</span>
-          <span>Source</span>
-          <span>Matters</span>
-          <span></span>
-        </div>
-        {groups.map((g) => (
-          <div key={g.name} className="drow grid grid-cols-[26px_2fr_1fr_1fr_1.5fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 cursor-pointer hover:bg-[#FCFCFB]">
-            <span className="chk w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 block" />
-            <span className="dname flex items-center gap-9 text-ink whitespace-nowrap overflow-hidden text-overflow-ellipsis">{g.name}</span>
-            <span className="mm text-meta text-[12px]">{g.members}</span>
-            <span className="src text-meta text-[12px]">{g.source}</span>
-            <span className="mt text-meta text-[12px] whitespace-nowrap overflow-hidden text-overflow-ellipsis">{g.matters}</span>
-            <button className="dots w-[24px] h-[24px] rounded-6 flex items-center justify-center text-faint hover:bg-fill hover:text-ink2" aria-label="More">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                <circle cx="5.5" cy="12" r="1.6" />
-                <circle cx="12" cy="12" r="1.6" />
-                <circle cx="18.5" cy="12" r="1.6" />
-              </svg>
-            </button>
+      {loading && <p className="text-[13.5px] text-meta mt-24">Loading groups…</p>}
+      {error && <p className="text-[13.5px] text-red mt-24">{error}</p>}
+      {!loading && !error && groups.length === 0 && <p className="text-[13.5px] text-meta mt-24">No groups yet.</p>}
+      {!loading && !error && groups.length > 0 && (
+        <div className="tablewrap border border-line rounded-10 overflow-hidden mt-34">
+          <div className="thead grid grid-cols-[26px_2fr_1fr_1.5fr_26px] items-center gap-12 px-[14px] h-[38px] bg-card border-b border-line text-[11px] text-faint font-medium">
+            <span></span>
+            <span>Group</span>
+            <span>Members</span>
+            <span>Source</span>
+            <span></span>
           </div>
-        ))}
-      </div>
+          {groups.map((g) => (
+            <div key={g.id} className="drow grid grid-cols-[26px_2fr_1fr_1.5fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">
+              <span className="chk w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 block" />
+              <span className="dname flex items-center gap-9 text-ink whitespace-nowrap overflow-hidden text-overflow-ellipsis">{g.name}{g.leader_user_id ? " — Lead" : ""}</span>
+              <span className="mm text-meta text-[12px]">{g.member_count}</span>
+              <span className="src text-meta text-[12px]">{g.source}</span>
+              <button className="dots w-[24px] h-[24px] rounded-6 flex items-center justify-center text-faint hover:bg-fill hover:text-ink2" aria-label="More">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="5.5" cy="12" r="1.6" />
+                  <circle cx="12" cy="12" r="1.6" />
+                  <circle cx="18.5" cy="12" r="1.6" />
+                </svg>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </main>
   );
 }

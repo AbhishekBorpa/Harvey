@@ -7,7 +7,6 @@ import { OverflowMenu } from "@/components/overflow-menu";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { StatusPill } from "@/components/status-pill";
 import { ToggleSwitch } from "@/components/toggle-switch";
-import { models as seed } from "@/lib/fixtures";
 import type { ModelRow } from "@/lib/types";
 
 type Pending = { model: ModelRow; kind: "toggle" | "deprecate" } | null;
@@ -18,8 +17,8 @@ const statusTone = {
   deprecated: { label: "Deprecated", tone: "red" as const },
 };
 
-export function ModelsTable() {
-  const [rows, setRows] = useState(seed);
+export function ModelsTable({ initialRows = [] }: { initialRows?: ModelRow[] }) {
+  const [rows, setRows] = useState(initialRows);
   const [pending, setPending] = useState<Pending>(null);
   const [notice, setNotice] = useState<string | null>(null);
 

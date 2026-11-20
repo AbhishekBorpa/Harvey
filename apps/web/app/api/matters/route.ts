@@ -37,7 +37,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const jar = await cookies();
   const sessionId = jar.get("session")?.value;
-  const idempotencyKey = request.headers.get("idempotency-key");
+  const idempotencyKey = request.headers.get("idempotency-key") ?? crypto.randomUUID();
   const body = await request.json();
 
   if (!sessionId) {

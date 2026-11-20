@@ -4,18 +4,47 @@ import * as React from "react";
 import { Button } from "@harvey/ui";
 import { Pill } from "@harvey/ui";
 
-const edits = [
-  { author: "Abhishek Kuntal", time: "2 min ago", change: "Liability cap changed from unlimited to 12 months' fees", type: "modified" },
-  { author: "Rachel Stone", time: "5 min ago", change: "Notice period made mutual (30 days both ways)", type: "modified" },
-  { author: "Michael Turner", time: "12 min ago", change: "Termination clause 12.4 added", type: "inserted" },
-];
+const edits: { author: string; time: string; change: string; type: string }[] = [];
 
-export default function DraftEditorPage() {
+export default function DraftEditorPage({ params }: { params: Promise<{ draftId: string }> }) {
+  const resolved = React.use(params);
+  const draftId = resolved.draftId;
+  const [title, setTitle] = React.useState("Draft");
+  const [draftText, setDraftText] = React.useState("");
+  const [status, setStatus] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    Promise.all([
+      fetch(`/api/documents/${draftId}`, { credentials: "include" }).then((response) => response.json()),
+      fetch(`/api/documents/${draftId}/versions`, { credentials: "include" }).then((response) => response.json()),
+    ]).then(([documentData, versionData]) => {
+      if (documentData.document?.name) setTitle(documentData.document.name);
+      const latest = versionData.versions?.slice(-1)[0];
+      if (latest?.extractedText) setDraftText(latest.extractedText);
+      else setDraftText("");
+    }).catch(() => {});
+  }, [draftId]);
+
+  const saveVersion = async () => {
+    if (!draftText.trim()) {
+      setStatus("Draft is empty.");
+      return;
+    }
+    setStatus("Saving…");
+    const response = await fetch(`/api/documents/${draftId}/versions`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content_text: draftText, name: title }),
+    });
+    const data = await response.json();
+    setStatus(response.ok ? `Saved version ${data.version?.version ?? ""}` : data.error?.message ?? "Save failed");
+  };
   return (
     <main className="main flex-1 min-w-0 flex h-screen overflow-hidden">
       <div className="editor-header flex-shrink-0 h-[52px] flex items-center justify-between px-26 border-b border-line">
         <div>
-          <span className="text-[13px] font-medium text-ink">Termination notice — draft v1</span>
+          <span className="text-[13px] font-medium text-ink">{title}</span>
           <Pill variant="green" className="mt-2 inline-flex items-center gap-5 h-[20px] px-7 rounded-5 bg-green-pill-bg border-green-pill-border font-sans text-[11px] font-medium text-green">
             <span className="i w-[5px] h-[5px] rounded-full bg-green" />
             Tracked changes on
@@ -28,7 +57,7 @@ export default function DraftEditorPage() {
           <Button variant="ghost" size="sm" className="h-[32px] px-12 rounded-6 font-sans text-[13.5px] text-ink border border-line bg-white hover:bg-hover-ghost-bg hover:border-hover-ghost-border">
             Reject all
           </Button>
-          <Button variant="dark" size="sm" className="h-[32px] px-12 rounded-6 font-sans text-[12.5px] font-medium">
+          <Button variant="dark" size="sm" onClick={saveVersion} className="h-[32px] px-12 rounded-6 font-sans text-[12.5px] font-medium">
             Save version
           </Button>
         </div>
@@ -53,21 +82,13 @@ export default function DraftEditorPage() {
           </div>
           <div className="doc-content flex-1 min-h-0 overflow-y-auto p-32">
             <div className="doc max-w-none">
-              <p className="text-[#22201D] leading-[1.6] text-[13.5px] mb-6">
-                This Termination Notice is given by <span className="bg-[#DCE9F7] rounded-[2px]">Delta Supply Ltd</span> ("Supplier") to <span className="bg-[#DCE9F7] rounded-[2px]">the Customer</span> ("Customer") in respect of the Supply Agreement dated 14 August 2026 between the parties (the "Agreement").
-              </p>
-              <p className="text-[#22201D] leading-[1.6] text-[13.5px] mb-6">
-                <span className="bg-[#E7F5EC] border border-[#4E7D68] rounded-[2px]">[New:]</span> Either party may terminate this Agreement on <span className="bg-[#E7F5EC] border border-[#4E7D68] rounded-[2px]">thirty (30) days'</span> written notice. This replaces the previous asymmetry where the Supplier could terminate on 30 days but the Customer required 90 days.
-              </p>
-              <p className="text-[#22201D] leading-[1.6] text-[13.5px] mb-6">
-                <span className="line-through bg-[#FDF3F4] border border-[#B23B3B] rounded-[2px]">[Deleted:]</span> The Supplier may terminate this Agreement on thirty (30) days' written notice, and the Customer shall have no claim against the Supplier.
-              </p>
-              <p className="text-[#22201D] leading-[1.6] text-[13.5px] mb-6">
-                The aggregate liability of each party under this Agreement shall not exceed <span className="bg-[#E7F5EC] border border-[#4E7D68] rounded-[2px]">the fees paid or payable in the twelve (12) months immediately preceding termination</span>.
-              </p>
-              <p className="text-[#22201D] leading-[1.6] text-[13.5px] mb-6">
-                <span className="bg-[#E7F5EC] border border-[#4E7D68] rounded-[2px]">[Inserted: This liability cap is mutual and applies equally to both parties.]</span>
-              </p>
+              <textarea
+                value={draftText}
+                onChange={(event) => setDraftText(event.target.value)}
+                className="min-h-[520px] w-full resize-y border-0 bg-transparent font-sans text-[13.5px] leading-[1.6] text-[#22201D] outline-none"
+                aria-label="Draft text"
+              />
+              {status && <p className="mt-12 text-[11.5px] text-meta">{status}</p>}
             </div>
           </div>
         </div>

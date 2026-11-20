@@ -20,6 +20,29 @@ const terms = [
 ];
 
 export default function WorkflowBuilderPage() {
+  const [name, setName] = React.useState("Extract terms from credit agreements");
+  const [status, setStatus] = React.useState<string | null>(null);
+
+  const publishWorkflow = async () => {
+    setStatus("Publishing…");
+    const response = await fetch("/api/workflows", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({
+        name: name.trim(),
+        definition: {
+          steps: terms.map((term) => ({
+            name: term.name,
+            description: term.desc,
+            required: term.required,
+          })),
+        },
+      }),
+    });
+    const data = await response.json();
+    setStatus(response.ok ? "Workflow published" : data.error?.message ?? "Publish failed");
+  };
   return (
     <div className="work flex h-screen overflow-hidden">
       <div className="topbar flex-shrink-0 h-[56px] flex items-center gap-10 px-[24px]_0_[20px] border-b border-line">
@@ -31,13 +54,18 @@ export default function WorkflowBuilderPage() {
         <div className="crumb flex items-center gap-7 text-[13px] text-faint min-w-0">
           <span>Workflows</span>
           <span>/</span>
-          <b className="font-medium text-[13.5px] tracking-[-0.006em] text-ink whitespace-nowrap overflow-hidden text-overflow-ellipsis">Extract terms from credit agreements</b>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            aria-label="Workflow name"
+            className="min-w-0 border-0 bg-transparent font-medium text-[13.5px] tracking-[-0.006em] text-ink outline-none"
+          />
         </div>
         <div className="topright ml-auto flex items-center gap-8">
           <Button variant="ghost" size="sm" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-hover-ghost-bg hover:border-hover-ghost-border">
             Save
           </Button>
-          <Button variant="dark" size="sm" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium">
+          <Button variant="dark" size="sm" onClick={publishWorkflow} className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium">
             Publish
           </Button>
         </div>
@@ -72,6 +100,7 @@ export default function WorkflowBuilderPage() {
 
         <div className="form flex-1 min-w-0 overflow-y-auto p-[26px]_[30px]_[40px]">
           <h2 className="m-0 text-[16px] font-semibold tracking-[-0.012em]">Define terms</h2>
+          {status && <p className="mt-8 mb-12 text-[12px] text-meta">{status}</p>}
           <p className="sub mt-6 mb-22 text-[12.5px] text-meta">
             Select which terms Harvey should extract from each document. Required terms must appear in every document.
           </p>

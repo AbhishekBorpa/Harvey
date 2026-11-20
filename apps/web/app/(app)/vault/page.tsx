@@ -6,19 +6,19 @@ import { EmptyState, ErrorState, Skeleton } from "@harvey/ui";
 import { relativeTime, useMatters } from "@/lib/use-matters";
 import Link from "next/link";
 
-const recentDocs = [
-  { name: "Delta_Supply_Agreement_2024.pdf", matter: "Delta Supply", type: "PDF", size: "2.4 MB", by: "MT", added: "2h ago", icon: "pdf" },
-  { name: "Amendment_No2_Delta_Supply.pdf", matter: "Delta Supply", type: "PDF", size: "640 KB", by: "MT", added: "2h ago", icon: "pdf" },
-  { name: "Statements_of_Work_AW_Q3.docx", matter: "Statements (A&W)", type: "DOCX", size: "318 KB", by: "AK", added: "Yesterday", icon: "doc" },
-  { name: "Supply_Agreement_Greenfield.pdf", matter: "Supply Agreements", type: "PDF", size: "1.1 MB", by: "RS", added: "Yesterday", icon: "pdf" },
-  { name: "Delta_Supply_Side_Letter.pdf", matter: "Delta Supply", type: "PDF", size: "210 KB", by: "MT", added: "2 days ago", icon: "pdf" },
-  { name: "Statements_AW_Redlines_v4.docx", matter: "Statements (A&W)", type: "DOCX", size: "402 KB", by: "AK", added: "3 days ago", icon: "doc" },
-  { name: "Pricing_Schedule_2025.xlsx", matter: "Supply Agreements", type: "XLSX", size: "88 KB", by: "RS", added: "4 days ago", icon: "xls" },
-];
-
 export default function VaultPage() {
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [recentDocs, setRecentDocs] = React.useState<Array<{ id: string; name: string; mime: string; size: number; status: string; createdAt: string }>>([]);
   const { matters, loading, error, reload } = useMatters();
+
+  React.useEffect(() => {
+    fetch("/api/documents", { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (response.ok) setRecentDocs(data.documents ?? []);
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">
@@ -129,7 +129,7 @@ export default function VaultPage() {
       <section className="sec mt-34">
         <div className="sechead flex items-baseline gap-10 mb-14">
           <h2 className="m-0 text-[13px] font-semibold tracking-[-0.006em]">Recent documents</h2>
-          <span className="count text-[12px] text-faint">428</span>
+          <span className="count text-[12px] text-faint">{recentDocs.length}</span>
           <a href="#" className="link ml-auto text-[12.5px] text-meta flex items-center gap-5 hover:text-ink">
             Filter
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -149,38 +149,30 @@ export default function VaultPage() {
             <span></span>
           </div>
           {recentDocs.map((doc) => (
-            <Link key={doc.name} href={`/documents/${doc.name.replace(/\.[^/.]+$/, "")}`} className="block">
+            <Link key={doc.id} href={`/documents/${doc.id}`} className="block">
               <div className="drow grid grid-cols-[26px_2.4fr_1.2fr_0.55fr_0.6fr_0.5fr_0.7fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 cursor-pointer hover:bg-hover-card">
                 <span className="chk w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 block" />
                 <span className="dname flex items-center gap-9 text-ink whitespace-nowrap overflow-hidden text-overflow-ellipsis">
-                  <span className={`di w-[20px] h-[20px] shrink-0 rounded-5 flex items-center justify-center ${doc.icon === "pdf" ? "bg-chip-pdf" : doc.icon === "doc" ? "bg-chip-doc" : "bg-chip-xls"}`}>
-                    {doc.icon === "pdf" && (
+                  <span className={`di w-[20px] h-[20px] shrink-0 rounded-5 flex items-center justify-center ${doc.mime === "application/pdf" ? "bg-chip-pdf" : "bg-chip-doc"}`}>
+                    {doc.mime === "application/pdf" ? (
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#B0303F" strokeWidth="1.4" strokeLinejoin="round">
                         <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z" />
                         <path d="M9.2 2.4v3.6h3.6" />
                       </svg>
-                    )}
-                    {doc.icon === "doc" && (
+                    ) : (
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#2B5FA8" strokeWidth="1.4" strokeLinejoin="round">
                         <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z" />
                         <path d="M9.2 2.4v3.6h3.6" />
-                        <path d="M5.8 9.4h4.4M5.8 11.4h3" />
-                      </svg>
-                    )}
-                    {doc.icon === "xls" && (
-                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#2F7A4F" strokeWidth="1.4">
-                        <rect x="2.6" y="2.6" width="10.8" height="10.8" rx="1.6" />
-                        <path d="M2.6 6.4h10.8M6.6 6.4v7" />
                       </svg>
                     )}
                   </span>
                   {doc.name}
                 </span>
-                <span className="dm text-meta text-[12px] whitespace-nowrap overflow-hidden text-overflow-ellipsis">{doc.matter}</span>
-                <span className="dt text-meta text-[12px]">{doc.type}</span>
-                <span className="ds text-meta text-[12px]">{doc.size}</span>
-                <span className="dby text-meta text-[12px]"><span className="av sm w-[19px] h-[19px] rounded-full bg-avatar-bg text-avatar-text text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white ml-0">{doc.by}</span></span>
-                <span className="dw text-meta text-[12px]">{doc.added}</span>
+                <span className="dm text-meta text-[12px] whitespace-nowrap overflow-hidden text-overflow-ellipsis">Document</span>
+                <span className="dt text-meta text-[12px]">{doc.mime === "application/pdf" ? "PDF" : doc.mime}</span>
+                <span className="ds text-meta text-[12px]">{Math.round(doc.size / 1024)} KB</span>
+                <span className="dby text-meta text-[12px]">—</span>
+                <span className="dw text-meta text-[12px]">{new Date(doc.createdAt).toLocaleDateString()}</span>
                 <button className="dots w-[24px] h-[24px] rounded-6 flex items-center justify-center text-faint hover:bg-fill hover:text-ink2" aria-label="More">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                     <circle cx="5.5" cy="12" r="1.6" />
@@ -193,7 +185,7 @@ export default function VaultPage() {
           ))}
         </div>
         <div className="tfoot flex items-center justify-between mt-12 text-[12px] text-faint">
-          <span>Showing 7 of 428 documents</span>
+          <span>Showing {recentDocs.length} documents</span>
           <span>Sorted by date added</span>
         </div>
       </section>

@@ -6,14 +6,13 @@ import { Notice } from "@/components/notice";
 import { OverflowMenu } from "@/components/overflow-menu";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { ToggleSwitch } from "@/components/toggle-switch";
-import { featureFlags as seed } from "@/lib/fixtures";
 import { formatDate } from "@/lib/format";
 import type { FeatureFlag } from "@/lib/types";
 
 type Pending = { kind: "toggle"; flag: FeatureFlag } | null;
 
-export function FlagsTable() {
-  const [rows, setRows] = useState(seed);
+export function FlagsTable({ initialRows = [] }: { initialRows?: FeatureFlag[] }) {
+  const [rows, setRows] = useState(initialRows);
   const [pending, setPending] = useState<Pending>(null);
   const [creating, setCreating] = useState(false);
   const [key, setKey] = useState("");
@@ -92,8 +91,18 @@ export function FlagsTable() {
         confirmLabel={!target ? "Confirm" : target.flag.enabled ? "Disable" : "Enable"}
         onConfirm={() => {
           if (!target) return;
-          setRows((current) => current.map((row) => row.id === target.flag.id ? { ...row, enabled: !row.enabled } : row));
-          announce(`${target.flag.key} ${target.flag.enabled ? "disabled" : "enabled"}. Audit event recorded.`);
+          fetch("/api/admin/feature-flags", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: target.flag.id, enabled: !target.flag.enabled, reason: `${target.flag.enabled ? "Disable" : "Enable"} ${target.flag.key}` }),
+          }).then((response) => {
+            if (!response.ok) {
+              announce("Feature flag update failed.");
+              return;
+            }
+            setRows((current) => current.map((row) => row.id === target.flag.id ? { ...row, enabled: !row.enabled } : row));
+            announce(`${target.flag.key} ${target.flag.enabled ? "disabled" : "enabled"}. Audit event recorded.`);
+          });
         }}
       />
 
@@ -135,19 +144,37 @@ export function FlagsTable() {
         <div className="mt-20 flex justify-end gap-8 border-t border-line pt-16">
           <Button variant="ghost" onClick={() => setCreating(false)}>Cancel</Button>
           <Button variant="dark" disabled={!key.trim() || !scopeRef.trim() || !owner.trim() || !expiry || !reason.trim()} onClick={() => {
-            setRows((current) => [{
-              id: `fl_${current.length + 1}`,
-              key: key.trim(),
-              scope,
-              scopeRef: scopeRef.trim(),
-              enabled: false,
-              rollout: Math.min(100, Math.max(0, Number(rollout) || 0)),
-              owner: owner.trim(),
-              expiresAt: expiry,
-              description: reason.trim(),
-            }, ...current]);
-            announce(`${key.trim()} created as a disabled flag. Audit event recorded.`);
-            setCreating(false);
+            fetch("/api/admin/feature-flags", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                key: key.trim(),
+                scope,
+                scopeRef: scopeRef.trim(),
+                rollout: Math.min(100, Math.max(0, Number(rollout) || 0)),
+                owner: owner.trim(),
+                expiresAt: expiry,
+                reason: reason.trim(),
+              }),
+            }).then(async (response) => {
+              if (!response.ok) {
+                announce("Feature flag creation failed.");
+                return;
+              }
+              setRows((current) => [{
+                id: `fl_${current.length + 1}`,
+                key: key.trim(),
+                scope,
+                scopeRef: scopeRef.trim(),
+                enabled: false,
+                rollout: Math.min(100, Math.max(0, Number(rollout) || 0)),
+                owner: owner.trim(),
+                expiresAt: expiry,
+                description: reason.trim(),
+              }, ...current]);
+              announce(`${key.trim()} created as a disabled flag. Audit event recorded.`);
+              setCreating(false);
+            });
             setKey("");
             setScope("global");
             setScopeRef("all");

@@ -1,5 +1,18 @@
-import { pgTable, uuid, text, timestamp, integer } from "drizzle-orm/pg-core";
+import { customType, pgTable, uuid, text, timestamp, integer } from "drizzle-orm/pg-core";
 import { matter } from "./matter";
+
+export const vector1536 = customType<{ data: number[]; driverData: string }>({
+  dataType: () => "vector(1536)",
+  toDriver: (value) => `[${value.join(",")}]`,
+  fromDriver: (value) => {
+    if (typeof value !== "string") return [];
+    try {
+      return JSON.parse(value) as number[];
+    } catch {
+      return [];
+    }
+  },
+});
 
 export const document = pgTable("document", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -41,4 +54,5 @@ export const chunk = pgTable("chunk", {
   ord: integer("ord").notNull(),
   text: text("text").notNull(),
   embeddingRef: text("embedding_ref"),
+  embedding: vector1536("embedding"),
 });

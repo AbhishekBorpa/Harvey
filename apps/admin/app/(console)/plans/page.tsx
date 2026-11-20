@@ -1,21 +1,13 @@
 import Link from "next/link";
-import { entitlementRows, limitRows, plans, tenants } from "@/lib/fixtures";
+import { createDbClient, entitlement, plan, tenant, tenantOverride } from "@harvey/db";
+import { asc, eq } from "drizzle-orm";
 import { formatDate } from "@/lib/format";
 
-function Value({ value }: { value: string }) {
-  if (value === "Yes") {
-    return <span className="text-green">Included</span>;
-  }
-  if (value === "No") {
-    return <span className="text-faint">—</span>;
-  }
-  return <span className="text-ink">{value}</span>;
-}
-
-export default function PlansPage() {
-  const overrides = tenants.flatMap((tenant) =>
-    tenant.overrides.map((override) => ({ ...override, tenant })),
-  );
+export default async function PlansPage() {
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const plans = await db.select().from(plan).orderBy(asc(plan.createdAt));
+  const entitlementRows = await db.select().from(entitlement).orderBy(asc(entitlement.key));
+  const overrides = await db.select().from(tenantOverride).innerJoin(tenant, eq(tenantOverride.tenantId, tenant.id)).orderBy(asc(tenantOverride.createdAt));
 
   return (
     <main className="ad-page">
@@ -32,48 +24,44 @@ export default function PlansPage() {
         </div>
       </div>
 
-      <h2 className="ad-section-head mt-0">Entitlement matrix</h2>
+      <h2 className="ad-section-head mt-0">Plans</h2>
       <div className="ad-table-wrap">
         <table className="ad-table">
           <thead>
             <tr>
-              <th className="ad-th">Entitlement</th>
-              <th className="ad-th">Key</th>
-              {plans.map((plan) => <th className="ad-th" key={plan}>{plan}</th>)}
+              <th className="ad-th">Plan</th>
+              <th className="ad-th ad-th-num">Seat price / month</th>
+              <th className="ad-th">Visibility</th>
             </tr>
           </thead>
           <tbody>
-            {entitlementRows.map((row) => (
-              <tr className="ad-tr" key={row.key}>
-                <td className="ad-td"><span className="ad-identity">{row.label}</span></td>
-                <td className="ad-td"><span className="ad-code">{row.key}</span></td>
-                {plans.map((plan) => (
-                  <td className="ad-td" key={plan}><Value value={row.values[plan]} /></td>
-                ))}
+            {plans.map((row) => (
+              <tr className="ad-tr" key={row.id}>
+                <td className="ad-td"><span className="ad-identity">{row.name}</span></td>
+                <td className="ad-td ad-td-num">${row.priceSeatMonth}</td>
+                <td className="ad-td">{row.isPublic ? "Public" : "Private"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <h2 className="ad-section-head">Limits</h2>
+      <h2 className="ad-section-head">Entitlements</h2>
       <div className="ad-table-wrap">
         <table className="ad-table">
           <thead>
             <tr>
-              <th className="ad-th">Limit</th>
+              <th className="ad-th">Plan</th>
               <th className="ad-th">Key</th>
-              {plans.map((plan) => <th className="ad-th" key={plan}>{plan}</th>)}
+              <th className="ad-th">Value</th>
             </tr>
           </thead>
           <tbody>
-            {limitRows.map((row) => (
-              <tr className="ad-tr" key={row.key}>
-                <td className="ad-td"><span className="ad-identity">{row.label}</span></td>
+            {entitlementRows.map((row) => (
+              <tr className="ad-tr" key={row.id}>
+                <td className="ad-td"><span className="ad-code">{row.planId.slice(0, 8)}</span></td>
                 <td className="ad-td"><span className="ad-code">{row.key}</span></td>
-                {plans.map((plan) => (
-                  <td className="ad-td ad-td-num" key={plan}>{row.values[plan]}</td>
-                ))}
+                <td className="ad-td">{row.value}</td>
               </tr>
             ))}
           </tbody>
@@ -99,17 +87,17 @@ export default function PlansPage() {
               </tr>
             </thead>
             <tbody>
-              {overrides.map((override) => (
+              {overrides.map(({ tenant_override: override, tenant: tenantRow }) => (
                 <tr className="ad-tr" key={override.id}>
                   <td className="ad-td">
-                    <Link href={`/tenants/${override.tenant.id}`} className="ad-identity hover:text-blue">
-                      {override.tenant.name}
+                    <Link href={`/tenants/${tenantRow.id}`} className="ad-identity hover:text-blue">
+                      {tenantRow.name}
                     </Link>
                   </td>
                   <td className="ad-td"><span className="ad-code">{override.key}</span></td>
                   <td className="ad-td">{override.value}</td>
                   <td className="ad-td">{override.reason}</td>
-                  <td className="ad-td">{formatDate(override.expiresAt)}</td>
+                  <td className="ad-td">{override.expiresAt ? formatDate(override.expiresAt.toISOString()) : "No expiry"}</td>
                   <td className="ad-td">{override.createdBy}</td>
                 </tr>
               ))}

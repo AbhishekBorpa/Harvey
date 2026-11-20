@@ -41,6 +41,15 @@ export const AuditAction = {
   JOB_COMPLETED: "job.completed",
   JOB_FAILED: "job.failed",
 
+  // Work product
+  WORKFLOW_CREATED: "workflow.created",
+  WORKFLOW_RUN_STARTED: "workflow.run_started",
+  AGENT_CREATED: "agent.created",
+  AGENT_RUN_STARTED: "agent.run_started",
+  REVIEW_TABLE_CREATED: "review_table.created",
+  LIBRARY_ITEM_CREATED: "library_item.created",
+  GUIDANCE_RULE_CREATED: "guidance_rule.created",
+
   // Admin
   USER_INVITED: "admin.user_invited",
   GROUP_CREATED: "admin.group_created",
@@ -48,6 +57,7 @@ export const AuditAction = {
 
   // Export
   EXPORT_INITIATED: "export.initiated",
+  IDEMPOTENCY_REPLAY: "idempotency.replay",
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];

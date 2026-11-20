@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
@@ -21,12 +25,39 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": ".",
     "paths": {
-      "@harvey/shared": ["packages/shared/src/index.ts"],
-      "@harvey/ui": ["packages/ui/src/index.ts"],
-      "@harvey/db": ["packages/db/src/index.ts"],
-      "@harvey/permissions": ["packages/permissions/src/index.ts"],
-      "@harvey/audit": ["packages/audit/src/index.ts"],
-      "@harvey/identity": ["packages/identity/src/index.ts"]
+      "@harvey/shared": [
+        "packages/shared/src/index.ts"
+      ],
+      "@harvey/ui": [
+        "packages/ui/src/index.ts"
+      ],
+      "@harvey/db": [
+        "packages/db/src/index.ts"
+      ],
+      "@harvey/permissions": [
+        "packages/permissions/src/index.ts"
+      ],
+      "@harvey/audit": [
+        "packages/audit/src/index.ts"
+      ],
+      "@harvey/identity": [
+        "packages/identity/src/index.ts"
+      ],
+      "@harvey/entitlements": [
+        "packages/entitlements/src/index.ts"
+      ],
+      "@harvey/retrieval": [
+        "packages/retrieval/src/index.ts"
+      ],
+      "@harvey/models": [
+        "packages/models/src/index.ts"
+      ],
+      "@harvey/runner": [
+        "packages/runner/src/index.ts"
+      ],
+      "@harvey/tools": [
+        "packages/tools/src/index.ts"
+      ]
     }
   }
 }

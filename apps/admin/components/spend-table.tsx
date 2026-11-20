@@ -5,12 +5,11 @@ import { Button, Dialog } from "@harvey/ui";
 import { Notice } from "@/components/notice";
 import { OverflowMenu } from "@/components/overflow-menu";
 import { StatusPill } from "@/components/status-pill";
-import { spend as seed } from "@/lib/fixtures";
 import { formatMoney } from "@/lib/format";
 import type { SpendRow } from "@/lib/types";
 
-export function SpendTable() {
-  const [rows, setRows] = useState(seed);
+export function SpendTable({ initialRows = [] }: { initialRows?: SpendRow[] }) {
+  const [rows, setRows] = useState(initialRows);
   const [editing, setEditing] = useState<SpendRow | null>(null);
   const [cap, setCap] = useState("");
   const [reason, setReason] = useState("");
@@ -115,9 +114,20 @@ export function SpendTable() {
             disabled={!ready}
             onClick={() => {
               if (!editing) return;
-              setRows((current) => current.map((row) => row.tenantId === editing.tenantId ? { ...row, cap: newCap } : row));
-              announce(`Cap for ${editing.tenantName} ${needsApproval ? "queued for second approval" : "raised"}. Audit event recorded.`);
-              setEditing(null);
+              fetch("/api/admin/spend-caps", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ tenantId: editing.tenantId, cap: newCap, reason: reason.trim() }),
+              }).then(async (response) => {
+                if (!response.ok) {
+                  const body = await response.json().catch(() => null);
+                  announce(body?.error?.message ?? "Spend cap update failed.");
+                  return;
+                }
+                setRows((current) => current.map((row) => row.tenantId === editing.tenantId ? { ...row, cap: newCap } : row));
+                announce(`Cap for ${editing.tenantName} ${needsApproval ? "queued for second approval" : "raised"}. Audit event recorded.`);
+                setEditing(null);
+              });
             }}
           >
             {needsApproval ? "Queue for approval" : "Raise cap"}

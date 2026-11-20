@@ -58,8 +58,24 @@ jobs:
       - name: Apply migrations
         run: pnpm db:migrate
 
+      - name: Seed development workspace
+        run: pnpm db:seed
+
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Test
         run: pnpm test
+
+      - name: Playwright
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright test --project=chromium
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Eval gate
+        run: pnpm eval:gate
+        env:
+          DATABASE_URL: postgresql://harvey:harvey@localhost:5432/harvey

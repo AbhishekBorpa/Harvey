@@ -11,7 +11,51 @@ const runRows = [
   { when: "11 Nov, 16:22", status: "err" as const, dur: "1m 08s", trigger: "Manual", file: "Data room folder not found" },
 ];
 
-export default function AgentOverviewPage() {
+export default function AgentOverviewPage({ params }: { params: Promise<{ agentId: string }> }) {
+  const resolved = React.use(params);
+  const agentId = resolved.agentId;
+  const [agentName, setAgentName] = React.useState("Agent");
+  const [runState, setRunState] = React.useState<string | null>(null);
+  const [pendingRunId, setPendingRunId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    fetch(`/api/agents/${agentId}`, { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (response.ok && data.agent?.name) setAgentName(data.agent.name);
+      })
+      .catch(() => {});
+  }, [agentId]);
+
+  const runAgent = async () => {
+    setRunState("Submitting…");
+    setPendingRunId(null);
+    const response = await fetch(`/api/agents/${agentId}/runs`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
+    const data = await response.json();
+    if (response.status === 202) {
+      setPendingRunId(data.run?.id ?? null);
+      setRunState("Awaiting approval");
+    } else if (response.ok) {
+      setRunState("Run started");
+    } else {
+      setRunState(data.error?.message ?? "Run failed");
+    }
+  };
+
+  const approveRun = async () => {
+    if (!pendingRunId) return;
+    setRunState("Approving…");
+    const response = await fetch(`/api/agents/runs/${pendingRunId}/approve`, {
+      method: "POST",
+      credentials: "include",
+    });
+    const data = await response.json();
+    setRunState(response.ok ? "Approved and queued" : data.error?.message ?? "Approval failed");
+  };
   return (
     <div className="work flex h-screen overflow-hidden">
       <div className="topbar flex-shrink-0 h-[56px] flex items-center gap-10 px-[24px]_0_[20px] border-b border-line">
@@ -23,7 +67,7 @@ export default function AgentOverviewPage() {
         <div className="crumb flex items-center gap-7 text-[13px] text-faint">
           <span>Agents</span>
           <span>/</span>
-          <b className="font-medium text-[13.5px] tracking-[-0.006em] text-ink">Diligence summariser</b>
+          <b className="font-medium text-[13.5px] tracking-[-0.006em] text-ink">{agentName}</b>
         </div>
         <span className="pill inline-flex items-center gap-5 h-[20px] px-7 rounded-5 bg-[#F2F7F3] border-[#E1EDE5] font-sans text-[11px] font-medium text-[#4E7D68]">
           <span className="i w-[5px] h-[5px] rounded-full bg-[#4E7D68]" />
@@ -36,7 +80,7 @@ export default function AgentOverviewPage() {
             </svg>
             Edit
           </button>
-          <button className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap bg-ink text-white hover:bg-[#26241F]">
+          <button onClick={runAgent} className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap bg-ink text-white hover:bg-[#26241F]">
             <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <path d="M4.6 2.6 13 8l-8.4 5.4z" />
             </svg>
@@ -61,7 +105,7 @@ export default function AgentOverviewPage() {
             </svg>
           </span>
           <div>
-            <h1 className="m-0 text-[20px] font-semibold tracking-[-0.016em]">Diligence summariser</h1>
+            <h1 className="m-0 text-[20px] font-semibold tracking-[-0.016em]">{agentName}</h1>
             <p className="mt-5 text-[13px] text-meta max-w-[640px] leading-[1.5]">
               Reads every document in a data room and drafts a diligence summary organised by workstream.
             </p>
@@ -77,6 +121,17 @@ export default function AgentOverviewPage() {
               <span>Mergers & Acquisitions</span>
             </div>
           </div>
+
+          {(runState || pendingRunId) && (
+            <div className="mt-16 flex items-center justify-between gap-12 rounded-10 border border-line bg-card px-14 py-10">
+              <span className="text-[12.5px] text-ink2">{runState}</span>
+              {pendingRunId && (
+                <button onClick={approveRun} className="h-[30px] rounded-6 border border-line bg-white px-10 text-[12px] font-medium text-ink hover:bg-fill">
+                  Approve pending run
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="stats grid grid-cols-4 gap-14 mt-24">

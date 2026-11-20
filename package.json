@@ -11,6 +11,20 @@
     "typecheck": "pnpm -r exec tsc --noEmit",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "db:migrate": "pnpm --filter @harvey/db migrate",
-    "db:seed": "pnpm --filter @harvey/db seed"
+    "db:seed": "pnpm --filter @harvey/db seed",
+    "lint": "pnpm lint:backend && pnpm lint:web",
+    "lint:backend": "eslint apps/api/src apps/worker/src --ext .ts --max-warnings=0 --config apps/api/.eslintrc.json",
+    "lint:web": "pnpm --filter @harvey/web lint",
+    "e2e": "playwright test",
+    "eval:gate": "pnpm exec tsx evals/eval-gate.ts"
+  },
+  "dependencies": {
+    "pdf-parse": "^2.4.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@typescript-eslint/parser": "^8.73.0",
+    "eslint": "^8.57.0",
+    "tsx": "^4.23.15"
   }
 }

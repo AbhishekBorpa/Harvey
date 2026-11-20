@@ -5,6 +5,47 @@ import { Button } from "@harvey/ui";
 import Link from "next/link";
 
 export default function DraftNewPage() {
+  const [title, setTitle] = React.useState("");
+  const [matterId, setMatterId] = React.useState("");
+  const [matters, setMatters] = React.useState<Array<{ id: string; name: string }>>([]);
+  const [status, setStatus] = React.useState<string | null>(null);
+
+  const createDraft = async () => {
+    if (!title.trim() || !matterId) {
+      setStatus("Title and matter are required.");
+      return;
+    }
+    setStatus("Creating draft…");
+    const content = `# ${title.trim()}\n\nDraft created in Harvey.`;
+    const response = await fetch("/api/documents", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({
+        matter_id: matterId,
+        name: `${title.trim()}.txt`,
+        mime: "text/plain",
+        content_base64: btoa(content),
+      }),
+    });
+    const data = await response.json();
+    if (response.ok && data.document?.id) {
+      setStatus("Draft created");
+      window.location.href = `/documents/${data.document.id}`;
+    } else {
+      setStatus(data.error?.message ?? "Draft creation failed");
+    }
+  };
+
+  React.useEffect(() => {
+    fetch("/api/matters", { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (response.ok) setMatters(data.matters ?? []);
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">
       <div className="head flex items-flex-start gap-20">
@@ -16,6 +57,7 @@ export default function DraftNewPage() {
             Create a new document from a template or from scratch.
           </p>
         </div>
+        {status && <p className="mt-16 text-[12.5px] text-meta">{status}</p>}
         <div className="hacts ml-auto flex items-center gap-8">
           <Link href="/drafts">
             <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
@@ -30,6 +72,8 @@ export default function DraftNewPage() {
           <label htmlFor="title" className="block text-[12px] font-medium text-ink2 mb-6">Document title</label>
           <input
             id="title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
             className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
             placeholder="e.g. Termination notice — Delta Supply"
           />
@@ -37,10 +81,9 @@ export default function DraftNewPage() {
 
         <div className="field mb-18">
           <label htmlFor="matter" className="block text-[12px] font-medium text-ink2 mb-6">Matter</label>
-          <select id="matter" className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
-            <option>Delta Supply</option>
-            <option>Statements (A&W)</option>
-            <option>Supply Agreements</option>
+          <select id="matter" value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
+            <option value="">Select a matter</option>
+            {matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.name}</option>)}
           </select>
         </div>
 
@@ -60,7 +103,13 @@ export default function DraftNewPage() {
               Cancel
             </Button>
           </Link>
-          <Button variant="dark" size="md" className="w-[120px]">
+          <Button
+            variant="dark"
+            size="md"
+            className="w-[120px]"
+            disabled={!title.trim() || !matterId}
+            onClick={createDraft}
+          >
             Create draft
           </Button>
         </div>

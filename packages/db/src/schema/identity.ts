@@ -9,6 +9,7 @@ export const user = pgTable("user", {
   email: text("email").notNull(),
   name: text("name").notNull(),
   status: text("status").notNull().default("active"),
+  role: text("role").notNull().default("member"),
   idpSubject: text("idp_subject").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -22,6 +23,7 @@ export const group = pgTable("group", {
     .notNull(),
   name: text("name").notNull(),
   source: text("source").notNull().default("local"), // local | scim
+  leaderUserId: uuid("leader_user_id").references(() => user.id),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -33,4 +35,18 @@ export const groupMember = pgTable("group_member", {
   userId: uuid("user_id")
     .references(() => user.id)
     .notNull(),
+});
+
+export const identitySession = pgTable("identity_session", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .references(() => user.id)
+    .notNull(),
+  workspaceId: uuid("workspace_id")
+    .references(() => workspace.id)
+    .notNull(),
+  region: text("region").notNull(),
+  traceId: text("trace_id").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });

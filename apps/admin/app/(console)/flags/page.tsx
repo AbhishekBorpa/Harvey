@@ -1,6 +1,22 @@
 import { FlagsTable } from "@/components/flags-table";
+import { createDbClient, featureFlag } from "@harvey/db";
+import { asc } from "drizzle-orm";
+import type { FeatureFlag as FeatureFlagType } from "@/lib/types";
 
-export default function FlagsPage() {
+export default async function FlagsPage() {
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const rows = await db.select().from(featureFlag).orderBy(asc(featureFlag.createdAt));
+  const initialRows: FeatureFlagType[] = rows.map((row) => ({
+    id: row.id,
+    key: row.key,
+    scope: row.scope as FeatureFlagType["scope"],
+    scopeRef: row.scopeRef ?? "all",
+    enabled: row.enabled,
+    rollout: row.rollout,
+    owner: row.owner ?? "ops@harvey",
+    expiresAt: row.expiresAt?.toISOString().slice(0, 10) ?? "2099-12-31",
+    description: "",
+  }));
   return (
     <main className="ad-page">
       <div className="ad-page-head">
@@ -12,7 +28,7 @@ export default function FlagsPage() {
           </p>
         </div>
       </div>
-      <FlagsTable />
+      <FlagsTable initialRows={initialRows} />
     </main>
   );
 }

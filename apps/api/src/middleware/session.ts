@@ -12,7 +12,7 @@ export const sessionMiddleware: FastifyPluginAsync<SessionMiddlewareOptions> = a
   fastify.addHook("preHandler", async (request, reply) => {
     const sessionId = request.cookies?.["session"];
     if (sessionId) {
-      const session = opts.identity.getSession(sessionId);
+      const session = await opts.identity.getSession(sessionId);
       if (session) {
         request.session = session;
         // Pin workspace + region for the request

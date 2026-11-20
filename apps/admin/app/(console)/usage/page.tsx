@@ -1,7 +1,8 @@
 import { SpendTable } from "@/components/spend-table";
-import { StatusPill } from "@/components/status-pill";
-import { planPrice, spend, tenants } from "@/lib/fixtures";
+import { createDbClient, plan, spendCap, tenant, usageRollup } from "@harvey/db";
+import { eq } from "drizzle-orm";
 import { formatMoney } from "@/lib/format";
+import type { PlanName, SpendRow } from "@/lib/types";
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -13,11 +14,33 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
   );
 }
 
-export default function UsagePage() {
-  const mrr = tenants.reduce((sum, tenant) => sum + planPrice[tenant.plan], 0);
-  const cost = spend.reduce((sum, row) => sum + row.spent, 0);
-  const seats = tenants.reduce((sum, tenant) => sum + tenant.seatsUsed, 0);
-  const margin = Math.round(((mrr - cost) / mrr) * 100);
+export default async function UsagePage() {
+  const db = createDbClient(process.env["DATABASE_URL"] ?? "postgresql://harvey:harvey@localhost:5433/harvey");
+  const tenants = await db.select().from(tenant).leftJoin(plan, eq(tenant.planId, plan.id));
+  const rollups = await db.select().from(usageRollup);
+  const caps = await db.select().from(spendCap).innerJoin(tenant, eq(spendCap.tenantId, tenant.id));
+  const cost = rollups
+    .filter((row) => row.kind === "model_cost")
+    .reduce((sum, row) => sum + Number(row.costUsd), 0);
+  const mrr = tenants.reduce((sum, row) => sum + (row.plan?.priceSeatMonth ?? 0), 0);
+  const margin = mrr > 0 ? Math.round(((mrr - cost) / mrr) * 100) : 0;
+  const spendRows: SpendRow[] = caps.map(({ spend_cap: cap, tenant: tenantRow }) => ({
+    tenantId: tenantRow.id,
+    tenantName: tenantRow.name,
+    plan: (["Trial", "Team", "Firm", "Enterprise"].includes(
+      tenants.find((row) => row.tenant.id === tenantRow.id)?.plan?.name ?? "",
+    )
+      ? tenants.find((row) => row.tenant.id === tenantRow.id)?.plan?.name
+      : "Trial") as PlanName,
+    spent: rollups
+      .filter((row) => row.tenantId === tenantRow.id)
+      .reduce((sum, row) => sum + Number(row.costUsd), 0),
+    cap: Number(cap.limitUsd),
+    forecast: rollups
+      .filter((row) => row.tenantId === tenantRow.id)
+      .reduce((sum, row) => sum + Number(row.costUsd), 0),
+    anomaly: false,
+  }));
 
   return (
     <main className="ad-page">
@@ -35,29 +58,13 @@ export default function UsagePage() {
         <Tile label="MRR" value={formatMoney(mrr)} note="current subscriptions" />
         <Tile label="Model cost (30d)" value={formatMoney(cost)} note="across all tenants" />
         <Tile label="Gross margin" value={`${margin}%`} note="MRR less model cost" />
-        <Tile label="Cost / active user" value={formatMoney(Math.round(cost / seats))} note="30-day average" />
-        <Tile label="Over 90% of cap" value={String(spend.filter((row) => row.cap && row.spent / row.cap > 0.9).length)} note="alert before they hit it" />
-        <Tile label="Anomalies" value="1" note="spend tripled in a day" />
-      </div>
-
-      <div className="ad-kv-card ad-alert-card mt-24">
-        <div className="flex items-center justify-between gap-12">
-          <div>
-            <div className="flex items-center gap-8">
-              <StatusPill label="Anomaly" tone="red" />
-              <span className="text-[12.5px] font-medium text-ink">Northgate Capital</span>
-            </div>
-            <p className="mt-8 text-[12.5px] text-ink2">
-              Model spend tripled against the 30-day baseline; one workflow now
-              costs 10× per run. No document content was read to produce this signal.
-            </p>
-          </div>
-          <span className="ad-code text-[11px] text-meta">AN-2026-119</span>
-        </div>
+        <Tile label="Cost / tenant" value={formatMoney(tenants.length ? Math.round(cost / tenants.length) : 0)} note="30-day average" />
+        <Tile label="Over 90% of cap" value={String(spendRows.filter((row) => row.cap && row.spent / row.cap > 0.9).length)} note="alert before they hit it" />
+        <Tile label="Anomalies" value="0" note="no automatic anomaly feed" />
       </div>
 
       <h2 className="ad-section-head">Spend by tenant</h2>
-      <SpendTable />
+      <SpendTable initialRows={spendRows} />
     </main>
   );
 }

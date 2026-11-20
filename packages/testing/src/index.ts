@@ -35,9 +35,28 @@ export async function ensureTestDatabase(): Promise<void> {
   await client.connect();
   try {
     const applied = await client.query(
-      "select to_regclass('public.audit_event') as table",
+      "select to_regclass('public.audit_event') as audit_table, to_regclass('public.idempotency_record') as idempotency_table, to_regclass('public.identity_session') as identity_session_table",
     );
-    if (applied.rows[0]?.table) return;
+    if (applied.rows[0]?.audit_table && applied.rows[0]?.idempotency_table && applied.rows[0]?.identity_session_table) return;
+
+    if (applied.rows[0]?.audit_table && !applied.rows[0]?.idempotency_table) {
+      const migration = readdirSync(MIGRATIONS_DIR)
+        .filter((name) => name === "0010_idempotency_records.sql")[0];
+      if (migration) {
+        const sqlText = readFileSync(join(MIGRATIONS_DIR, migration), "utf8");
+        await client.query(sqlText);
+      }
+      return;
+    }
+    if (applied.rows[0]?.audit_table && applied.rows[0]?.idempotency_table && !applied.rows[0]?.identity_session_table) {
+      const migration = readdirSync(MIGRATIONS_DIR)
+        .filter((name) => name === "0011_identity_sessions.sql")[0];
+      if (migration) {
+        const sqlText = readFileSync(join(MIGRATIONS_DIR, migration), "utf8");
+        await client.query(sqlText);
+      }
+      return;
+    }
 
     for (const file of readdirSync(MIGRATIONS_DIR)
       .filter((name) => name.endsWith(".sql"))
@@ -53,11 +72,13 @@ export async function ensureTestDatabase(): Promise<void> {
 /** Remove all rows between tests. */
 export async function truncateAll(db: DbClient): Promise<void> {
   await db.execute(
-    sql.raw(`truncate table
-      workspace, "user", "group", group_member, matter, matter_acl,
-      document, document_version, chunk, thread, message,
-      workflow, run, run_step, approval, agent, agent_trigger, audit_event
-     restart identity cascade`),
+    sql.raw(`do $$
+      declare t text;
+      begin
+        for t in select tablename from pg_tables where schemaname='public' loop
+          execute format('truncate table %I restart identity cascade', t);
+        end loop;
+      end $$`),
   );
 }
 

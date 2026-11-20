@@ -8,13 +8,12 @@ import { OverflowMenu } from "@/components/overflow-menu";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { StatusPill } from "@/components/status-pill";
 import { ToggleSwitch } from "@/components/toggle-switch";
-import { failedRuns, models } from "@/lib/fixtures";
 import { formatDateTime } from "@/lib/format";
 import type { FailedRun } from "@/lib/types";
 
 type Pending = { kind: "retry" | "notify" | "banner" | "pause" | "drain"; run?: FailedRun } | null;
 
-export function ReliabilityPanel() {
+export function ReliabilityPanel({ initialFailedRuns = [], initialModelDown = 0 }: { initialFailedRuns?: FailedRun[]; initialModelDown?: number }) {
   const [banner, setBanner] = useState(false);
   const [paused, setPaused] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
@@ -25,7 +24,7 @@ export function ReliabilityPanel() {
     window.setTimeout(() => setNotice(null), 4000);
   }
 
-  const modelDown = models.filter((model) => !model.enabled).length;
+  const modelDown = initialModelDown;
 
   return (
     <>
@@ -45,7 +44,7 @@ export function ReliabilityPanel() {
                 </tr>
               </thead>
               <tbody>
-                {failedRuns.map((run) => (
+                {initialFailedRuns.map((run) => (
                   <tr className="ad-tr" key={run.id}>
                     <td className="ad-td"><span className="ad-identity">{run.name}</span><div className="ad-meta-line ad-code">{run.id}</div></td>
                     <td className="ad-td">{run.tenant}</td>
@@ -64,7 +63,7 @@ export function ReliabilityPanel() {
             </table>
           </div>
           <div className="ad-table-footer">
-            <span>Showing {failedRuns.length} of {failedRuns.length} failed runs</span>
+            <span>Showing {initialFailedRuns.length} of {initialFailedRuns.length} failed runs</span>
             <span>Errors are codes only — no document content</span>
           </div>
         </section>
