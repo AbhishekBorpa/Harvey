@@ -15,6 +15,7 @@ import { createDbClient, user, workspace } from "@harvey/db";
 import { loadApiConfig } from "./config";
 import { errorHandlerPlugin } from "./plugins";
 import { sessionMiddleware } from "./middleware/session";
+import { ipAllowlistMiddleware } from "./middleware/ip-allowlist";
 import { policyMiddleware } from "./middleware/policy";
 import { traceMiddleware } from "./middleware/trace";
 import { idempotencyMiddleware } from "./middleware/idempotency";
@@ -80,6 +81,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   // Global plugins & middleware — order matters: trace → session → policy → idempotency → errors
   await app.register(fp(traceMiddleware));
   await app.register(fp(sessionMiddleware), { identity });
+  await app.register(ipAllowlistMiddleware, { db });
   await app.register(fp(policyMiddleware));
   await app.register(idempotencyMiddleware, { db });
   await app.register(errorHandlerPlugin);
