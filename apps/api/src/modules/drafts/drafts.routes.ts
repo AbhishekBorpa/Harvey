@@ -1,12 +1,13 @@
 import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
-import { chunk, document, documentVersion, matter } from "@harvey/db";
+import { chunk, document, documentVersion, guidanceRule, matter } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { AppError, ErrorCode, logger } from "@harvey/shared";
 import { AuditAction, audit } from "@harvey/audit";
 import { createDraftSchema, updateDraftSchema } from "./drafts.schemas";
 import { verifyDraftCitations } from "./cite-check";
+import { reviewDraftAgainstPlaybook } from "./playbook-review";
 import { can, filter } from "@harvey/permissions";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -674,6 +675,88 @@ export const draftsRoutes: FastifyPluginAsync<DraftsRoutesOptions> = async (fast
 
     return reply.send({
       draftId: doc.id,
+      summary: result.summary,
+      findings: result.findings,
+      trace_id: traceId,
+    });
+  });
+
+  fastify.post<{ Params: { id: string } }>("/:id/playbook-review", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+    const body = z
+      .object({
+        playbookId: z.enum(["msa", "nda", "dpa"]).optional().default("msa"),
+        content: z.string().optional(),
+      })
+      .optional()
+      .parse(request.body ?? {});
+
+    const [doc] = await db.select().from(document).where(and(
+      eq(document.id, id),
+      eq(document.workspaceId, session.workspaceId),
+      eq(document.documentType, "draft"),
+      isNull(document.deletedAt),
+    ));
+    if (!doc) throw new AppError(ErrorCode.NOT_FOUND, "Draft not found", 404, traceId);
+
+    const allowed = await can({
+      db,
+      logger,
+      user: { id: session.userId, workspaceId: session.workspaceId },
+      action: "read",
+      resource: { type: "document", id: doc.id, workspaceId: session.workspaceId },
+    });
+    if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Draft not found", 404, traceId);
+
+    let textToReview = body?.content;
+    if (textToReview === undefined) {
+      const [ver] = await db.select().from(documentVersion).where(and(
+        eq(documentVersion.documentId, doc.id),
+        eq(documentVersion.version, doc.currentVersion),
+      ));
+      textToReview = ver?.extractedText ?? "";
+    }
+
+    const activeGuidance = await db
+      .select({
+        id: guidanceRule.id,
+        title: guidanceRule.title,
+        ruleText: guidanceRule.body,
+      })
+      .from(guidanceRule)
+      .where(and(eq(guidanceRule.workspaceId, session.workspaceId), eq(guidanceRule.enabled, true)));
+
+    const result = reviewDraftAgainstPlaybook({
+      text: textToReview,
+      playbookId: body?.playbookId ?? "msa",
+      guidanceRules: activeGuidance,
+    });
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "draft.playbook_reviewed",
+        resourceType: "draft",
+        resourceId: doc.id,
+        traceId,
+        payload: {
+          playbook_id: result.playbook.id,
+          total: result.summary.total,
+          compliant: result.summary.compliant,
+          deviation: result.summary.deviation,
+          missing: result.summary.missing,
+        },
+      },
+    });
+
+    return reply.send({
+      draftId: doc.id,
+      playbook: result.playbook,
       summary: result.summary,
       findings: result.findings,
       trace_id: traceId,

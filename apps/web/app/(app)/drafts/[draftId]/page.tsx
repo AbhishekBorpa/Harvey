@@ -42,6 +42,27 @@ type CiteCheckSummary = {
   issue_found: number;
 };
 
+type PlaybookFinding = {
+  id: string;
+  clause: string;
+  requirement: string;
+  source: "playbook" | "firm_guidance";
+  status: "compliant" | "deviation" | "missing";
+  reason: string;
+  matchedExcerpt: string | null;
+  redlineSuggestion: {
+    label: string;
+    insertText: string;
+  } | null;
+};
+
+type PlaybookReviewSummary = {
+  total: number;
+  compliant: number;
+  deviation: number;
+  missing: number;
+};
+
 export default function DraftEditorPage({ params }: { params: Promise<{ draftId: string }> }) {
   const resolved = React.use(params);
   const draftId = resolved.draftId;
@@ -55,11 +76,16 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [status, setStatus] = React.useState<string | null>(null);
-  const [rightTab, setRightTab] = React.useState<"versions" | "cite-check">("versions");
+  const [rightTab, setRightTab] = React.useState<"versions" | "cite-check" | "playbook">("versions");
   const [citeChecking, setCiteChecking] = React.useState(false);
   const [citeSummary, setCiteSummary] = React.useState<CiteCheckSummary | null>(null);
   const [citeFindings, setCiteFindings] = React.useState<CiteCheckFinding[]>([]);
   const [citeError, setCiteError] = React.useState<string | null>(null);
+  const [playbookId, setPlaybookId] = React.useState<"msa" | "nda" | "dpa">("msa");
+  const [playbookReviewing, setPlaybookReviewing] = React.useState(false);
+  const [playbookSummary, setPlaybookSummary] = React.useState<PlaybookReviewSummary | null>(null);
+  const [playbookFindings, setPlaybookFindings] = React.useState<PlaybookFinding[]>([]);
+  const [playbookError, setPlaybookError] = React.useState<string | null>(null);
 
   const loadDraft = React.useCallback(async () => {
     setLoading(true);
@@ -188,6 +214,39 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
     setDraftText(updated);
     setStatus(`Applied cite fix: ${finding.suggestedFix.label}.`);
     void runCiteCheck(updated);
+  };
+
+  const runPlaybookReview = async (selectedPlaybook = playbookId, textOverride?: string) => {
+    setRightTab("playbook");
+    setPlaybookReviewing(true);
+    setPlaybookError(null);
+    try {
+      const res = await fetch(`/api/drafts/${draftId}/playbook-review`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({ playbookId: selectedPlaybook, content: textOverride ?? draftText }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message ?? "Playbook review failed.");
+      setPlaybookSummary(data.summary as PlaybookReviewSummary);
+      setPlaybookFindings((data.findings ?? []) as PlaybookFinding[]);
+    } catch (err) {
+      setPlaybookError(err instanceof Error ? err.message : "Playbook review failed.");
+    } finally {
+      setPlaybookReviewing(false);
+    }
+  };
+
+  const insertPlaybookRedline = (finding: PlaybookFinding) => {
+    if (!finding.redlineSuggestion) return;
+    const updated = `${draftText.trimEnd()}\n\n${finding.redlineSuggestion.insertText}\n`;
+    setDraftText(updated);
+    setStatus(`Inserted redline for ${finding.clause}. Use "Accept all" to commit tracked markup.`);
+    void runPlaybookReview(playbookId, updated);
   };
 
   const wordCount = draftText.trim() ? draftText.trim().split(/\s+/).length : 0;
@@ -344,6 +403,18 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
                   </span>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRightTab("playbook");
+                  if (!playbookSummary && !playbookReviewing) void runPlaybookReview();
+                }}
+                className={`px-8 py-4 rounded-6 text-[11.5px] font-medium transition-colors ${
+                  rightTab === "playbook" ? "bg-white text-ink border border-line" : "text-meta hover:text-ink"
+                }`}
+              >
+                Playbook
+              </button>
             </div>
             <span className="text-[11px] text-meta">v{currentVersion}</span>
           </div>
@@ -395,7 +466,7 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
                 </div>
               </div>
             </>
-          ) : (
+          ) : rightTab === "cite-check" ? (
             <>
               <div className="flex-1 min-h-0 overflow-y-auto p-12 flex flex-col gap-10">
                 {citeSummary && (
@@ -515,6 +586,107 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
                     Re-check
                   </Button>
                 </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex-1 min-h-0 overflow-y-auto p-12 flex flex-col gap-10">
+                <div className="flex items-center gap-6">
+                  <select
+                    aria-label="Select contract playbook"
+                    value={playbookId}
+                    onChange={(e) => {
+                      const next = e.target.value as "msa" | "nda" | "dpa";
+                      setPlaybookId(next);
+                      void runPlaybookReview(next);
+                    }}
+                    className="flex-1 h-[30px] px-8 rounded-6 border border-line bg-white text-[12px] text-ink"
+                  >
+                    <option value="msa">Master Services Agreement (MSA)</option>
+                    <option value="nda">Mutual NDA</option>
+                    <option value="dpa">Data Processing Addendum (DPA)</option>
+                  </select>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void runPlaybookReview()}
+                    disabled={playbookReviewing}
+                    className="h-[30px] px-10 text-[11.5px] border border-line bg-card hover:bg-fill text-ink shrink-0"
+                  >
+                    {playbookReviewing ? "Reviewing…" : "Review"}
+                  </Button>
+                </div>
+
+                {playbookSummary && (
+                  <div className="grid grid-cols-3 gap-6">
+                    <div className="rounded-8 border border-line bg-card p-8 text-center">
+                      <div className="text-[14px] font-semibold text-green">{playbookSummary.compliant}</div>
+                      <div className="text-[10.5px] text-meta">Compliant</div>
+                    </div>
+                    <div className="rounded-8 border border-line bg-card p-8 text-center">
+                      <div className="text-[14px] font-semibold text-amber">{playbookSummary.deviation}</div>
+                      <div className="text-[10.5px] text-meta">Deviation</div>
+                    </div>
+                    <div className="rounded-8 border border-line bg-card p-8 text-center">
+                      <div className="text-[14px] font-semibold text-red">{playbookSummary.missing}</div>
+                      <div className="text-[10.5px] text-meta">Missing</div>
+                    </div>
+                  </div>
+                )}
+
+                {playbookError && (
+                  <p className="text-[12px] text-red p-8 rounded-8 border border-line bg-[#FDF2F2]" role="alert">
+                    {playbookError}
+                  </p>
+                )}
+
+                {playbookFindings.map((finding) => {
+                  const badgeStyle =
+                    finding.status === "compliant"
+                      ? "bg-[#EBF3EF] text-green"
+                      : finding.status === "deviation"
+                        ? "bg-[#FDF6E9] text-amber"
+                        : "bg-[#FDF2F2] text-red";
+                  const badgeLabel =
+                    finding.status === "compliant"
+                      ? "Compliant"
+                      : finding.status === "deviation"
+                        ? "Deviation"
+                        : "Missing";
+
+                  return (
+                    <div
+                      key={finding.id}
+                      className="rounded-8 border border-line bg-white p-10 flex flex-col gap-6"
+                    >
+                      <div className="flex items-center justify-between gap-6">
+                        <span className="text-[12px] font-semibold text-ink truncate">{finding.clause}</span>
+                        <span className={`px-6 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${badgeStyle}`}>
+                          {badgeLabel}
+                        </span>
+                      </div>
+                      <p className="text-[11.5px] text-ink2 leading-[1.4] m-0">{finding.reason}</p>
+                      {finding.matchedExcerpt && (
+                        <p className="text-[11px] text-meta bg-card border border-line rounded-6 p-6 m-0 leading-[1.4]">
+                          {finding.matchedExcerpt}
+                        </p>
+                      )}
+                      {finding.redlineSuggestion && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => insertPlaybookRedline(finding)}
+                          className="h-[26px] px-8 text-[11px] border border-line bg-card hover:bg-fill text-ink self-start"
+                        >
+                          {finding.redlineSuggestion.label}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="panel-footer flex-shrink-0 border-t border-line p-12 bg-card">
+                <span className="text-[11px] text-meta">Includes active firm guidance rules</span>
               </div>
             </>
           )}
