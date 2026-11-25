@@ -312,20 +312,32 @@ function NewItemDialog({
       </div>
       <div className="mt-20 flex justify-end gap-8 border-t border-line pt-16">
         <Button variant="ghost" onClick={onClose}>Cancel</Button>
-        <Button variant="dark" disabled={!ready} onClick={() => {
-          const now = "2026-11-19";
+        <Button variant="dark" disabled={!ready} onClick={async () => {
+          const res = await fetch("/api/admin-platform/library", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: name.trim(),
+              kind,
+              description: description.trim(),
+              reason: reason.trim(),
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.item) return;
+          const now = new Date().toISOString().slice(0, 10);
           onCreate({
-            id: `li_${String(Math.random()).slice(2, 6)}`,
-            name: name.trim(),
-            kind,
+            id: data.item.id,
+            name: data.item.title,
+            kind: data.item.kind,
             status: "draft",
-            version: "0.1.0",
+            version: "1.0",
             publishedScope: "all",
-            publishedRef: "not published",
+            publishedRef: "All tenants",
             updatedBy: "ops@harvey",
             updatedAt: now,
-            description: description.trim(),
-            versions: [{ version: "0.1.0", at: now, note: reason.trim() }],
+            description: data.item.body,
+            versions: [{ version: "1.0", at: now, note: reason.trim() }],
           });
           setName("");
           setDescription("");

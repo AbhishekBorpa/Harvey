@@ -35,7 +35,7 @@ export function TenantActions({ tenant }: { tenant: Tenant }) {
       <OverflowMenu
         label={`Actions for ${tenant.name}`}
         actions={[
-          { label: "Open detail", onSelect: () => router.push(`/tenants/${tenant.id}`) },
+          { label: "Open detail", onSelect: () => router.push(`/owner/tenants/${tenant.id}`) },
           { label: "Suspend", onSelect: () => setPending("suspend") },
           { label: "Archive", onSelect: () => setPending("archive") },
           { label: "Delete…", onSelect: () => setPending("delete"), destructive: true },
@@ -50,9 +50,20 @@ export function TenantActions({ tenant }: { tenant: Tenant }) {
         confirmLabel={pending ? labels[pending] : "Confirm"}
         typedName={pending === "delete" ? tenant.name : undefined}
         secondApprover={pending === "delete"}
-        onConfirm={() => {
+        onConfirm={async (reason) => {
           if (!pending) return;
-          announce(`${labels[pending]} queued for ${tenant.name}. Audit event recorded.`);
+          const res = await fetch("/api/admin-platform/tenants", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: tenant.id, action: pending, reason }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            announce(err.error?.message ?? `Failed to ${pending} tenant`);
+            return;
+          }
+          announce(`${labels[pending]} applied for ${tenant.name}. Audit event recorded.`);
+          router.refresh();
         }}
       />
 
