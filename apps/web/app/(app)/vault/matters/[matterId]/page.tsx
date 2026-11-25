@@ -26,6 +26,30 @@ type Doc = {
   matterName?: string;
 };
 
+type FactItem = {
+  id: string;
+  documentId: string;
+  documentName: string;
+  page: number;
+  eventDate: string | null;
+  sortDate: string | null;
+  factType: string;
+  summary: string;
+  entities: string[];
+  issues: string[];
+  conflictStatus: "none" | "conflict" | "resolved";
+  conflictNote: string | null;
+  sourceExcerpt: string | null;
+};
+
+type FactSummary = {
+  total: number;
+  dated: number;
+  conflicts: number;
+  entities: string[];
+  issues: string[];
+};
+
 const mtile = (
   <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
     <path d="M1.9 4.9a1.5 1.5 0 0 1 1.5-1.5h2.4l1.5 1.7h4.9a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5H3.4a1.5 1.5 0 0 1-1.5-1.5z" />
@@ -139,6 +163,12 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
   const [statusMenuOpen, setStatusMenuOpen] = React.useState(false);
   const [selectedDocs, setSelectedDocs] = React.useState<Set<string>>(new Set());
   const [activeMenuDocId, setActiveMenuDocId] = React.useState<string | null>(null);
+  const [facts, setFacts] = React.useState<FactItem[]>([]);
+  const [factSummary, setFactSummary] = React.useState<FactSummary | null>(null);
+  const [factsLoading, setFactsLoading] = React.useState(false);
+  const [factsExtracting, setFactsExtracting] = React.useState(false);
+  const [factFilter, setFactFilter] = React.useState<"all" | "conflicts">("all");
+  const [selectedEntity, setSelectedEntity] = React.useState<string | null>(null);
 
   const loadData = React.useCallback(() => {
     Promise.all([
@@ -156,12 +186,57 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
       .finally(() => setLoading(false));
   }, [matterId]);
 
+  const loadFacts = React.useCallback(async () => {
+    setFactsLoading(true);
+    try {
+      const res = await fetch(`/api/matters/${matterId}/facts`, { credentials: "include", cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setFacts((data.facts ?? []) as FactItem[]);
+        setFactSummary((data.summary ?? null) as FactSummary | null);
+      }
+    } finally {
+      setFactsLoading(false);
+    }
+  }, [matterId]);
+
+  const extractFacts = async () => {
+    setFactsExtracting(true);
+    try {
+      const res = await fetch(`/api/matters/${matterId}/facts/extract`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setFacts((data.facts ?? []) as FactItem[]);
+        setFactSummary((data.summary ?? null) as FactSummary | null);
+      }
+    } finally {
+      setFactsExtracting(false);
+    }
+  };
+
+  const resolveFactConflict = async (factId: string) => {
+    const res = await fetch(`/api/matters/${matterId}/facts/${factId}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conflictStatus: "resolved" }),
+    });
+    if (res.ok) {
+      await loadFacts();
+    }
+  };
+
   React.useEffect(() => {
     loadData();
+    void loadFacts();
     const onUploaded = () => loadData();
     window.addEventListener("harvey:document-uploaded", onUploaded);
     return () => window.removeEventListener("harvey:document-uploaded", onUploaded);
-  }, [loadData]);
+  }, [loadData, loadFacts]);
 
   // Click outside to close dropdowns
   React.useEffect(() => {
@@ -349,6 +424,19 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
           onClick={() => setActiveTab("Activity")}
         >
           Activity
+        </button>
+        <button
+          className={`tab h-[34px] px-12 text-[12.5px] border-b-[1.5px] mb-[-1px] transition-colors cursor-pointer ${
+            activeTab === "Fact Graph"
+              ? "text-ink font-medium border-b-ink"
+              : "border-transparent text-meta hover:text-ink"
+          }`}
+          onClick={() => setActiveTab("Fact Graph")}
+        >
+          Fact Graph{" "}
+          {factSummary && factSummary.total > 0 && (
+            <span className="n text-[11px] text-faint ml-5">{factSummary.total}</span>
+          )}
         </button>
       </div>
 
@@ -614,6 +702,168 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                       <span className="text-faint">{new Date(d.createdAt).toLocaleDateString("en-GB")}</span>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "Fact Graph" && (
+            <div className="flex flex-col gap-12">
+              <div className="border border-line rounded-10 p-16 bg-white flex flex-wrap items-center justify-between gap-12">
+                <div>
+                  <h3 className="text-[13px] font-semibold text-ink m-0">Fact Graph &amp; Chronology</h3>
+                  <p className="text-[12px] text-meta m-0 mt-2">
+                    Extracted events, obligations, entities, and cross-document conflicts grounded in {matter.name}.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void extractFacts()}
+                  disabled={factsExtracting}
+                  className="h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12px] font-medium hover:bg-[#26241F] disabled:opacity-60 cursor-pointer"
+                >
+                  {factsExtracting ? "Extracting…" : facts.length > 0 ? "Re-extract facts" : "Extract facts"}
+                </button>
+              </div>
+
+              {factSummary && factSummary.total > 0 && (
+                <div className="grid grid-cols-4 gap-8">
+                  <div className="border border-line rounded-10 bg-white p-12">
+                    <div className="text-[16px] font-semibold text-ink">{factSummary.total}</div>
+                    <div className="text-[11px] text-meta">Extracted facts</div>
+                  </div>
+                  <div className="border border-line rounded-10 bg-white p-12">
+                    <div className="text-[16px] font-semibold text-ink">{factSummary.dated}</div>
+                    <div className="text-[11px] text-meta">Chronology dates</div>
+                  </div>
+                  <div className="border border-line rounded-10 bg-white p-12">
+                    <div className={`text-[16px] font-semibold ${factSummary.conflicts > 0 ? "text-red" : "text-green"}`}>
+                      {factSummary.conflicts}
+                    </div>
+                    <div className="text-[11px] text-meta">Active conflicts</div>
+                  </div>
+                  <div className="border border-line rounded-10 bg-white p-12">
+                    <div className="text-[16px] font-semibold text-ink">{factSummary.entities.length}</div>
+                    <div className="text-[11px] text-meta">Linked entities</div>
+                  </div>
+                </div>
+              )}
+
+              {facts.length > 0 && (
+                <div className="flex flex-wrap items-center gap-6">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFactFilter("all");
+                      setSelectedEntity(null);
+                    }}
+                    className={`h-[26px] px-10 rounded-6 text-[11.5px] border cursor-pointer ${
+                      factFilter === "all" && !selectedEntity
+                        ? "bg-ink text-white border-ink"
+                        : "bg-white text-ink2 border-line hover:bg-card"
+                    }`}
+                  >
+                    All ({facts.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFactFilter(factFilter === "conflicts" ? "all" : "conflicts")}
+                    className={`h-[26px] px-10 rounded-6 text-[11.5px] border cursor-pointer ${
+                      factFilter === "conflicts"
+                        ? "bg-[#FDF2F2] text-red border-[#E5B8B8]"
+                        : "bg-white text-ink2 border-line hover:bg-card"
+                    }`}
+                  >
+                    Conflicts ({facts.filter((f) => f.conflictStatus === "conflict").length})
+                  </button>
+                  {factSummary?.entities.slice(0, 6).map((ent) => (
+                    <button
+                      key={ent}
+                      type="button"
+                      onClick={() => setSelectedEntity(selectedEntity === ent ? null : ent)}
+                      className={`h-[26px] px-10 rounded-6 text-[11.5px] border cursor-pointer ${
+                        selectedEntity === ent
+                          ? "bg-fill text-ink border-ink font-medium"
+                          : "bg-white text-meta border-line hover:text-ink"
+                      }`}
+                    >
+                      {ent}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {factsLoading ? (
+                <div className="border border-line rounded-10 p-20 bg-white text-[12px] text-meta">Loading facts…</div>
+              ) : facts.length === 0 ? (
+                <div className="border border-line rounded-10 p-24 bg-white text-center text-[12px] text-meta">
+                  No facts extracted yet. Click <b>Extract facts</b> to build a source-linked chronology and conflict graph.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-8">
+                  {facts
+                    .filter((f) => (factFilter === "conflicts" ? f.conflictStatus === "conflict" : true))
+                    .filter((f) => (selectedEntity ? f.entities.includes(selectedEntity) : true))
+                    .map((f) => (
+                      <div key={f.id} className="border border-line rounded-10 bg-white p-14 flex flex-col gap-8">
+                        <div className="flex items-center justify-between gap-8 flex-wrap">
+                          <div className="flex items-center gap-8">
+                            <span className="px-8 py-2 rounded-6 bg-fill border border-line text-[11px] font-semibold text-ink">
+                              {f.eventDate ?? "Undated"}
+                            </span>
+                            <span className="px-6 py-2 rounded-full bg-card border border-line text-[10.5px] uppercase text-meta font-medium">
+                              {f.factType}
+                            </span>
+                            {f.conflictStatus === "conflict" && (
+                              <span className="px-6 py-2 rounded-full bg-[#FDF2F2] text-red text-[10.5px] font-semibold">
+                                Conflict flagged
+                              </span>
+                            )}
+                            {f.conflictStatus === "resolved" && (
+                              <span className="px-6 py-2 rounded-full bg-[#EBF3EF] text-green text-[10.5px] font-semibold">
+                                Resolved
+                              </span>
+                            )}
+                          </div>
+                          <Link
+                            href={`/documents/${f.documentId}?page=${f.page}`}
+                            className="text-[11.5px] text-ink2 hover:underline"
+                          >
+                            {f.documentName} · p. {f.page}
+                          </Link>
+                        </div>
+
+                        <p className="text-[12.5px] text-ink leading-[1.45] m-0">{f.summary}</p>
+
+                        {(f.entities.length > 0 || f.issues.length > 0) && (
+                          <div className="flex flex-wrap gap-6">
+                            {f.entities.map((ent) => (
+                              <span key={ent} className="px-6 py-1 rounded-4 bg-card border border-line text-[10.5px] text-ink2">
+                                {ent}
+                              </span>
+                            ))}
+                            {f.issues.map((iss) => (
+                              <span key={iss} className="px-6 py-1 rounded-4 bg-[#EEF4FB] text-[#2B5FA8] text-[10.5px] font-medium">
+                                {iss}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {f.conflictStatus === "conflict" && f.conflictNote && (
+                          <div className="rounded-8 border border-[#E5B8B8] bg-[#FDF2F2] p-8 flex items-center justify-between gap-10">
+                            <span className="text-[11.5px] text-red">{f.conflictNote}</span>
+                            <button
+                              type="button"
+                              onClick={() => void resolveFactConflict(f.id)}
+                              className="h-[24px] px-8 rounded-6 border border-line bg-white text-[11px] text-ink hover:bg-card shrink-0 cursor-pointer"
+                            >
+                              Mark resolved
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
                 </div>
               )}
             </div>

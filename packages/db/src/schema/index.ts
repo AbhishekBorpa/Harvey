@@ -36,3 +36,4 @@ export {
 } from "./owner";
 export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./space";
 export { userMemory } from "./memory";
+export { matterFact } from "./facts";

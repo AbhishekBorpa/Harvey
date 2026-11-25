@@ -36,6 +36,7 @@ export {
 } from "./schema/owner";
 export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./schema/space";
 export { userMemory } from "./schema/memory";
+export { matterFact } from "./schema/facts";
 import { createDbClient } from "./client";
 export { createDbClient, type DbClient } from "./client";
 

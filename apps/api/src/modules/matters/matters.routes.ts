@@ -3,11 +3,12 @@ import { z } from "zod";
 import path from "node:path";
 import crypto from "node:crypto";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { matter, matterAcl, document, documentVersion } from "@harvey/db";
+import { chunk, matter, matterAcl, matterFact, document, documentVersion } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { audit, AuditAction } from "@harvey/audit";
 import { can, filter } from "@harvey/permissions";
+import { extractMatterFacts } from "./fact-graph";
 import { createStorage } from "@harvey/storage";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
@@ -757,5 +758,257 @@ export const mattersRoutes: FastifyPluginAsync<MattersRoutesOptions> = async (fa
     });
 
     return reply.send({ ok: true, trace_id: traceId });
+  });
+
+  function buildFactSummary(rows: Array<{ eventDate: string | null; conflictStatus: string; entities: string[]; issues: string[] }>) {
+    const entitySet = new Set<string>();
+    const issueSet = new Set<string>();
+    let dated = 0;
+    let conflicts = 0;
+    for (const r of rows) {
+      if (r.eventDate) dated += 1;
+      if (r.conflictStatus === "conflict") conflicts += 1;
+      for (const e of r.entities) entitySet.add(e);
+      for (const i of r.issues) issueSet.add(i);
+    }
+    return {
+      total: rows.length,
+      dated,
+      conflicts,
+      entities: Array.from(entitySet).sort(),
+      issues: Array.from(issueSet).sort(),
+    };
+  }
+
+  fastify.get<{ Params: { id: string } }>("/:id/facts", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+
+    const allowed = await can({
+      db,
+      logger,
+      user: { id: session.userId, workspaceId: session.workspaceId },
+      action: "read",
+      resource: { type: "matter", id, workspaceId: session.workspaceId },
+    });
+    if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Matter not found", 404, traceId);
+
+    const rows = await db
+      .select({
+        id: matterFact.id,
+        matterId: matterFact.matterId,
+        documentId: matterFact.documentId,
+        documentName: document.name,
+        page: matterFact.page,
+        eventDate: matterFact.eventDate,
+        sortDate: matterFact.sortDate,
+        factType: matterFact.factType,
+        summary: matterFact.summary,
+        entities: matterFact.entities,
+        issues: matterFact.issues,
+        conflictStatus: matterFact.conflictStatus,
+        conflictNote: matterFact.conflictNote,
+        sourceExcerpt: matterFact.sourceExcerpt,
+        createdAt: matterFact.createdAt,
+      })
+      .from(matterFact)
+      .innerJoin(document, eq(matterFact.documentId, document.id))
+      .where(and(
+        eq(matterFact.workspaceId, session.workspaceId),
+        eq(matterFact.matterId, id),
+        isNull(document.deletedAt),
+      ))
+      .orderBy(asc(matterFact.sortDate), asc(matterFact.createdAt));
+
+    return reply.send({
+      facts: rows,
+      summary: buildFactSummary(rows),
+      trace_id: traceId,
+    });
+  });
+
+  fastify.post<{ Params: { id: string } }>("/:id/facts/extract", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+
+    const allowed = await can({
+      db,
+      logger,
+      user: { id: session.userId, workspaceId: session.workspaceId },
+      action: "write",
+      resource: { type: "matter", id, workspaceId: session.workspaceId },
+    });
+    if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Matter not found", 404, traceId);
+
+    const docs = await db
+      .select({
+        id: document.id,
+        name: document.name,
+        currentVersion: document.currentVersion,
+      })
+      .from(document)
+      .where(and(
+        eq(document.workspaceId, session.workspaceId),
+        eq(document.matterId, id),
+        isNull(document.deletedAt),
+      ));
+
+    const permittedIds = new Set(
+      await filter({
+        db,
+        logger,
+        user: { id: session.userId, workspaceId: session.workspaceId },
+        action: "read",
+        resourceType: "document",
+        resourceIds: docs.map((d) => d.id),
+      }),
+    );
+
+    const scopedDocs = docs.filter((d) => permittedIds.has(d.id));
+    const rawChunks =
+      scopedDocs.length > 0
+        ? await db
+            .select({
+              documentId: chunk.documentId,
+              version: chunk.version,
+              page: chunk.page,
+              text: chunk.text,
+            })
+            .from(chunk)
+            .where(inArray(chunk.documentId, scopedDocs.map((d) => d.id)))
+            .orderBy(asc(chunk.page), asc(chunk.ord))
+        : [];
+
+    const docById = new Map(scopedDocs.map((d) => [d.id, d]));
+    const activeChunks = rawChunks
+      .filter((c) => c.version === docById.get(c.documentId)?.currentVersion)
+      .map((c) => ({
+        documentId: c.documentId,
+        documentName: docById.get(c.documentId)?.name ?? "Document",
+        page: c.page,
+        text: c.text,
+      }));
+
+    const extracted = extractMatterFacts(activeChunks);
+
+    await db
+      .delete(matterFact)
+      .where(and(eq(matterFact.workspaceId, session.workspaceId), eq(matterFact.matterId, id)));
+
+    const inserted =
+      extracted.length > 0
+        ? await db
+            .insert(matterFact)
+            .values(
+              extracted.map((f) => ({
+                workspaceId: session.workspaceId,
+                matterId: id,
+                documentId: f.documentId,
+                page: f.page,
+                eventDate: f.eventDate,
+                sortDate: f.sortDate,
+                factType: f.factType,
+                summary: f.summary,
+                entities: f.entities,
+                issues: f.issues,
+                conflictStatus: f.conflictStatus,
+                conflictNote: f.conflictNote,
+                sourceExcerpt: f.sourceExcerpt,
+                createdBy: session.userId,
+              })),
+            )
+            .returning()
+        : [];
+
+    const factsWithDocNames = inserted.map((row) => ({
+      ...row,
+      documentName: docById.get(row.documentId)?.name ?? "Document",
+    }));
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "matter.facts_extracted",
+        resourceType: "matter",
+        resourceId: id,
+        traceId,
+        payload: {
+          documents_scanned: scopedDocs.length,
+          facts_extracted: factsWithDocNames.length,
+          conflicts_flagged: factsWithDocNames.filter((f) => f.conflictStatus === "conflict").length,
+        },
+      },
+    });
+
+    return reply.send({
+      facts: factsWithDocNames,
+      summary: buildFactSummary(factsWithDocNames),
+      trace_id: traceId,
+    });
+  });
+
+  fastify.patch<{ Params: { id: string; factId: string } }>("/:id/facts/:factId", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+    const factId = z.string().uuid().parse(request.params.factId);
+    const body = z
+      .object({
+        conflictStatus: z.enum(["none", "conflict", "resolved"]).optional(),
+        conflictNote: z.string().max(500).nullable().optional(),
+        summary: z.string().trim().min(1).max(1000).optional(),
+      })
+      .parse(request.body ?? {});
+
+    const allowed = await can({
+      db,
+      logger,
+      user: { id: session.userId, workspaceId: session.workspaceId },
+      action: "write",
+      resource: { type: "matter", id, workspaceId: session.workspaceId },
+    });
+    if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Matter not found", 404, traceId);
+
+    const [existing] = await db
+      .select()
+      .from(matterFact)
+      .where(and(
+        eq(matterFact.id, factId),
+        eq(matterFact.matterId, id),
+        eq(matterFact.workspaceId, session.workspaceId),
+      ));
+    if (!existing) throw new AppError(ErrorCode.NOT_FOUND, "Fact not found", 404, traceId);
+
+    const [updated] = await db
+      .update(matterFact)
+      .set({
+        ...(body.conflictStatus !== undefined ? { conflictStatus: body.conflictStatus } : {}),
+        ...(body.conflictNote !== undefined ? { conflictNote: body.conflictNote } : {}),
+        ...(body.summary !== undefined ? { summary: body.summary } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(matterFact.id, factId))
+      .returning();
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "matter.fact_updated",
+        resourceType: "matter_fact",
+        resourceId: factId,
+        traceId,
+        payload: { matter_id: id, conflict_status: updated.conflictStatus },
+      },
+    });
+
+    return reply.send({ fact: updated, trace_id: traceId });
   });
 };
