@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@harvey/ui";
+import { useMatters } from "@/lib/use-matters";
 
 const customiseIcon = (
   <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -75,8 +76,15 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
   const [desc, setDesc] = React.useState("Upload credit agreements, and Harvey will generate a table containing key terms from each document with a citation for every cell.");
   const [kind, setKind] = React.useState("Review");
   const [category, setCategory] = React.useState("Transactional");
+  const { matters } = useMatters();
   const [steps, setSteps] = React.useState<Step[]>(DEFAULT_STEPS);
-  const [selectedMatter, setSelectedMatter] = React.useState("Delta Supply");
+  const [selectedMatter, setSelectedMatter] = React.useState("");
+
+  React.useEffect(() => {
+    if (!selectedMatter && matters.length > 0) {
+      setSelectedMatter(matters[0]!.name);
+    }
+  }, [matters, selectedMatter]);
 
   // Run execution state
   const [isRunning, setIsRunning] = React.useState(false);
@@ -417,9 +425,13 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
                 onChange={(e) => setSelectedMatter(e.target.value)}
                 className="w-full h-[32px] pr-28 pl-10 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[12.5px] outline-none text-ink appearance-none"
               >
-                <option value="Delta Supply">Delta Supply</option>
-                <option value="Statements (A&W)">Statements (A&W)</option>
-                <option value="Supply Agreements">Supply Agreements</option>
+                {matters.length === 0 ? (
+                  <option value="">No matters available</option>
+                ) : (
+                  matters.map((m) => (
+                    <option key={m.id} value={m.name}>{m.name}</option>
+                  ))
+                )}
               </select>
               <span className="absolute right-11 top-[13px] w-[6px] h-[6px] border-r-[1.5px] border-b-[1.5px] border-[#8B8985] rotate-45 pointer-events-none" />
             </div>

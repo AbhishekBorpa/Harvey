@@ -604,20 +604,18 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
           {activeTab === "Activity" && (
             <div className="border border-line rounded-10 p-20 bg-white">
               <h3 className="text-[13px] font-semibold text-ink m-0 mb-12">Audit trail &amp; activity</h3>
-              <div className="divide-y divide-[#F4F3F1] text-[12px] text-meta">
-                <div className="py-8 flex justify-between">
-                  <span>Michael Turner ran <b>Diligence summariser</b></span>
-                  <span className="text-faint">2 hours ago</span>
+              {docs.length === 0 ? (
+                <p className="text-[12px] text-meta m-0">No recorded activity on this matter yet.</p>
+              ) : (
+                <div className="divide-y divide-[#F4F3F1] text-[12px] text-meta">
+                  {docs.slice(0, 10).map((d) => (
+                    <div key={d.id} className="py-8 flex justify-between">
+                      <span>Document uploaded: <b>{d.name}</b></span>
+                      <span className="text-faint">{new Date(d.createdAt).toLocaleDateString("en-GB")}</span>
+                    </div>
+                  ))}
                 </div>
-                <div className="py-8 flex justify-between">
-                  <span>Abhishek Kuntal uploaded <b>Delta_Supply_Agreement_2024.pdf</b></span>
-                  <span className="text-faint">Yesterday</span>
-                </div>
-                <div className="py-8 flex justify-between">
-                  <span>Rachel Stone exported <b>Credit agreements review table</b> to Excel</span>
-                  <span className="text-faint">2 days ago</span>
-                </div>
-              </div>
+              )}
             </div>
           )}
         </div>
@@ -635,8 +633,8 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
               <b className="font-medium text-ink text-right">{matter.number}</b>
             </div>
             <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6">
-              <span>Lead partner</span>
-              <b className="font-medium text-ink text-right">Michael Turner</b>
+              <span>Status</span>
+              <b className="font-medium text-ink text-right">{matter.status}</b>
             </div>
             <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6">
               <span>Opened</span>
@@ -650,49 +648,31 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                 onClick={() => setManageAccessOpen(true)}
                 className="font-medium text-ink text-right hover:underline cursor-pointer bg-none border-0 p-0"
               >
-                M&amp;A group →
+                Manage access →
               </button>
             </div>
           </div>
 
           <div className="card border border-line rounded-10 p-[15px_16px] bg-white">
             <h2 className="m-0 mb-[10px] text-[12.5px] font-semibold text-ink">Recent activity</h2>
-            <div className="act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45]">
-              <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
-                MT
-              </span>
-              <span>
-                <b className="text-ink2 font-medium">Michael Turner</b> ran Diligence summariser
-                <span className="t block mt-2 text-faint">2 hours ago</span>
-              </span>
-            </div>
-            <div className="act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45] border-t border-[#F3F2F0]">
-              <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
-                AK
-              </span>
-              <span>
-                <b className="text-ink2 font-medium">Abhishek Kuntal</b> added 2 documents
-                <span className="t block mt-2 text-faint">Yesterday</span>
-              </span>
-            </div>
-            <div className="act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45] border-t border-[#F3F2F0]">
-              <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
-                RS
-              </span>
-              <span>
-                <b className="text-ink2 font-medium">Rachel Stone</b> created a review table
-                <span className="t block mt-2 text-faint">2 days ago</span>
-              </span>
-            </div>
-            <div className="act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45] border-t border-[#F3F2F0]">
-              <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
-                MT
-              </span>
-              <span>
-                <b className="text-ink2 font-medium">Michael Turner</b> shared the matter with M&amp;A
-                <span className="t block mt-2 text-faint">4 days ago</span>
-              </span>
-            </div>
+            {docs.length === 0 ? (
+              <p className="text-[11.5px] text-meta m-0">No recent activity yet.</p>
+            ) : (
+              docs.slice(0, 4).map((d, idx) => (
+                <div
+                  key={d.id}
+                  className={`act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45] ${idx > 0 ? "border-t border-[#F3F2F0]" : ""}`}
+                >
+                  <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
+                    {d.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 truncate">
+                    Uploaded <b className="text-ink2 font-medium">{d.name}</b>
+                    <span className="t block mt-2 text-faint">{new Date(d.createdAt).toLocaleDateString("en-GB")}</span>
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
