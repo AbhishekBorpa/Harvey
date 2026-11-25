@@ -5,6 +5,7 @@ export const AuditAction = {
 
   // Workspaces
   WORKSPACE_CREATED: "workspace.created",
+  WORKSPACE_UPDATED: "workspace.updated",
 
   // Matters
   MATTER_LISTED: "matter.listed",
@@ -18,9 +19,17 @@ export const AuditAction = {
   DOCUMENT_INGESTED: "document.ingested",
   DOCUMENT_DELETED: "document.deleted",
   DOCUMENT_VERSION_CREATED: "document.version_created",
+  DRAFT_CREATED: "draft.created",
+  DRAFT_LISTED: "draft.listed",
+  DRAFT_VIEWED: "draft.viewed",
+  DRAFT_UPDATED: "draft.updated",
+  DRAFT_DELETED: "draft.deleted",
+  DRAFT_VERSIONS_VIEWED: "draft.versions_viewed",
 
   // Threads / messages
   THREAD_CREATED: "thread.created",
+  THREAD_UPDATED: "thread.updated",
+  THREAD_DELETED: "thread.deleted",
   MESSAGE_CREATED: "message.created",
   MESSAGE_STREAM_COMPLETED: "message.stream_completed",
 
@@ -43,21 +52,50 @@ export const AuditAction = {
 
   // Work product
   WORKFLOW_CREATED: "workflow.created",
+  WORKFLOW_UPDATED: "workflow.updated",
+  WORKFLOW_DELETED: "workflow.deleted",
+  WORKFLOW_CANCELLED: "workflow.cancelled",
   WORKFLOW_RUN_STARTED: "workflow.run_started",
   AGENT_CREATED: "agent.created",
+  AGENT_UPDATED: "agent.updated",
+  AGENT_DELETED: "agent.deleted",
+  AGENT_TRIGGER_UPDATED: "agent_trigger.updated",
+  AGENT_TRIGGER_DELETED: "agent_trigger.deleted",
   AGENT_RUN_STARTED: "agent.run_started",
   REVIEW_TABLE_CREATED: "review_table.created",
+  REVIEW_TABLE_UPDATED: "review_table.updated",
+  REVIEW_TABLE_DELETED: "review_table.deleted",
+  REVIEW_TABLE_EXTRACTION_STARTED: "review_table.extraction_started",
+  REVIEW_TABLE_EXTRACTION_COMPLETED: "review_table.extraction_completed",
+  REVIEW_TABLE_EXTRACTION_FAILED: "review_table.extraction_failed",
   LIBRARY_ITEM_CREATED: "library_item.created",
+  LIBRARY_ITEM_UPDATED: "library_item.updated",
+  LIBRARY_ITEM_DELETED: "library_item.deleted",
   GUIDANCE_RULE_CREATED: "guidance_rule.created",
+  GUIDANCE_RULE_UPDATED: "guidance_rule.updated",
+  GUIDANCE_RULE_DELETED: "guidance_rule.deleted",
 
   // Admin
   USER_INVITED: "admin.user_invited",
+  USER_UPDATED: "admin.user_updated",
+  USER_DELETED: "admin.user_deleted",
   GROUP_CREATED: "admin.group_created",
+  GROUP_UPDATED: "admin.group_updated",
+  GROUP_DELETED: "admin.group_deleted",
+  GROUP_MEMBER_ADDED: "admin.group_member_added",
+  GROUP_MEMBER_REMOVED: "admin.group_member_removed",
   CONNECTOR_UPDATED: "admin.connector_updated",
 
   // Export
   EXPORT_INITIATED: "export.initiated",
   IDEMPOTENCY_REPLAY: "idempotency.replay",
+  SPACE_CREATED: "space.created",
+  SPACE_VIEWED: "space.viewed",
+  SPACE_UPDATED: "space.updated",
+  SPACE_DELETED: "space.deleted",
+  SPACE_MEMBER_INVITED: "space.member_invited",
+  SPACE_RESOURCE_SHARED: "space.resource_shared",
+  SPACE_RESOURCE_REVOKED: "space.resource_revoked",
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];

@@ -1,7 +1,10 @@
+import crypto from "node:crypto";
 import { logger } from "@harvey/shared";
 import { createDbClient } from "@harvey/db";
 import { document, documentVersion, chunk } from "@harvey/db";
 import { and, eq } from "drizzle-orm";
+import { audit, AuditAction } from "@harvey/audit";
+import { dispatchEventTriggers } from "./trigger-scheduler";
 
 export interface IngestJob {
   documentId: string;
@@ -84,4 +87,39 @@ export async function ingestDocument(job: IngestJob) {
   }
   logger.info({ documentId: job.documentId, chunks: chunks.length }, "ingest: done");
   await db.update(document).set({ status: "ready", updatedAt: new Date() }).where(eq(document.id, job.documentId));
+
+  const traceId = crypto.randomUUID();
+  await audit({
+    db,
+    logger,
+    event: {
+      workspaceId: doc.workspaceId,
+      actorId: ver.createdBy ?? doc.workspaceId,
+      action: AuditAction.DOCUMENT_INGESTED,
+      resourceType: "document",
+      resourceId: doc.id,
+      traceId,
+      payload: {
+        version: job.version,
+        chunks_count: chunks.length,
+        page_count: ver.pageCount ?? 1,
+      },
+    },
+  });
+
+  try {
+    await dispatchEventTriggers(db, {
+      name: "document.ingested",
+      workspaceId: doc.workspaceId,
+      payload: {
+        documentId: doc.id,
+        matterId: doc.matterId,
+        name: doc.name,
+        version: job.version,
+        chunksCount: chunks.length,
+      },
+    });
+  } catch (err) {
+    logger.error({ err, documentId: doc.id }, "ingest: failed to dispatch event triggers");
+  }
 }

@@ -1,6 +1,5 @@
 import { config as loadDotenv } from "dotenv";
 import { fileURLToPath } from "node:url";
-import path from "node:path";
 
 // Load repo-root .env if present; real env vars take precedence.
 loadDotenv({ path: fileURLToPath(new URL("../../../.env", import.meta.url)) });
@@ -8,28 +7,39 @@ loadDotenv({ path: fileURLToPath(new URL("../../../.env", import.meta.url)) });
 import Fastify from "fastify";
 import fp from "fastify-plugin";
 import cookie from "@fastify/cookie";
-import { loadEnv, logger, isAppError } from "@harvey/shared";
-import { ZodError } from "zod";
+import multipart from "@fastify/multipart";
+import { eq } from "drizzle-orm";
+import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { createIdentity } from "@harvey/identity";
-import { createDbClient } from "@harvey/db";
-import { authRoutes } from "./routes/auth.routes";
-import { mattersRoutes } from "./routes/matters.routes";
-import { ownerRoutes } from "./routes/owner.routes";
-import { documentsRoutes } from "./routes/documents.routes";
-import { threadsRoutes } from "./routes/threads.routes";
-import { retrievalRoutes } from "./routes/retrieval.routes";
-import { adminRoutes } from "./routes/admin.routes";
-import { workflowsRoutes } from "./routes/workflows.routes";
-import { agentsRoutes } from "./routes/agents.routes";
-import { reviewTablesRoutes } from "./routes/review-tables.routes";
-import { guidanceRoutes } from "./routes/guidance.routes";
-import { libraryRoutes } from "./routes/library.routes";
-import { workspaceOwnerRoutes } from "./routes/workspace-owner.routes";
+import { createDbClient, user, workspace } from "@harvey/db";
+import { loadApiConfig } from "./config";
+import { errorHandlerPlugin } from "./plugins";
 import { sessionMiddleware } from "./middleware/session";
 import { policyMiddleware } from "./middleware/policy";
 import { traceMiddleware } from "./middleware/trace";
 import { idempotencyMiddleware } from "./middleware/idempotency";
-import { scimRoutes } from "./routes/scim.routes";
+import {
+  adminRoutes,
+  agentsRoutes,
+  authRoutes,
+  documentsRoutes,
+  draftsRoutes,
+  exportsRoutes,
+  guidanceRoutes,
+  libraryRoutes,
+  mattersRoutes,
+  onboardingRoutes,
+  ownerRoutes,
+  retrievalRoutes,
+  reviewTablesRoutes,
+  scimRoutes,
+  spacesRoutes,
+  threadsRoutes,
+  toolsRoutes,
+  workflowsRoutes,
+  workspaceOwnerRoutes,
+  approvalsRoutes,
+} from "./modules";
 
 export interface BuiltApp {
   app: ReturnType<typeof Fastify>;
@@ -44,10 +54,10 @@ export interface BuildAppOptions {
 
 /**
  * Build the Fastify instance without listening. Tests use this with
- * `app.inject`; the entrypoint calls `listen` below.
+ * `app.inject`; the entrypoint calls `listen` in index.ts.
  */
 export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp> {
-  const env = loadEnv();
+  const { env } = loadApiConfig();
 
   const db = createDbClient(options.databaseUrl ?? env.DATABASE_URL);
   const identity = createIdentity({ db, logger });
@@ -62,40 +72,50 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
     parseOptions: {},
   });
 
-  // Middleware — order matters: trace → session → policy → routes.
-  // Wrapped in fastify-plugin so the hooks escape encapsulation and run for
-  // the sibling route plugins below.
+  await app.register(multipart, {
+    limits: { fieldSize: 50 * 1024 * 1024 },
+  });
+
+  // Global plugins & middleware — order matters: trace → session → policy → idempotency → errors
   await app.register(fp(traceMiddleware));
   await app.register(fp(sessionMiddleware), { identity });
   await app.register(fp(policyMiddleware));
   await app.register(idempotencyMiddleware, { db });
-
-  app.setErrorHandler((error, request, reply) => {
-    const traceId = request.id ?? crypto.randomUUID();
-    if (isAppError(error)) {
-      return reply.status(error.statusCode).send({
-        error: { code: error.code, message: error.message, trace_id: error.traceId ?? traceId },
-      });
-    }
-    if (error instanceof ZodError) {
-      return reply.status(400).send({
-        error: { code: "validation_error", message: error.issues.map((i) => i.message).join("; "), trace_id: traceId },
-      });
-    }
-    request.log.error({ err: error, traceId }, "unhandled_error");
-    return reply.status(500).send({
-      error: { code: "internal_error", message: "Internal error", trace_id: traceId },
-    });
-  });
+  await app.register(errorHandlerPlugin);
 
   // Health
   app.get("/health", async () => ({ status: "ok" }));
 
-  // Routes
+  // GET /me — specification parity with AGENTS.md v1 API surface
+  app.get("/me", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = request.session;
+    if (!session) {
+      throw new AppError(ErrorCode.UNAUTHORIZED, "No session", 401, traceId);
+    }
+    const [dbUser] = await db.select().from(user).where(eq(user.id, session.userId));
+    if (!dbUser) {
+      throw new AppError(ErrorCode.UNAUTHORIZED, "Unknown session user", 401, traceId);
+    }
+    const [ws] = await db.select().from(workspace).where(eq(workspace.id, session.workspaceId)).limit(1);
+    return reply.send({
+      userId: dbUser.id,
+      email: dbUser.email,
+      name: dbUser.name,
+      role: dbUser.role,
+      workspaceId: session.workspaceId,
+      workspaceName: ws?.name ?? "",
+      region: session.region,
+      traceId,
+    });
+  });
+
+  // Domain modules
   await app.register(authRoutes, { prefix: "/auth", db, identity });
   await app.register(mattersRoutes, { prefix: "/matters", db });
   await app.register(ownerRoutes, { prefix: "/owner", db });
   await app.register(documentsRoutes, { prefix: "/documents", db });
+  await app.register(draftsRoutes, { prefix: "/drafts", db });
   await app.register(threadsRoutes, { prefix: "/threads", db });
   await app.register(retrievalRoutes, { prefix: "/retrieval", db });
   await app.register(adminRoutes, { prefix: "/admin", db });
@@ -106,23 +126,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   await app.register(libraryRoutes, { prefix: "/library", db });
   await app.register(workspaceOwnerRoutes, { prefix: "/workspace-owner", db });
   await app.register(scimRoutes, { prefix: "/scim/v2", db });
+  await app.register(spacesRoutes, { prefix: "/spaces", db, identity });
+  await app.register(exportsRoutes, { prefix: "/exports", db });
+  await app.register(onboardingRoutes, { prefix: "/onboarding", db, identity });
+  await app.register(toolsRoutes, { prefix: "/tools", db });
+  await app.register(approvalsRoutes, { prefix: "/approvals", db });
 
   return { app, db, identity };
-}
-
-const isEntrypoint =
-  process.argv[1] !== undefined &&
-  fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-
-if (isEntrypoint) {
-  const { app } = await buildApp();
-  const port = Number(process.env["PORT"]) || 3001;
-
-  app.listen({ port, host: "0.0.0.0" }, (err: Error | null) => {
-    if (err) {
-      app.log.error(err);
-      process.exit(1);
-    }
-    app.log.info({ port }, "harvey api listening");
-  });
 }

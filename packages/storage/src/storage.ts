@@ -1,0 +1,191 @@
+import { logger } from "@harvey/shared";
+import fs from "node:fs";
+import path from "node:path";
+
+/**
+ * Storage abstraction for durable document storage.
+ *
+ * Supports two backends:
+ * - local: writes to the host filesystem (development only)
+ * - s3: writes to an S3-compatible object store (MinIO, AWS S3, R2)
+ *
+ * Production deployments MUST use the S3 backend with a private bucket.
+ */
+export interface Storage {
+  /** Store bytes at a key. Returns the key. */
+  put(key: string, data: Buffer | Uint8Array, contentType?: string): Promise<string>;
+  /** Retrieve bytes at a key. */
+  get(key: string): Promise<Buffer>;
+  /** Check if a key exists. */
+  exists(key: string): Promise<boolean>;
+  /** Delete bytes at a key. */
+  delete(key: string): Promise<void>;
+  /** Generate a time-limited signed URL for downloading (S3 only). */
+  signedUrl?(key: string, expiresInSeconds?: number): Promise<string>;
+}
+
+export interface LocalStorageOptions {
+  rootDir: string;
+}
+
+/**
+ * Local filesystem storage. Suitable for single-node development only.
+ * Not safe for multi-instance production deployments.
+ */
+export class LocalStorage implements Storage {
+  private readonly rootDir: string;
+
+  constructor(opts: LocalStorageOptions) {
+    this.rootDir = opts.rootDir;
+    fs.mkdirSync(this.rootDir, { recursive: true });
+  }
+
+  private fullPath(key: string): string {
+    return path.join(this.rootDir, key);
+  }
+
+  async put(key: string, data: Buffer | Uint8Array, contentType?: string): Promise<string> {
+    const full = this.fullPath(key);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, Buffer.from(data));
+    logger.debug({ key, size: Buffer.from(data).length, contentType }, "storage.local.put");
+    return key;
+  }
+
+  async get(key: string): Promise<Buffer> {
+    const full = this.fullPath(key);
+    if (!fs.existsSync(full)) {
+      throw new Error(`storage: key not found: ${key}`);
+    }
+    return fs.readFileSync(full);
+  }
+
+  async exists(key: string): Promise<boolean> {
+    return fs.existsSync(this.fullPath(key));
+  }
+
+  async delete(key: string): Promise<void> {
+    const full = this.fullPath(key);
+    if (fs.existsSync(full)) {
+      fs.unlinkSync(full);
+    }
+  }
+}
+
+/**
+ * S3-compatible storage (MinIO, AWS S3, Cloudflare R2).
+ * Requires the @aws-sdk/client-s3 package to be installed by the consumer.
+ */
+export class S3Storage implements Storage {
+  private readonly client: any;
+  private readonly bucket: string;
+
+  constructor(opts: {
+    endpoint?: string;
+    bucket: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    region?: string;
+    forcePathStyle?: boolean;
+  }) {
+    // Lazy-load the S3 client so the package doesn't require @aws-sdk/client-s3
+    // unless the S3 backend is actually used.
+    const { S3Client } = require("@aws-sdk/client-s3");
+    this.client = new S3Client({
+      endpoint: opts.endpoint,
+      region: opts.region ?? "us-east-1",
+      credentials: {
+        accessKeyId: opts.accessKeyId,
+        secretAccessKey: opts.secretAccessKey,
+      },
+      forcePathStyle: opts.forcePathStyle ?? false,
+    });
+    this.bucket = opts.bucket;
+  }
+
+  async put(key: string, data: Buffer | Uint8Array, contentType?: string): Promise<string> {
+    const { PutObjectCommand } = require("@aws-sdk/client-s3");
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: Buffer.from(data),
+        ContentType: contentType,
+      }),
+    );
+    logger.debug({ key, size: Buffer.from(data).length, bucket: this.bucket, contentType }, "storage.s3.put");
+    return key;
+  }
+
+  async get(key: string): Promise<Buffer> {
+    const { GetObjectCommand } = require("@aws-sdk/client-s3");
+    const response = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+    );
+    const chunks: Buffer[] = [];
+    for await (const chunk of response.Body as any) {
+      chunks.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
+
+  async exists(key: string): Promise<boolean> {
+    const { HeadObjectCommand } = require("@aws-sdk/client-s3");
+    try {
+      await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async delete(key: string): Promise<void> {
+    const { DeleteObjectCommand } = require("@aws-sdk/client-s3");
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  async signedUrl(key: string, expiresInSeconds = 3600): Promise<string> {
+    const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+    const { GetObjectCommand } = require("@aws-sdk/client-s3");
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      { expiresIn: expiresInSeconds },
+    );
+  }
+}
+
+/**
+ * Factory: create the appropriate storage backend from env config.
+ *
+ * When S3_* env vars are set, uses the S3 backend. Otherwise falls back to
+ * local filesystem storage under UPLOAD_DIR.
+ */
+export function createStorage(opts?: {
+  s3Endpoint?: string;
+  s3Bucket?: string;
+  s3AccessKeyId?: string;
+  s3SecretAccessKey?: string;
+  s3Region?: string;
+  s3ForcePathStyle?: boolean;
+  localRoot?: string;
+}): Storage {
+  if (
+    opts?.s3Endpoint ||
+    opts?.s3Bucket ||
+    process.env["S3_ENDPOINT"] ||
+    process.env["S3_BUCKET"]
+  ) {
+    return new S3Storage({
+      endpoint: opts?.s3Endpoint ?? process.env["S3_ENDPOINT"],
+      bucket: opts?.s3Bucket ?? process.env["S3_BUCKET"]!,
+      accessKeyId: opts?.s3AccessKeyId ?? process.env["S3_ACCESS_KEY_ID"]!,
+      secretAccessKey: opts?.s3SecretAccessKey ?? process.env["S3_SECRET_ACCESS_KEY"]!,
+      region: opts?.s3Region ?? process.env["S3_REGION"] ?? "us-east-1",
+      forcePathStyle: opts?.s3ForcePathStyle ?? process.env["S3_FORCE_PATH_STYLE"] === "true",
+    });
+  }
+  return new LocalStorage({
+    rootDir: opts?.localRoot ?? process.env["UPLOAD_DIR"] ?? "./uploads",
+  });
+}

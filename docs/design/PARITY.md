@@ -15,6 +15,7 @@
 | Vault | vault.html | "Add documents" opens MatterCreate dialog, matter rows link to detail | Fixed |
 | Matter detail | matter.html | "Ask about this matter" → /threads/new, document rows link to /documents/[id] | Fixed |
 | Chat | chat.html | All action buttons present, citation chips link to sources | Fixed |
+| Chat | chat.html | Replaced inline citation chips with the reference "Sources" section (grouped per document, page range, version-aware link) | Fixed |
 | History / Threads | history.html | Thread rows link to /threads/[id], "New thread" → /threads/new | Fixed |
 | Workflows | workflows.html | "Create workflow" → /workflows/new, workflow cards link to detail | Fixed |
 | Workflow detail | workflow-detail.html | "Customise" and "Run workflow" buttons present | Fixed |

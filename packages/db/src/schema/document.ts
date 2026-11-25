@@ -22,6 +22,7 @@ export const document = pgTable("document", {
     .notNull(),
   name: text("name").notNull(),
   mime: text("mime").notNull(),
+  documentType: text("document_type").notNull().default("source"),
   size: integer("size").notNull(),
   hash: text("hash").notNull(),
   currentVersion: integer("current_version").notNull().default(1),

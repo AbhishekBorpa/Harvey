@@ -1,4 +1,5 @@
 import * as React from "react";
+import { PageHero, Section, CTASection } from "@/components/marketing";
 
 export default function PricingPage() {
   const plans = [
@@ -8,19 +9,21 @@ export default function PricingPage() {
     { name: "Enterprise", price: "Custom", desc: "Unlimited · SSO/SCIM · dedicated region" },
   ];
   return (
-    <section className="max-w-[1100px] mx-auto px-8 py-20">
-      <h1 className="text-[36px] font-semibold tracking-[-0.025em] text-ink">Pricing</h1>
-      <p className="mt-4 text-[15px] text-meta">Simple, per-seat pricing. No hidden fees.</p>
-      <div className="mt-10 grid grid-cols-4 gap-6">
-        {plans.map((p) => (
-          <div key={p.name} className="border border-line rounded-10 p-6">
-            <h3 className="text-[15px] font-semibold text-ink">{p.name}</h3>
-            <div className="mt-3 text-[20px] font-semibold text-ink">{p.price}</div>
-            <p className="mt-2 text-[12px] text-meta">{p.desc}</p>
-            <a href="/login" className="mt-6 h-[32px] px-4 bg-ink text-white rounded-6 flex items-center justify-center text-[12.5px] font-medium">Get started</a>
-          </div>
-        ))}
-      </div>
-    </section>
+    <>
+      <PageHero eyebrow="Pricing" title="Simple, per-seat pricing" tagline="No hidden fees. Start with a trial and scale as your matters grow." />
+      <Section>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-24">
+          {plans.map((p) => (
+            <div key={p.name} className="border border-line rounded-10 p-24">
+              <h3 className="text-[15px] font-semibold text-ink">{p.name}</h3>
+              <div className="mt-12 text-[20px] font-semibold text-ink">{p.price}</div>
+              <p className="mt-8 text-[12px] text-meta">{p.desc}</p>
+              <a href="/login" className="mt-24 h-32 px-16 bg-ink text-white rounded-6 flex items-center justify-center text-[12.5px] font-medium">Get started</a>
+            </div>
+          ))}
+        </div>
+      </Section>
+      <CTASection body="Talk to us about enterprise pricing and dedicated regions." />
+    </>
   );
 }

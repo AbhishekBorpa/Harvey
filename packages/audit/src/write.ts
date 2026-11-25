@@ -12,8 +12,10 @@ export type AuditEvent = {
   payload?: Record<string, unknown>;
 };
 
+export type AuditDatabase = Pick<DbClient, "insert">;
+
 export interface WriteOptions {
-  db: DbClient;
+  db: AuditDatabase;
   logger: Logger;
   event: AuditEvent;
 }

@@ -15,7 +15,9 @@
     "lint": "pnpm lint:backend && pnpm lint:web",
     "lint:backend": "eslint apps/api/src apps/worker/src --ext .ts --max-warnings=0 --config apps/api/.eslintrc.json",
     "lint:web": "pnpm --filter @harvey/web lint",
+    "mobile:dev": "pnpm --filter @harvey/mobile dev",
     "e2e": "playwright test",
+    "deploy:check": "tsx scripts/check-production-config.ts",
     "eval:gate": "pnpm exec tsx evals/eval-gate.ts"
   },
   "dependencies": {

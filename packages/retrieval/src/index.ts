@@ -13,6 +13,44 @@ export interface RetrievedChunk {
   ord: number;
   text: string;
   score: number;
+  version?: number;
+}
+
+/**
+ * Rerank candidates using a lexical proximity score blended with the hybrid
+ * score. This is a lightweight cross-check: chunks that contain more query
+ * terms, in closer proximity, score higher. It runs after the hybrid search
+ * and before the final limit is applied.
+ */
+function lexicalRerank(query: string, candidates: RetrievedChunk[]): RetrievedChunk[] {
+  const terms = query.toLowerCase().split(/\s+/).filter((term) => term.length > 2);
+  if (terms.length === 0) return candidates;
+
+  const scored = candidates.map((candidate) => {
+    const text = candidate.text.toLowerCase();
+    let hits = 0;
+    let proximity = 0;
+    let lastIndex = -1;
+
+    for (const term of terms) {
+      const index = text.indexOf(term);
+      if (index >= 0) {
+        hits += 1;
+        if (lastIndex >= 0) {
+          proximity += Math.max(0, 1 - (index - lastIndex) / 200);
+        }
+        lastIndex = index;
+      }
+    }
+
+    const coverage = hits / terms.length;
+    const proximityScore = terms.length > 1 ? proximity / (terms.length - 1) : 0;
+    const rerankScore = 0.6 * coverage + 0.4 * proximityScore;
+
+    return { ...candidate, score: candidate.score * 0.7 + rerankScore * 0.3 };
+  });
+
+  return scored.sort((left, right) => right.score - left.score || left.ord - right.ord);
 }
 
 export interface SearchOptions {
@@ -28,34 +66,51 @@ export async function search(opts: SearchOptions): Promise<RetrievedChunk[]> {
   const { db, logger, user, query, limit = 8 } = opts;
   if (!query.trim()) return [];
 
-  // Permissions resolve before retrieval: permitted document set first.
-  const permittedMatters = opts.matterId
-    ? [opts.matterId]
-    : (await filter({ db, logger, user, resourceType: "matter", resourceIds: [], action: "read" }));
+  const permittedDocumentIds = await filter({
+    db,
+    logger,
+    user,
+    resourceType: "document",
+    resourceIds: [],
+    action: "read",
+  });
+  if (permittedDocumentIds.length === 0) return [];
 
-  // Verify matter access if specified
-  if (opts.matterId) {
-    const ok = await filter({ db, logger, user, resourceType: "matter", resourceIds: [opts.matterId], action: "read" });
-    if (ok.length === 0) return [];
-  }
-
-  const docs = permittedMatters.length
-    ? await db.select().from(document).where(and(eq(document.workspaceId, user.workspaceId), isNull(document.deletedAt), inArray(document.matterId, permittedMatters)))
-    : [];
+  const docs = await db.select().from(document).where(and(
+    eq(document.workspaceId, user.workspaceId),
+    isNull(document.deletedAt),
+    inArray(document.id, permittedDocumentIds),
+    ...(opts.matterId ? [eq(document.matterId, opts.matterId)] : []),
+  ));
   const docIds = docs.map((d) => d.id);
   const docNameById = new Map(docs.map((d) => [d.id, d.name]));
   if (docIds.length === 0) return [];
 
-  // Hybrid: tsvector rank + ILIKE fallback, all inside permitted set.
+  // Hybrid: tsvector rank + term fallback, all inside permitted set.
+  // websearch_to_tsquery uses OR semantics for natural-language questions, so a
+  // question like "what are the liability clauses?" still matches chunks that
+  // contain only some of the terms. plainto_tsquery (AND) misses those.
+  const significantTerms = query
+    .toLowerCase()
+    .split(/\s+/)
+    .map((term) => term.replace(/[^a-z0-9]/g, ""))
+    .filter((term) => term.length > 2)
+    .slice(0, 8);
+
+  const ilikePatterns = significantTerms.map((term) => `%${term}%`);
+  const termClause = ilikePatterns.length
+    ? sql.join(ilikePatterns.map((pattern) => sql`c.text ILIKE ${pattern}`), sql` OR `)
+    : sql`false`;
+
   const res: any = await db.execute(sql`
     SELECT c.id AS chunk_id, c.document_id, c.page, c.ord, c.text,
-           ts_rank(to_tsvector('english', c.text), plainto_tsquery('english', ${query})) AS score
+           ts_rank(to_tsvector('english', c.text), websearch_to_tsquery('english', ${query})) AS score
     FROM chunk c
     WHERE c.document_id IN (${sql.join(docIds.map((id) => sql`${id}`), sql`, `)})
-      AND (to_tsvector('english', c.text) @@ plainto_tsquery('english', ${query})
-           OR c.text ILIKE ${"%" + query + "%"})
+      AND (to_tsvector('english', c.text) @@ websearch_to_tsquery('english', ${query})
+           OR ${termClause})
     ORDER BY score DESC, c.ord ASC
-    LIMIT ${limit}
+    LIMIT ${limit * 2}
   `);
 
   const rows = Array.isArray(res) ? res : (res?.rows ?? []);
@@ -70,6 +125,7 @@ export async function search(opts: SearchOptions): Promise<RetrievedChunk[]> {
     page: chunk.page,
     ord: chunk.ord,
     text: chunk.text,
+    version: chunk.version,
     embeddingRef: chunk.embeddingRef,
   }).from(chunk).where(inArray(chunk.documentId, docIds));
 
@@ -123,9 +179,10 @@ export async function search(opts: SearchOptions): Promise<RetrievedChunk[]> {
       page: Number(row.page),
       ord: Number(row.ord),
       text: row.text,
+      version: row.version != null ? Number(row.version) : undefined,
       score,
     });
   }
   result.sort((left, right) => right.score - left.score || left.ord - right.ord);
-  return result.slice(0, limit);
+  return lexicalRerank(query, result.slice(0, limit * 2)).slice(0, limit);
 }

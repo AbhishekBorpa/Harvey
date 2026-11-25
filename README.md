@@ -68,6 +68,12 @@ elsewhere. The current suite covers:
   dropping the event
 - API: login → list → create → list, unauthenticated rejection, and negative
   permission paths (empty list, 404 on another user's matter)
+- API negative-test matrix: the full view/edit/manage ACL matrix across matter,
+  document, thread, review-table, draft and export routes; group-based access;
+  cross-workspace isolation; ethical walls; counts/lists and error bodies never
+  leak restricted resources; export download rechecks current permissions
+- retrieval: permission resolution short-circuits before any query; restricted
+  document ids never enter the SQL `IN` clause
 
 ## What works today
 
@@ -80,13 +86,28 @@ elsewhere. The current suite covers:
 - Audit rows written synchronously in the same transaction as matter creation
 - Vault lists real matters (loading / empty / error states); sidebar matter list is
   data-driven
-- 23 tests across permissions, audit and the API
+- Document vault pipeline: multipart upload, text extraction (PDF/DOCX/text),
+  page-aware chunking, embeddings, and background ingestion via Redis/BullMQ
+- Assistant: permission-scoped hybrid retrieval with reranking, streamed answers,
+  versioned citations, and a grouped Sources panel
+- Admin screens backed by live data: users, groups, connectors, audit, models
+  (from the seeded catalog), and a Command Center overview with real workspace
+  counts; group creation and user invites are audited
+- Workflows and agents execute through durable runs with approval gates (approve
+  and reject), BullMQ retries with backoff, per-step traces, and lifecycle audit
+  events; agents support schedule/event triggers
+- 87 tests across permissions, audit, retrieval, runner and the API
 
 ## Not implemented yet
 
-- Documents: upload, ingestion, extraction, chunking, indexing (M2)
-- Assistant: threads, streaming, retrieval, citations, source panel (M3)
-- Real SSO/SCIM, persisted sessions, admin screens backed by the API (M4/M5)
-- Model gateway, workflows, agents, review tables, connectors, library, guidance
+- Production-durable document/exports storage: local `UPLOAD_DIR` works for dev;
+  the `@harvey/storage` S3 backend is wired but needs `S3_*` env vars and a bucket
+- Real model provider: the gateway uses a stub unless `ANTHROPIC_API_KEY` or
+  `OPENAI_API_KEY` is set
+- Persisted sessions (current stub sessions are DB-backed but simple)
+- Trigger dispatcher (cron evaluation) and durable, cross-restart job scheduling
+  are not wired to a scheduler loop yet; triggers can be created and audited
+- Owner console WebAuthn and OIDC/SCIM production configuration (see PRODUCTION.md)
+- Durable shared storage needed before running multiple API instances
 - Documents, threads and other screens still render fixture data
 - Lint/CI beyond typecheck + tests; no Playwright yet

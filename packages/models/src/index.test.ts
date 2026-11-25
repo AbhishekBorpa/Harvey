@@ -1,81 +1,84 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AnthropicProvider, OpenAiProvider, StubProvider, embedText, getProvider } from "./index";
+import { SarvamProvider, StubProvider, embedText, getProvider } from "./index";
 
 afterEach(() => {
   vi.restoreAllMocks();
-  delete process.env["ANTHROPIC_API_KEY"];
-  delete process.env["OPENAI_API_KEY"];
+  delete process.env["SARVAM_API_KEY"];
 });
 
 describe("model providers", () => {
-  it("uses the Anthropic provider when an Anthropic key is configured", () => {
-    process.env["ANTHROPIC_API_KEY"] = "test-anthropic-key";
-    expect(getProvider()).toBeInstanceOf(AnthropicProvider);
-  });
-
-  it("uses the OpenAI provider when only an OpenAI key is configured", () => {
-    process.env["OPENAI_API_KEY"] = "test-openai-key";
-    expect(getProvider()).toBeInstanceOf(OpenAiProvider);
+  it("uses the Sarvam provider when a Sarvam key is configured", () => {
+    process.env["SARVAM_API_KEY"] = "test-sarvam-key";
+    expect(getProvider()).toBeInstanceOf(SarvamProvider);
   });
 
   it("fails closed to the stub only when no provider key is configured", () => {
     expect(getProvider()).toBeInstanceOf(StubProvider);
   });
 
-  it("Anthropic provider sends system and conversation content", async () => {
+  it("Sarvam provider parses a completion and usage", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(
       JSON.stringify({
-        content: [{ type: "text", text: "Grounded answer" }],
-        usage: { input_tokens: 12, output_tokens: 3 },
-        model: "claude-test",
+        choices: [{ message: { content: "Sarvam legal answer [1]" } }],
+        usage: { prompt_tokens: 25, completion_tokens: 8 },
+        model: "sarvam-105b-conversations",
       }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     ));
-    const provider = new AnthropicProvider("test-key", "claude-test");
+    const provider = new SarvamProvider("test-sarvam-key", "sarvam-105b-conversations");
     const result = await provider.complete({
       model: "stub",
-      messages: [
-        { role: "system", content: "Use the sources" },
-        { role: "user", content: "What does the contract say?" },
-      ],
-    });
-
-    expect(result.text).toBe("Grounded answer");
-    expect(result.tokensIn).toBe(12);
-    expect(result.tokensOut).toBe(3);
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const request = fetchMock.mock.calls[0]?.[1];
-    const body = JSON.parse(String(request?.body));
-    expect(body.model).toBe("claude-test");
-    expect(body.system).toBe("Use the sources");
-    expect(body.messages).toEqual([
-      { role: "user", content: "What does the contract say?" },
-    ]);
-  });
-
-  it("OpenAI provider parses a completion and usage", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(
-      JSON.stringify({
-        choices: [{ message: { content: "OpenAI answer" } }],
-        usage: { prompt_tokens: 20, completion_tokens: 4 },
-        model: "gpt-test",
-      }),
-      { status: 200, headers: { "Content-Type": "application/json" } },
-    ));
-    const provider = new OpenAiProvider("test-key", "gpt-test");
-    const result = await provider.complete({
-      model: "stub",
-      messages: [{ role: "user", content: "Summarize" }],
+      messages: [{ role: "user", content: "Summarize matter" }],
     });
     expect(result).toEqual({
-      text: "OpenAI answer",
-      tokensIn: 20,
-      tokensOut: 4,
-      model: "gpt-test",
+      text: "Sarvam legal answer [1]",
+      tokensIn: 25,
+      tokensOut: 8,
+      model: "sarvam-105b-conversations",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const request = fetchMock.mock.calls[0]?.[1];
+    expect(request?.headers).toMatchObject({
+      Authorization: "Bearer test-sarvam-key",
+      "api-subscription-key": "test-sarvam-key",
     });
   });
 
-  it("embeds text through the OpenAI embeddings endpoint", async () => {
+  it("Sarvam provider streams SSE tokens", async () => {
+    const sseChunks = [
+      'data: {"choices":[{"delta":{"content":"Namaste"}}],"usage":{"prompt_tokens":10}}\n\n',
+      'data: {"choices":[{"delta":{"content":" from"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":" Sarvam [1]"}}],"usage":{"completion_tokens":5}}\n\n',
+      "data: [DONE]\n\n",
+    ];
+    const stream = new ReadableStream({
+      start(controller) {
+        for (const chunk of sseChunks) {
+          controller.enqueue(new TextEncoder().encode(chunk));
+        }
+        controller.close();
+      },
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(stream, {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream" },
+    }));
+
+    const provider = new SarvamProvider("test-sarvam-key", "sarvam-105b-conversations");
+    const tokens: string[] = [];
+    const result = await provider.stream(
+      { model: "sarvam-105b-conversations", messages: [{ role: "user", content: "Hi" }] },
+      (t) => tokens.push(t),
+    );
+
+    expect(tokens.join("")).toBe("Namaste from Sarvam [1]");
+    expect(result.text).toBe("Namaste from Sarvam [1]");
+    expect(result.tokensIn).toBe(10);
+    expect(result.tokensOut).toBe(5);
+  });
+
+  it("embeds text through the OpenAI embeddings endpoint when key is present", async () => {
     process.env["OPENAI_API_KEY"] = "test-openai-key";
     process.env["OPENAI_EMBEDDING_MODEL"] = "text-embedding-test";
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(

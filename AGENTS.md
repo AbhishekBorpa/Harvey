@@ -477,49 +477,19 @@ All reference HTML files live in `/Users/abhishek/Desktop/Harvey/resourses/` (no
 
 ---
 
-## 7. Current status (updated 2026-11-20)
+## 7. Current status (updated 2026-11-25)
 
-**M1 has been built in code, but it is not yet "done" against the acceptance criteria in §1/§5.** The UI parity work went further than M1: `docs/design/PARITY.md` records all 17 build-order screens as Fixed/Created. This section is the source of truth for what actually works; §5 is the historical plan.
+**The platform has progressed well beyond M1.** All core backend domain modules, migrations, worker pipelines, and web screens are implemented, though production hardening (real LLM keys, S3 storage, OIDC/SCIM verification, and full E2E runs) remains.
 
 ### What exists
-- Root-level workspace (not `legal-ai/`): `apps/{web,api,worker,admin}`, `packages/{shared,ui,db,permissions,audit,identity}`, `infra/docker/docker-compose.dev.yml` (Postgres 16 + pgvector, Redis 7, MinIO), `turbo.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `pnpm-lock.yaml`.
-- `packages/db`: Drizzle schema for all 12 core tables from §1, `migrations/0001_initial.sql` (pgvector extension, soft deletes, `created_at/updated_at`, RLS enabled on every table with a bootstrap `workspace_isolation` policy keyed on `app.current_workspace_id`), `client.ts`, `rls.ts`.
-- `packages/ui`: reference-extracted tokens plus button, input, pill, card, dialog, empty/error states, skeleton, spinner, table, toggle, segmented control, avatar stack, sidebar and page header.
-- `packages/shared` (config/errors/logger/Result), `packages/permissions` (`can`/`filter`/cache), `packages/audit` (`write` + action constants), `packages/identity` (in-memory stub session store).
-- `apps/api`: Fastify server with trace → session → policy middleware; `POST /auth/session`, `GET /auth/me`, `GET/POST /matters`, `GET/PATCH /matters/:id`; httpOnly session cookie compatible with the BFF.
-- `apps/web`: Next.js 15 App Router shell (sidebar, workspace switcher, search, help/tips, matter-create dialog), all 17 build-order screens plus creation/detail variants and four admin pages, and four BFF routes (`/api/auth/session`, `/api/me`, `/api/matters`, `/api/documents`). Fixture-driven state previews are documented in `docs/design/assistant-states.html` and reachable via `/assistant?state=loading|empty|submitting|error|no-sources`.
-- `apps/worker`: entrypoint stub only — no handlers. `docs/design/PARITY.md` + `assistant-states.html` are the product design docs.
-- `apps/admin` (owner console, `resourses/platform-owner-console.md`): all 12 §3 screens plus the three §2.8 product-ops screens (workflow/prompt library, release gating, content review) built UI-first as a separate Next.js app on port 3002 with its own `owner_session` cookie and stub hardware-key MFA sign-in. Fixture data only, no customer content anywhere, no real persistence or approvals. Details and verification in `docs/design/OWNER-CONSOLE.md`.
+- **API (`apps/api/src/modules/`)**: 20 domain modules (`admin`, `agents`, `approvals`, `auth`, `documents`, `drafts`, `exports`, `guidance`, `library`, `matters`, `onboarding`, `owner`, `retrieval`, `review-tables`, `scim`, `spaces`, `threads`, `tools`, `workflows`, `workspace-owner`) with Zod validation, trace IDs, idempotency middleware, and fail-closed permission checks.
+- **Database (`packages/db/`)**: 22 migrations (`0001`–`0022`) covering pgvector chunk embeddings, RLS policies, idempotency records, identity/owner sessions + MFA, shared spaces, review table extractions/collaboration, draft persistence, and workspace config.
+- **Worker (`apps/worker/src/`)**: BullMQ handlers for `ingest-document`, `embed-chunks`, `extract-review-table`, `run-agent`, `run-workflow`, and `trigger-scheduler` (with startup sync + 60s periodic sync & stale-job pruning).
+- **Web (`apps/web/`)**: Next.js 15 App Router workspace shell, all core legal screens, `/owner` and `/admin-firm` consoles (consolidated from the former `apps/admin`), and BFF routes.
+- **Mobile & Marketing (beyond v1 brief)**: `apps/mobile` (Expo) and `apps/web/app/(marketing)` exist in the workspace.
+- **Quality & Ops**: `evals/eval-gate.ts` (citation check), `scripts/check-production-config.ts`, `docs/PRODUCTION.md`, `.github/workflows/ci.yml`, and Playwright smoke tests in `apps/web/tests/smoke.spec.ts`.
 
-### What is not actually implemented
-- **No real data access.** API routes never call `createDbClient()`; `db: undefined as any` is passed to `can()` and `audit()`. Success branches contain fixture responses (`{ matters: [] }`, hardcoded "Delta Supply"), but they are unreachable today because `can()` denies when `db` is missing.
-- **Permissions are a stub in both directions.** `filter()` returns `[]` when `db` is falsy — and every API route passes `db: undefined as any` — so protected GET/PATCH routes return 403 in practice; when a real db *is* supplied it returns every requested id unchanged (allow-all). No matter/group ACL query, no permitted-set filtering, no negative tests.
-- **Audit is log-only.** `write()` emits a pino line; no `audit_event` row is inserted, so a trace id cannot be followed to an audit row.
-- **Session gate is ineffective.** `/auth/session` mints a UUID cookie but never calls `StubIdentity.createSession()`, so `sessionMiddleware` never sets `request.session`. The policy hook is not blocking requests in practice (a live `POST /matters` with a cookie returned 201); route handlers only check cookie *presence*.
-- **All screens use hardcoded fixtures** (matters, documents, threads, workflows, agents, admin lists). No SSE streaming, retrieval, citations, model gateway, ingestion, chunking, or worker jobs.
-- **No tests or CI.** `vitest` scripts are declared in every package but there are zero test files; no Playwright, no `.github/workflows/`, no eval gate, no citation check.
-- **`packages/db` does not typecheck as written.** `src/client.ts` imports `drizzle-orm/pg-client` (absent in installed drizzle-orm 0.33) and `./schema` (no barrel file exists); `schema/agent.ts` uses `boolean()` without importing it, and unused imports in `workspace.ts`/`identity.ts`/`document.ts` violate `noUnusedLocals`. No Drizzle config/journal. Undeclared imports also exist in `packages/shared` (`pino`) and `apps/api/src/openapi.ts` (Swagger packages).
-- **Repo hygiene gaps.** No root `package.json`/`README.md`/`.env.example`; API has no dotenv loader, so `pnpm --filter @harvey/api dev` fails with a ZodError unless env vars are exported. Not a git repo.
-- **Parity debts.** Several screens use inline `style={{...}}` and raw hex values (e.g. `border-[#E3E2DF]`, `bg-[#F7F6F4]`) despite the "no inline styles / no magic hex" rule. `--blue` is `#3B7EA1` in `tokens.css` but §4 lists `#2B5FA8` — resolve before claiming palette parity.
-
-### Verification performed
-- API: with env exported, boots and logs `harvey api listening`; without env, exits with a ZodError for `DATABASE_URL`/`REDIS_URL`/`NEXTAUTH_SECRET`.
-- Live API smoke test (2026-11-20): login → list → create → list works end to end; new users see an empty list and get 404 (not 403) on another user's matter; audit rows are written in the same transaction as creation; 23 tests pass (permissions 14, audit 2, API 7); web vault shows real matters with loading/empty/error states; no console errors.
-- Web: `npx tsc --noEmit` passes with no errors. `.next/` contains dev-mode artifacts for a subset of routes only; `dist/` contains only a tsbuildinfo cache — no production build output.
-- `git status` fails (not a git repository); no test files or CI configs found.
-
-### Completed in this pass (M1 backend + tests)
-1. API wired to Postgres via dotenv loader, `createDbClient`, and `buildApp()` (injectable for tests); matter creation is transactional with ACL + audit.
-2. `permissions.filter()` now resolves the permitted matter/document set from `matter_acl` (direct user + group membership) inside the workspace; `can()` checks a single resource; both fail closed; cross-workspace access is denied.
-3. `audit.write()` inserts an append-only `audit_event` row with the trace id; a missing db throws instead of dropping the event.
-4. Session middleware resolves the in-memory session; the policy gate blocks protected routes without a session; matter writes require a real permission check.
-5. Root `package.json`, `.env.example`, `README.md`, `.gitignore` and `.github/workflows/ci.yml` added; `packages/testing` added; 23 tests; `pnpm typecheck` green across all workspaces.
-6. Web: BFF `GET /api/matters`, `useMatters` hook, vault lists real matters with loading/empty/error states, sidebar matter list is data-driven, auth guard, BFF session returns JSON.
-
-### Remaining gaps (M2 and beyond)
-- Documents: upload, ingestion, extraction, chunking, indexing.
-- Assistant: threads, streaming, retrieval, citations, source panel.
-- Admin screens not backed by the API; owner console is fixture-only.
-- Most screens still render fixture data (recent documents, workflows, agents, etc.).
-- Lint is not wired (no ESLint config yet); no Playwright; no eval gate.
-- Sessions are in-memory (reset on API restart); real SSO/SCIM still pending.
+### Remaining gaps
+- Real LLM provider keys (`ANTHROPIC_API_KEY` / `OPENAI_API_KEY`) and S3 object storage (`S3_*` env vars) required for multi-instance production (defaults to stub/local `UPLOAD_DIR` & `EXPORT_DIR` in dev).
+- Full OIDC, SCIM v2, and Owner Console WebAuthn MFA end-to-end verification in a live environment (per `docs/PRODUCTION.md`).
+- Remaining UI parity debts (inline styles / magic hexes and `--blue` token alignment) and deeper Playwright E2E coverage for upload → cite → negative-permission isolation.

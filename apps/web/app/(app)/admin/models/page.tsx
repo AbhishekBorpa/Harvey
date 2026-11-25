@@ -32,7 +32,12 @@ export default function AdminModelsPage() {
       </div>
 
       <div className="grid grid-cols-4 gap-14 mt-24">
-        {[["Available", "3", "on your plan"], ["Default", "Balanced", "used for most tasks"], ["Spend this month", "₹6.1L", "76% of cap"], ["Deprecations", "1", "in 30 days · auto-rerouted"]].map(([k, v, d]) => (
+        {[
+          ["Available", loading ? "—" : String(models.length), "in the catalog"],
+          ["Routing rules", loading ? "—" : String(routing.length), "active tasks"],
+          ["Deprecated", loading ? "—" : String(models.filter((m) => m.status.toLowerCase().includes("retire") || m.status.toLowerCase() === "deprecated").length), "in the catalog"],
+          ["Default model", loading ? "—" : (routing[0]?.model ?? "—"), "first routing task"],
+        ].map(([k, v, d]) => (
           <div key={k} className="border border-line rounded-10 p-[13px_15px]">
             <div className="text-[11.5px] text-faint">{k}</div>
             <div className="text-[21px] font-semibold tracking-[-0.022em] mt-6 tabular-nums text-ink">{v}</div>

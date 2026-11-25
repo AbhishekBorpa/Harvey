@@ -29,6 +29,6 @@ export const sessionMiddleware: FastifyPluginAsync<SessionMiddlewareOptions> = a
 
 declare module "fastify" {
   interface FastifyRequest {
-    session?: { userId: string; workspaceId: string; region: string; traceId: string };
+    session?: { userId: string; workspaceId: string; region: string; traceId: string; role: string };
   }
 }

@@ -30,12 +30,14 @@ export async function POST(request: Request, context: { params: Promise<{ docume
     return NextResponse.json({ error: { code: "unauthorized", message: "No session", trace_id: "" } }, { status: 401 });
   }
   const body = await request.json();
+  const ifMatch = request.headers.get("if-match");
   try {
     const apiRes = await fetch(`${API}/documents/${documentId}/versions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Idempotency-Key": crypto.randomUUID(),
+        ...(ifMatch ? { "If-Match": ifMatch } : {}),
         Cookie: `session=${sessionId}`,
       },
       body: JSON.stringify(body),

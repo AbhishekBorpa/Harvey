@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   document,
@@ -5,6 +6,10 @@ import {
   groupMember,
   matter,
   matterAcl,
+  matterWall,
+  sharedSpace,
+  sharedSpaceMember,
+  sharedSpaceResource,
   user,
   workspace,
 } from "@harvey/db";
@@ -171,6 +176,142 @@ describe("filter — documents", () => {
   it("does not return a document in a matter with no ACL", async () => {
     const ids = await aliceFilter("document", [d2], "read");
     expect(ids).toEqual([]);
+  });
+});
+
+describe("filter — shared spaces", () => {
+  it("grants only approved matter shares and still honors ethical walls", async () => {
+    const [space] = await db.insert(sharedSpace).values({
+      workspaceId: wsA,
+      matterId: m3,
+      name: "Guest workspace",
+      ownerUserId: alice,
+    }).returning();
+    await db.insert(sharedSpaceMember).values({
+      spaceId: space.id,
+      workspaceId: wsA,
+      principalUserId: bob,
+      email: "bob@firm.com",
+      role: "guest",
+      level: "view",
+      status: "active",
+      invitedBy: alice,
+    });
+    const [resource] = await db.insert(sharedSpaceResource).values({
+      spaceId: space.id,
+      workspaceId: wsA,
+      resourceType: "matter",
+      resourceId: m3,
+      level: "view",
+      status: "approved",
+      sharedBy: alice,
+      approvedBy: alice,
+      approvedAt: new Date(),
+    }).returning();
+
+    expect(await filter({
+      db,
+      logger,
+      user: { id: bob, workspaceId: wsA },
+      resourceType: "matter",
+      resourceIds: [],
+      action: "read",
+    })).toContain(m3);
+    expect(await filter({
+      db,
+      logger,
+      user: { id: bob, workspaceId: wsA },
+      resourceType: "document",
+      resourceIds: [],
+      action: "read",
+    })).toContain(d2);
+
+    await db.insert(matterWall).values({
+      matterId: m3,
+      principalType: "user",
+      principalId: bob,
+      reason: "Ethical wall",
+    });
+    expect(await filter({
+      db,
+      logger,
+      user: { id: bob, workspaceId: wsA },
+      resourceType: "matter",
+      resourceIds: [m3],
+      action: "read",
+    })).toEqual([]);
+    expect(await filter({
+      db,
+      logger,
+      user: { id: bob, workspaceId: wsA },
+      resourceType: "document",
+      resourceIds: [d2],
+      action: "read",
+    })).toEqual([]);
+
+    await db.update(sharedSpaceResource).set({ status: "pending" }).where(eq(sharedSpaceResource.id, resource.id));
+    expect(await filter({
+      db,
+      logger,
+      user: { id: bob, workspaceId: wsA },
+      resourceType: "matter",
+      resourceIds: [m3],
+      action: "read",
+    })).toEqual([]);
+  });
+
+  it("limits a direct document share to that document and its granted level", async () => {
+    const [space] = await db.insert(sharedSpace).values({
+      workspaceId: wsA,
+      name: "Document share",
+      ownerUserId: alice,
+    }).returning();
+    await db.insert(sharedSpaceMember).values({
+      spaceId: space.id,
+      workspaceId: wsA,
+      principalUserId: bob,
+      email: "bob@firm.com",
+      role: "guest",
+      level: "edit",
+      status: "active",
+      invitedBy: alice,
+    });
+    await db.insert(sharedSpaceResource).values({
+      spaceId: space.id,
+      workspaceId: wsA,
+      resourceType: "document",
+      resourceId: d1,
+      level: "view",
+      status: "approved",
+      sharedBy: alice,
+      approvedBy: alice,
+      approvedAt: new Date(),
+    });
+
+    expect(await filter({
+      db,
+      logger,
+      user: { id: bob, workspaceId: wsA },
+      resourceType: "document",
+      resourceIds: [],
+      action: "read",
+    })).toContain(d1);
+    expect(await filter({
+      db,
+      logger,
+      user: { id: bob, workspaceId: wsA },
+      resourceType: "document",
+      resourceIds: [d2],
+      action: "read",
+    })).toEqual([]);
+    expect(await filter({
+      db,
+      logger,
+      user: { id: bob, workspaceId: wsA },
+      resourceType: "document",
+      resourceIds: [d1],
+      action: "write",
+    })).toEqual([]);
   });
 });
 

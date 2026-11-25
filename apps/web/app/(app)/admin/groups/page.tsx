@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 type G = { id: string; name: string; source: string; member_count: number; leader_user_id: string | null; created_at: string };
 
@@ -34,12 +35,12 @@ export default function AdminGroupsPage() {
             </svg>
             <input type="text" placeholder="Search groups" aria-label="Search groups" className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink" />
           </label>
-          <button className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-dark">
+          <Link href="/admin/groups/new" className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-dark no-underline">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
               <path d="M8 3.4v9.2M3.4 8h9.2" />
             </svg>
             New group
-          </button>
+          </Link>
         </div>
       </div>
 

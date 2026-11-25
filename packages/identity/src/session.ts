@@ -1,6 +1,6 @@
 import type { DbClient } from "@harvey/db";
-import { identitySession } from "@harvey/db";
-import { and, eq, gt } from "drizzle-orm";
+import { identitySession, user } from "@harvey/db";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import type { Logger } from "@harvey/shared";
 
 export interface Session {
@@ -8,6 +8,7 @@ export interface Session {
   workspaceId: string;
   region: string;
   traceId: string;
+  role: string;
 }
 
 export interface IdentityOptions {
@@ -33,16 +34,22 @@ export class StubIdentity {
   }
 
   async getSession(sessionId: string): Promise<Session | null> {
-    const [row] = await this.opts.db.select().from(identitySession).where(and(
+    const [row] = await this.opts.db.select({
+      session: identitySession,
+      role: user.role,
+    }).from(identitySession).innerJoin(user, eq(identitySession.userId, user.id)).where(and(
       eq(identitySession.id, sessionId),
       gt(identitySession.expiresAt, new Date()),
+      eq(user.status, "active"),
+      isNull(user.deletedAt),
     ));
     if (!row) return null;
     return {
-      userId: row.userId,
-      workspaceId: row.workspaceId,
-      region: row.region,
-      traceId: row.traceId,
+      userId: row.session.userId,
+      workspaceId: row.session.workspaceId,
+      region: row.session.region,
+      traceId: row.session.traceId,
+      role: row.role,
     };
   }
 

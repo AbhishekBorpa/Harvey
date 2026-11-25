@@ -13,6 +13,7 @@ export interface IdempotencyMiddlewareOptions {
 const mutationPrefixes = [
   "/matters",
   "/documents",
+  "/drafts",
   "/threads",
   "/workflows",
   "/agents",
@@ -23,7 +24,21 @@ const mutationPrefixes = [
 ];
 
 function needsIdempotency(method: string, url: string): boolean {
-  return method === "POST" && mutationPrefixes.some((prefix) => url === prefix || url.startsWith(`${prefix}/`));
+  if (method !== "POST") return false;
+  const path = url.split("?")[0] ?? url;
+  if (/^\/(workflows|agents)\/runs\/[^/]+\/(approve|reject|cancel)$/.test(path)) {
+    return false;
+  }
+  const createsSpaceResource =
+    path === "/spaces" ||
+    path === "/spaces/" ||
+    /^\/spaces\/[^/]+\/members$/.test(path) ||
+    /^\/spaces\/[^/]+\/resources$/.test(path);
+  return createsSpaceResource || mutationPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+function isSpaceInvitation(url: string): boolean {
+  return /^\/spaces\/[^/]+\/members$/.test(url);
 }
 
 export const idempotencyMiddleware = fp(async (fastify, opts: IdempotencyMiddlewareOptions) => {
@@ -50,6 +65,34 @@ export const idempotencyMiddleware = fp(async (fastify, opts: IdempotencyMiddlew
           code: "idempotency_conflict",
           message: "Idempotency-Key was reused with different request data",
           trace_id: request.id,
+        },
+      });
+      return reply;
+    }
+
+    if (
+      typeof existing.responsePayload === "object" &&
+      existing.responsePayload !== null &&
+      !Array.isArray(existing.responsePayload) &&
+      (existing.responsePayload as Record<string, unknown>)["inviteLinkUnavailableOnReplay"] === true
+    ) {
+      reply.status(409).send({
+        error: {
+          code: "invitation_link_unavailable",
+          message: "The one-time invitation link cannot be replayed. Revoke the invitation and create a new one.",
+          trace_id: request.id,
+        },
+      });
+      await audit({
+        db,
+        logger,
+        event: {
+          workspaceId: request.session.workspaceId,
+          actorId: request.session.userId,
+          action: AuditAction.IDEMPOTENCY_REPLAY,
+          resourceType: "idempotency",
+          traceId: request.id,
+          payload: { key, method: request.method, path: request.url, invitation_link_withheld: true },
         },
       });
       return reply;
@@ -87,6 +130,20 @@ export const idempotencyMiddleware = fp(async (fastify, opts: IdempotencyMiddlew
       } catch {
         responsePayload = { body: payload };
       }
+    }
+    if (
+      isSpaceInvitation(request.url) &&
+      typeof responsePayload === "object" &&
+      responsePayload !== null &&
+      !Array.isArray(responsePayload) &&
+      "inviteToken" in responsePayload
+    ) {
+      const safePayload: Record<string, unknown> = {
+        ...(responsePayload as Record<string, unknown>),
+      };
+      delete safePayload["inviteToken"];
+      safePayload["inviteLinkUnavailableOnReplay"] = true;
+      responsePayload = safePayload;
     }
 
     await db.insert(idempotencyRecord).values({

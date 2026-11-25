@@ -1,4 +1,5 @@
 export { workspace } from "./schema/workspace";
+export { workspaceConfig } from "./schema/workspace-config";
 export { user, group, groupMember, identitySession } from "./schema/identity";
 export { matter, matterAcl, matterWall } from "./schema/matter";
 export { document, documentVersion, chunk } from "./schema/document";
@@ -8,7 +9,7 @@ export { agent, agentTrigger } from "./schema/agent";
 export { auditEvent } from "./schema/audit";
 export { idempotencyRecord } from "./schema/idempotency";
 export { workspaceConnector } from "./schema/workspace-connector";
-export { reviewTable, guidanceRule } from "./schema/review-table";
+export { reviewTable, guidanceRule, reviewTableChange, reviewTableExtraction, exportRecord } from "./schema/review-table";
 export { libraryItem } from "./schema/library";
 export {
   tenant,
@@ -33,4 +34,13 @@ export {
   ownerMfaCredential,
   ownerMfaChallenge,
 } from "./schema/owner";
+export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./schema/space";
+import { createDbClient } from "./client";
 export { createDbClient, type DbClient } from "./client";
+
+const defaultDbUrl =
+  process.env["DATABASE_URL"] ??
+  "postgresql://harvey:harvey@localhost:5433/harvey";
+
+export const db = createDbClient(defaultDbUrl);
+

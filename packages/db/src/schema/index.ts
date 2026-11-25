@@ -1,4 +1,5 @@
 export { workspace } from "./workspace";
+export { workspaceConfig } from "./workspace-config";
 export { user, group, groupMember, identitySession } from "./identity";
 export { matter, matterAcl, matterWall } from "./matter";
 export { document, documentVersion, chunk } from "./document";
@@ -8,7 +9,7 @@ export { agent, agentTrigger } from "./agent";
 export { auditEvent } from "./audit";
 export { idempotencyRecord } from "./idempotency";
 export { workspaceConnector } from "./workspace-connector";
-export { reviewTable, guidanceRule } from "./review-table";
+export { reviewTable, guidanceRule, reviewTableChange, reviewTableExtraction, exportRecord } from "./review-table";
 export { libraryItem } from "./library";
 export {
   tenant,
@@ -33,3 +34,4 @@ export {
   ownerMfaCredential,
   ownerMfaChallenge,
 } from "./owner";
+export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./space";

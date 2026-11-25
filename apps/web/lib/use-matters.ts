@@ -12,6 +12,7 @@ export interface Matter {
   lead_user_id: string | null;
   created_at: string;
   updated_at: string;
+  documentCount?: number;
 }
 
 interface MattersResponse {

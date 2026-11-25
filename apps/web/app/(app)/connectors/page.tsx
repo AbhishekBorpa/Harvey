@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 const connectors = [
   { name: "iManage", desc: "Access your iManage content directly within Harvey.", badges: [{ label: "API", on: true }, { label: "MCP", on: false }], logo: <svg width="38" height="38" viewBox="0 0 40 40" role="img" aria-label="iManage"><path d="M5.4 20.6C5.4 12.4 11 6.9 19.6 6.9c8.1 0 15.1 4.7 15.6 12.6.5 8.1-6.6 14.1-15.1 14.1S5.4 28.7 5.4 20.6Z" fill="#0B14D2" /><path d="M6.9 15.2C8.6 10.6 13 7.9 17.2 7.5" stroke="#4FC8F0" strokeWidth="3.4" strokeLinecap="round" fill="none" /><circle cx="13.6" cy="13.9" r="1.45" fill="#fff" /><text x="21" y="26.4" textAnchor="middle" fontSize="14.5" fontWeight="500" fill="#fff">m</text></svg> },
@@ -16,10 +17,11 @@ const connectors = [
 ];
 
 export default function ConnectorsPage() {
+  const router = useRouter();
   return (
     <div className="app flex h-screen overflow-hidden">
       <aside className="rail w-[93px] shrink-0 bg-rail flex flex-col items-center p-[30px]_0_[19px]">
-        <button className="rail-btn w-[40px] h-[40px] rounded-12 flex items-center justify-center text-rail-icon hover:bg-[#1C1A18] hover:text-[#DEDCDB]" aria-label="Back">
+        <button onClick={() => router.back()} className="rail-btn w-[40px] h-[40px] rounded-12 flex items-center justify-center text-rail-icon hover:bg-[#1C1A18] hover:text-[#DEDCDB]" aria-label="Back">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12H4.6" /><path d="M10.4 5.8 4.2 12l6.2 6.2" /></svg>
         </button>
         <button className="rail-btn panel w-[40px] h-[40px] rounded-12 flex items-center justify-center bg-[#262423] text-[#EDEBE9] mt-7 hover:bg-[#302D2B]" aria-label="Toggle sidebar">
@@ -86,9 +88,11 @@ export default function ConnectorsPage() {
                     {c.notConnected && <span className="notconn text-[14.5px] tracking-[-0.004em] text-[#716F6E]">Not connected</span>}
                   </div>
                   {c.notConnected ? (
-                    <button className="add flex items-center gap-9 h-[40px] px-18 bg-[#fff] border border-line rounded-10 font-sans text-[15.5px] font-medium tracking-[-0.006em] text-[#202020] hover:bg-[#FAFAF9] hover:border-[#DCDBD8]">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Add
-                    </button>
+                    <Link href={`/connectors/${c.name.toLowerCase().replace(/\\s+/g, "-")}`}>
+                      <button className="add flex items-center gap-9 h-[40px] px-18 bg-[#fff] border border-line rounded-10 font-sans text-[15.5px] font-medium tracking-[-0.006em] text-[#202020] hover:bg-[#FAFAF9] hover:border-[#DCDBD8]">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Add
+                      </button>
+                    </Link>
                   ) : (
                     <Link href={`/connectors/${c.name.toLowerCase().replace(/\s+/g, "-")}`}>
                       <button className="go w-[31px] h-[31px] shrink-0 rounded-8 flex items-center justify-center bg-[#fff] border border-line text-[#474747] hover:bg-[#FAFAF9] hover:border-[#DCDBD8]" aria-label={`Open ${c.name}`}>

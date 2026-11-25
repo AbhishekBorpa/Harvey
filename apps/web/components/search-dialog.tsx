@@ -11,29 +11,62 @@ interface SearchResult {
   group: string;
 }
 
-const results: SearchResult[] = [
-  { title: "Statements (A&W)", meta: "Matter · Active", href: "/vault/matters/statements-(a&w)", group: "Matters" },
-  { title: "Delta Supply", meta: "Matter · Active", href: "/vault/matters/delta-supply", group: "Matters" },
-  { title: "Supply Agreements", meta: "Matter · Active", href: "/vault/matters/supply-agreements", group: "Matters" },
-  { title: "Delta Supply Agreement 2024", meta: "Document · PDF · 30 pages", href: "/documents/Delta_Supply_Agreement_2024", group: "Documents" },
-  { title: "Master Services Agreement", meta: "Document · DOCX · 14 pages", href: "/documents/Master_Services_Agreement", group: "Documents" },
-  { title: "Draft a client alert", meta: "Workflow · Draft · 5 steps", href: "/workflows/1", group: "Workflows" },
-  { title: "Generate post-closing timeline", meta: "Workflow · Output · 2 steps", href: "/workflows/2", group: "Workflows" },
-  { title: "Extract chronology of key events", meta: "Workflow · Review · 2 steps", href: "/workflows/3", group: "Workflows" },
-  { title: "Termination review", meta: "Thread · Yesterday", href: "/threads/thread-3", group: "Threads" },
-];
-
 export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
+  const [results, setResults] = React.useState<SearchResult[]>([]);
+  const [loading, setLoading] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
-    if (open) {
-      setQuery("");
-      // The dialog focuses its close button; move focus to the search field.
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
+    if (!open) return;
+    setQuery("");
+    // The dialog focuses its close button; move focus to the search field.
+    requestAnimationFrame(() => inputRef.current?.focus());
+
+    let cancelled = false;
+    setLoading(true);
+    Promise.all([
+      fetch("/api/matters", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { matters: [] })).catch(() => ({ matters: [] })),
+      fetch("/api/documents", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { documents: [] })).catch(() => ({ documents: [] })),
+      fetch("/api/threads", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { threads: [] })).catch(() => ({ threads: [] })),
+    ])
+      .then(([mData, dData, tData]) => {
+        if (cancelled) return;
+        const next: SearchResult[] = [];
+        for (const m of mData.matters ?? []) {
+          next.push({
+            title: m.name,
+            meta: `Matter · ${m.status ?? "Active"}`,
+            href: `/vault/matters/${m.id}`,
+            group: "Matters",
+          });
+        }
+        for (const d of dData.documents ?? []) {
+          next.push({
+            title: d.name,
+            meta: `Document · ${d.matterName ?? "Vault"}`,
+            href: `/documents/${d.id}`,
+            group: "Documents",
+          });
+        }
+        for (const t of tData.threads ?? []) {
+          next.push({
+            title: t.title || "Untitled conversation",
+            meta: "Thread",
+            href: `/threads/${t.id}`,
+            group: "Threads",
+          });
+        }
+        setResults(next);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
 
   const matches = results.filter((result) =>
@@ -60,8 +93,10 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
         aria-label="Search Harvey"
         className="w-full h-[36px] px-[12px] border border-line rounded-[8px] bg-fill text-[13.5px] text-ink placeholder:text-meta mb-[12px]"
       />
-      {matches.length === 0 ? (
-        <EmptyState text={`No results for “${query}”.`} />
+      {loading ? (
+        <div className="py-[24px] text-center text-[13px] text-meta">Searching workspace…</div>
+      ) : matches.length === 0 ? (
+        <EmptyState text={query ? `No results for “${query}”.` : "No matters, documents, or threads yet."} />
       ) : (
         <div className="max-h-[320px] overflow-auto">
           {groups.map((group) => (

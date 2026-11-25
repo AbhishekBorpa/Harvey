@@ -8,17 +8,21 @@ export default function AdminMattersPage() {
   const [matters, setMatters] = React.useState<M[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [docs, setDocs] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     fetch("/api/admin/matters", { credentials: "include" })
       .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || "Failed"); setMatters(d.matters ?? []); })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
+    fetch("/api/admin/overview", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setDocs(d.overview?.documents ?? null))
+      .catch(() => {});
   }, []);
-  const walls = [
-    { name: "Acme", detail: "Blocked for 9 users in Litigation · blocks retrieval, not just UI", pill: "a" },
-    { name: "Northwind", detail: "Blocked for 4 users in M&A", pill: "a" },
-  ];
+
+  const active = matters.filter((m) => m.status === "active").length;
+  const withoutLead = matters.filter((m) => !m.leadUserId).length;
 
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">
@@ -33,7 +37,12 @@ export default function AdminMattersPage() {
       </div>
 
       <div className="grid grid-cols-4 gap-14 mt-24">
-        {[["Active matters", "11", "2 archived this quarter"], ["Documents", "1,284", "18.4 GB"], ["Ethical walls", "2", "Acme, Northwind"], ["Without a lead", "1", "Finance review"]].map(([k, v, d]) => (
+        {[
+          ["Active matters", loading ? "—" : String(active), `of ${matters.length} total`],
+          ["Documents", docs == null ? "—" : String(docs), "in the vault"],
+          ["Without a lead", loading ? "—" : String(withoutLead), "unassigned"],
+          ["Archived", loading ? "—" : String(matters.filter((m) => m.status === "archived").length), "not shown by default"],
+        ].map(([k, v, d]) => (
           <div key={k} className="border border-line rounded-10 p-[13px_15px]">
             <div className="text-[11.5px] text-faint">{k}</div>
             <div className="text-[21px] font-semibold tracking-[-0.022em] mt-6 tabular-nums text-ink">{v}</div>
@@ -84,18 +93,9 @@ export default function AdminMattersPage() {
       <div className="flex gap-20 mt-22 items-start">
         <div className="flex-1 min-w-0">
           <div className="border border-line rounded-10 overflow-hidden mb-16">
-            <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Ethical walls <span className="text-[11px] text-faint font-normal ml-2">2 active</span></h2>
+            <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Ethical walls</h2>
             <div className="p-0">
-              {walls.map((w) => (
-                <div key={w.name} className="flex items-center gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0">
-                  <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">{w.name}</b><p className="m-[3px_0_0] text-[11.5px] text-meta">{w.detail}</p></div>
-                  <span className="inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border bg-amber-bg border-amber-line text-amber"><i className="w-[5px] h-[5px] rounded-full bg-amber" />Enforced</span>
-                </div>
-              ))}
-              <div className="flex items-center gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0">
-                <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">Wall changes need two admins</b><p className="m-[3px_0_0] text-[11.5px] text-meta">Removing a wall is logged and notified to the owner</p></div>
-                <span className="inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border bg-green-pill-bg border-green-pill-border text-green"><i className="w-[5px] h-[5px] rounded-full bg-green" />On</span>
-              </div>
+              <p className="px-16 py-12 text-[12.5px] text-meta">No ethical walls configured in this workspace. Walls block access to a matter for specific people or groups, including retrieval.</p>
             </div>
           </div>
         </div>

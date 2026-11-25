@@ -2,8 +2,10 @@ import { config as loadDotenv } from "dotenv";
 import { and, eq } from "drizzle-orm";
 import { createDbClient } from "../src/client";
 import { matter, matterAcl, user, workspace } from "../src/schema";
+import { agent } from "../src/schema/agent";
 import { tenant, tenantDomain, plan, entitlement, tenantOverride, adminAudit, model, routingRule, connector, featureFlag, incident } from "../src/schema/owner";
 import { workspaceConnector } from "../src/schema/workspace-connector";
+import { workflow, run, approval } from "../src/schema/run";
 
 loadDotenv({ path: "../../.env" });
 
@@ -202,6 +204,142 @@ async function main() {
       await db.insert(workspaceConnector).values({ workspaceId: ws.id, ...c });
     }
     console.log("created workspace connectors");
+  }
+
+  // Pending approval so the owner approve/decline flow is testable in the UI.
+  const [existingApproval] = await db
+    .select({ id: approval.id })
+    .from(approval)
+    .innerJoin(run, eq(approval.runId, run.id))
+    .where(and(eq(run.workspaceId, ws.id), eq(approval.status, "pending")))
+    .limit(1);
+  if (!existingApproval) {
+    let [wf] = await db.select().from(workflow).where(eq(workflow.workspaceId, ws.id)).limit(1);
+    if (!wf) {
+      [wf] = await db.insert(workflow).values({
+        workspaceId: ws.id,
+        name: "Draft client alert",
+        definition: { steps: ["Retrieve", "Draft", "Review"] },
+      }).returning();
+    }
+    const [r] = await db.insert(run).values({
+      workspaceId: ws.id,
+      kind: "workflow",
+      refId: wf.id,
+      status: "awaiting_approval",
+    }).returning();
+    await db.insert(approval).values({
+      runId: r.id,
+      action: "workflow.export_document",
+      payload: { workflow: wf.name, reason: "Export draft client alert" },
+      status: "pending",
+    });
+    console.log("created pending approval", r.id);
+  }
+
+  // Seed sample agents for the Agents workspace
+  const seedAgents = [
+    {
+      name: "Diligence summariser",
+      instructions: "Reads every document in a data room and drafts a diligence summary organised by workstream. Identify key obligations, termination provisions, and compliance flags.",
+      status: "published",
+      config: {
+        description: "Reads every document in a data room and drafts a diligence summary organised by workstream.",
+        icon: "pdf",
+        runsCount: 128,
+        lastRun: "2h ago",
+        initials: "MT",
+        shared: false,
+        practiceArea: "Corporate",
+      },
+    },
+    {
+      name: "Clause extractor",
+      instructions: "Pulls termination, liability and governing-law clauses out of a document set into a review table. Highlights uncapped liability and deviations from standard governing law.",
+      status: "published",
+      config: {
+        description: "Pulls termination, liability and governing-law clauses out of a document set into a review table.",
+        icon: "table",
+        runsCount: 342,
+        lastRun: "40m ago",
+        initials: "MT",
+        shared: false,
+        practiceArea: "Commercial",
+      },
+    },
+    {
+      name: "Deposition prep",
+      instructions: "Builds a witness prep pack from deposition transcripts, pleadings and prior testimony. Flags inconsistencies and timelines.",
+      status: "published",
+      config: {
+        description: "Builds a witness prep pack from deposition transcripts, pleadings and prior testimony.",
+        icon: "chat",
+        runsCount: 57,
+        lastRun: "Yesterday",
+        initials: "AK",
+        shared: false,
+        practiceArea: "Litigation",
+      },
+    },
+    {
+      name: "Client alert drafter",
+      instructions: "Turns a new judgment or filing into a client alert in the firm's house style. Focuses on practical implications for general counsels.",
+      status: "draft",
+      config: {
+        description: "Turns a new judgment or filing into a client alert in the firm's house style.",
+        icon: "alert",
+        runsCount: 0,
+        lastRun: "Not run yet",
+        initials: "AK",
+        shared: true,
+        practiceArea: "Regulatory",
+      },
+    },
+    {
+      name: "Contract deviation check",
+      instructions: "Compares incoming agreements against the firm playbook and flags departures clause by clause. Recommends standard fallback language.",
+      status: "published",
+      config: {
+        description: "Compares incoming agreements against the firm playbook and flags departures clause by clause.",
+        icon: "contract",
+        runsCount: 96,
+        lastRun: "3d ago",
+        initials: "RS",
+        shared: true,
+        practiceArea: "Commercial",
+      },
+    },
+    {
+      name: "Filing tracker",
+      instructions: "Watches court dockets for new filings in open matters and posts a daily digest of entries and scheduled hearings.",
+      status: "published",
+      config: {
+        description: "Watches court dockets for new filings in open matters and posts a daily digest.",
+        icon: "clock",
+        runsCount: 1204,
+        lastRun: "5d ago",
+        initials: "RS",
+        shared: true,
+        paused: true,
+        practiceArea: "Litigation",
+      },
+    },
+  ];
+
+  for (const a of seedAgents) {
+    const [existing] = await db.select().from(agent).where(and(eq(agent.workspaceId, ws.id), eq(agent.name, a.name))).limit(1);
+    if (!existing) {
+      await db.insert(agent).values({
+        workspaceId: ws.id,
+        name: a.name,
+        instructions: a.instructions,
+        status: a.status,
+        config: a.config,
+        ownerId: demoUser.id,
+        version: 1,
+      });
+      console.log("seeded agent:", a.name);
+    }
   }
 }
 

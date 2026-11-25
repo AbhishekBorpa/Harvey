@@ -2,16 +2,31 @@
 
 import * as React from "react";
 
+type Overview = {
+  workspace_name: string;
+  region: string;
+  seats_total: number;
+  seats_active: number;
+};
+
 export default function AdminSettingsPage() {
+  const [o, setO] = React.useState<Overview | null>(null);
+  React.useEffect(() => {
+    fetch("/api/admin/overview", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setO(d.overview ?? null))
+      .catch(() => {});
+  }, []);
+
   const rows = [
-    ["Workspace name", "Whitford Lane LLP"],
-    ["Region", "EU · Ireland"],
-    ["Plan", "Firm · 50 seats"],
-    ["Owner", "Abhishek Kuntal"],
-    ["SSO provider", "Entra ID · enforced"],
-    ["SCIM", "Groups sync every 15 minutes"],
-    ["Default retention", "7 years"],
-    ["Litigation hold", "10 years"],
+    ["Workspace name", o?.workspace_name ?? "—"],
+    ["Region", o?.region ?? "—"],
+    ["Seats", o?.seats_total != null ? String(o.seats_total) : "—"],
+    ["Active members", o?.seats_active != null ? String(o.seats_active) : "—"],
+    ["SSO provider", "Not configured"],
+    ["SCIM", "Not configured"],
+    ["Default retention", "Not configured"],
+    ["Litigation hold", "Not configured"],
   ];
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">

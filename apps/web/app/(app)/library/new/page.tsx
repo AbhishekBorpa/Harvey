@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Button } from "@harvey/ui";
 
 const kinds = [
@@ -24,9 +25,11 @@ export default function LibraryNewPage() {
           </p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
-            Cancel
-          </Button>
+          <Link href="/library">
+            <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
+              Cancel
+            </Button>
+          </Link>
         </div>
       </div>
 
@@ -82,9 +85,11 @@ export default function LibraryNewPage() {
         </div>
 
         <div className="flex items-center justify-between mt-24">
-          <Button variant="ghost" size="md" className="w-[120px]">
-            Cancel
-          </Button>
+          <Link href="/library">
+            <Button variant="ghost" size="md" className="w-[120px]">
+              Cancel
+            </Button>
+          </Link>
           <Button variant="dark" size="md" className="w-[120px]">
             Save
           </Button>

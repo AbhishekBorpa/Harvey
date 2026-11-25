@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "typeRoots": ["./node_modules/@types"],
     "types": ["node", "next", "react", "react-dom"],
     "allowJs": true,
     "skipLibCheck": true,
@@ -22,8 +23,14 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom"],
+      "drizzle-orm": ["../../packages/db/node_modules/drizzle-orm"],
+      "drizzle-orm/*": ["../../packages/db/node_modules/drizzle-orm/*"],
       "@harvey/ui": ["../../packages/ui/src/index.ts"],
-      "@harvey/shared": ["../../packages/shared/src/index.ts"]
+      "@harvey/shared": ["../../packages/shared/src/index.ts"],
+      "@harvey/db": ["../../packages/db/src/index.ts"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],

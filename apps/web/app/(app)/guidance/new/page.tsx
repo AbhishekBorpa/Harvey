@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@harvey/ui";
 
 const items = [
@@ -10,6 +11,7 @@ const items = [
 ];
 
 export default function GuidanceNewPage() {
+  const router = useRouter();
   const [title, setTitle] = React.useState("");
   const [desc, setDesc] = React.useState("");
   const [scope, setScope] = React.useState("everyone");
@@ -26,7 +28,7 @@ export default function GuidanceNewPage() {
           </p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
+          <Button variant="ghost" size="md" onClick={() => router.push("/guidance")} className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
             Cancel
           </Button>
         </div>
@@ -76,7 +78,7 @@ export default function GuidanceNewPage() {
         </div>
 
         <div className="flex items-center justify-between mt-24">
-          <Button variant="ghost" size="md" className="w-[120px]">
+          <Button variant="ghost" size="md" onClick={() => router.push("/guidance")} className="w-[120px]">
             Cancel
           </Button>
           <Button variant="dark" size="md" className="w-[120px]" disabled={!title || !desc}>

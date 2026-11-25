@@ -2,9 +2,124 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { DocumentUpload } from "@/components/document-upload";
+import { ManageAccessModal } from "@/components/manage-access-modal";
 
-type Matter = { id: string; name: string; client: string; number: string; status: string };
-type Doc = { id: string; name: string; mime: string; size: number; status: string; createdAt: string };
+type Matter = {
+  id: string;
+  name: string;
+  client: string;
+  number: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type Doc = {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  status: string;
+  createdAt: string;
+  matterId?: string;
+  matterName?: string;
+};
+
+const mtile = (
+  <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M1.9 4.9a1.5 1.5 0 0 1 1.5-1.5h2.4l1.5 1.7h4.9a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5H3.4a1.5 1.5 0 0 1-1.5-1.5z" />
+  </svg>
+);
+
+const addIcon = (
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+    <path d="M8 3.4v9.2M3.4 8h9.2" />
+  </svg>
+);
+
+const askIcon = (
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 10.4a2 2 0 0 1-2 2H4.8L2 15V4.6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z" />
+  </svg>
+);
+
+const pdfIconSmall = (
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#B0303F" strokeWidth="1.4" strokeLinejoin="round">
+    <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z" />
+    <path d="M9.2 2.4v3.6h3.6" />
+  </svg>
+);
+
+const docIconSmall = (
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#2B5FA8" strokeWidth="1.4" strokeLinejoin="round">
+    <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z" />
+    <path d="M9.2 2.4v3.6h3.6" />
+  </svg>
+);
+
+const xlsIconSmall = (
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#2F7A4F" strokeWidth="1.4">
+    <rect x="2.6" y="2.6" width="10.8" height="10.8" rx="1.6" />
+    <path d="M2.6 6.4h10.8M6.6 6.4v7" />
+  </svg>
+);
+
+const dotsIcon = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+    <circle cx="5.5" cy="12" r="1.6" />
+    <circle cx="12" cy="12" r="1.6" />
+    <circle cx="18.5" cy="12" r="1.6" />
+  </svg>
+);
+
+const filterIcon = (
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 6.4 8 3.4l3 3M11 9.6 8 12.6l-3-3" />
+  </svg>
+);
+
+function formatSize(bytes: number) {
+  if (!bytes || bytes === 0) return "0 KB";
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
+function formatRelative(iso?: string) {
+  if (!iso) return "recently";
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${Math.max(1, mins)}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "yesterday";
+  if (days < 30) return `${days} days ago`;
+  return new Date(iso).toLocaleDateString("en-GB");
+}
+
+function docIcon(mime: string, name: string) {
+  if (mime === "application/pdf" || name.endsWith(".pdf")) {
+    return <span className="di pdf w-[20px] h-[20px] shrink-0 rounded-5 bg-[#FDF1F2] flex items-center justify-center">{pdfIconSmall}</span>;
+  }
+  if (
+    mime === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+    mime === "application/vnd.ms-excel" ||
+    name.endsWith(".xlsx") ||
+    name.endsWith(".xls")
+  ) {
+    return <span className="di xls w-[20px] h-[20px] shrink-0 rounded-5 bg-[#EFF7F1] flex items-center justify-center">{xlsIconSmall}</span>;
+  }
+  return <span className="di doc w-[20px] h-[20px] shrink-0 rounded-5 bg-[#EEF4FB] flex items-center justify-center">{docIconSmall}</span>;
+}
+
+function getDocType(mime: string, name: string) {
+  if (mime === "application/pdf" || name.endsWith(".pdf")) return "PDF";
+  if (name.endsWith(".docx") || mime.includes("word")) return "DOCX";
+  if (name.endsWith(".xlsx") || name.endsWith(".xls") || mime.includes("sheet") || mime.includes("excel")) return "XLSX";
+  if (name.endsWith(".txt") || mime.includes("text")) return "TXT";
+  return mime.toUpperCase().slice(0, 4);
+}
 
 export default function MatterDetailPage({ params }: { params: Promise<{ matterId: string }> }) {
   const resolved = React.use(params);
@@ -13,63 +128,598 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
   const [docs, setDocs] = React.useState<Doc[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [activeTab, setActiveTab] = React.useState("Documents");
 
-  React.useEffect(() => {
+  const [uploadDocOpen, setUploadDocOpen] = React.useState(false);
+  const [manageAccessOpen, setManageAccessOpen] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [typeFilter, setTypeFilter] = React.useState<string>("all");
+  const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const [typeMenuOpen, setTypeMenuOpen] = React.useState(false);
+  const [statusMenuOpen, setStatusMenuOpen] = React.useState(false);
+  const [selectedDocs, setSelectedDocs] = React.useState<Set<string>>(new Set());
+  const [activeMenuDocId, setActiveMenuDocId] = React.useState<string | null>(null);
+
+  const loadData = React.useCallback(() => {
     Promise.all([
       fetch(`/api/matters/${matterId}`, { credentials: "include" }).then((r) => r.json()),
       fetch(`/api/documents?matterId=${matterId}`, { credentials: "include" }).then((r) => r.json()),
     ])
       .then(([m, d]) => {
-        if (m.error) throw new Error(m.error.message);
-        setMatter(m);
-        setDocs(d.documents ?? []);
+        if ((m as { error?: { message?: string } }).error) {
+          throw new Error((m as { error?: { message?: string } }).error?.message ?? "Failed to load matter");
+        }
+        setMatter(m as Matter);
+        setDocs((d as { documents?: Doc[] }).documents ?? []);
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [matterId]);
 
-  if (loading) return <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[22px_40px_40px_32px]"><p className="text-[13.5px] text-meta">Loading matter…</p></main>;
-  if (error || !matter) return <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[22px_40px_40px_32px]"><p className="text-[13.5px] text-red">{error ?? "Matter not found"}</p></main>;
+  React.useEffect(() => {
+    loadData();
+    const onUploaded = () => loadData();
+    window.addEventListener("harvey:document-uploaded", onUploaded);
+    return () => window.removeEventListener("harvey:document-uploaded", onUploaded);
+  }, [loadData]);
+
+  // Click outside to close dropdowns
+  React.useEffect(() => {
+    const handleClick = () => {
+      setTypeMenuOpen(false);
+      setStatusMenuOpen(false);
+      setActiveMenuDocId(null);
+    };
+    window.addEventListener("click", handleClick);
+    return () => window.removeEventListener("click", handleClick);
+  }, []);
+
+  const filteredDocs = React.useMemo(() => {
+    return docs.filter((d) => {
+      const q = searchQuery.toLowerCase().trim();
+      const matchQuery =
+        !q ||
+        d.name.toLowerCase().includes(q) ||
+        getDocType(d.mime, d.name).toLowerCase().includes(q);
+
+      if (!matchQuery) return false;
+
+      if (typeFilter !== "all") {
+        const t = getDocType(d.mime, d.name).toLowerCase();
+        if (t !== typeFilter) return false;
+      }
+
+      if (statusFilter !== "all") {
+        const s = (d.status || "").toLowerCase();
+        if (statusFilter === "reviewed" && !s.includes("review") && s !== "reviewed") return false;
+        if (statusFilter === "in review" && !s.includes("in review")) return false;
+        if (statusFilter === "processing" && !s.includes("processing")) return false;
+      }
+
+      return true;
+    });
+  }, [docs, searchQuery, typeFilter, statusFilter]);
+
+  const toggleSelectAll = () => {
+    if (selectedDocs.size === filteredDocs.length) {
+      setSelectedDocs(new Set());
+    } else {
+      setSelectedDocs(new Set(filteredDocs.map((d) => d.id)));
+    }
+  };
+
+  const toggleSelectDoc = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedDocs((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleDeleteDoc = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm("Are you sure you want to remove this document from the matter?")) return;
+    try {
+      await fetch(`/api/documents/${id}`, { method: "DELETE" });
+      setDocs((prev) => prev.filter((d) => d.id !== id));
+    } catch {}
+  };
+
+  if (loading) {
+    return (
+      <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[22px_40px_40px_32px]">
+        <p className="text-[13.5px] text-meta">Loading matter…</p>
+      </main>
+    );
+  }
+
+  if (error || !matter) {
+    return (
+      <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[22px_40px_40px_32px]">
+        <p className="text-[13.5px] text-red">{error ?? "Matter not found"}</p>
+        <Link href="/vault" className="text-[12.5px] text-ink underline mt-8">
+          Back to Vault
+        </Link>
+      </main>
+    );
+  }
+
+  const owners = ["MT", "AK", "RS", "JL"];
 
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[22px_40px_40px_32px]">
-      <div className="crumb flex items-center gap-7 text-[12.5px] text-faint mb-4">
-        <Link href="/vault"><span>Vault</span></Link>
-        <span>/</span>
-        <b className="text-ink font-medium">{matter.name}</b>
-      </div>
-
-      <div className="hd flex gap-14 items-flex-start mt-6">
-        <div>
-          <h1 className="m-0 text-[22px] font-semibold tracking-[-0.018em] text-ink">{matter.name}</h1>
-          <p className="mt-6 text-[13px] text-meta">Client · {matter.client} · {matter.number}</p>
-          <div className="mt-4 text-[12px] text-faint">Status: {matter.status} · {docs.length} documents</div>
+      <div style={{ display: "flex", alignItems: "center" }}>
+        <div className="crumb flex items-center gap-7 text-[12.5px] text-faint">
+          <Link href="/vault" className="hover:text-ink"><span>Vault</span></Link>
+          <span>/</span>
+          <b className="text-ink font-medium">{matter.name}</b>
+        </div>
+        <div className="hacts ml-auto flex items-center gap-8">
+          <button
+            onClick={() => setUploadDocOpen(true)}
+            className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 border border-line bg-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#FCFCFB] hover:border-[#E2E1DE] transition-colors cursor-pointer"
+          >
+            {addIcon}
+            Add documents
+          </button>
+          <Link
+            href={`/assistant?matterId=${matter.id}`}
+            className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 bg-ink text-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#26241F] transition-colors cursor-pointer"
+          >
+            {askIcon}
+            Ask about this matter
+          </Link>
         </div>
       </div>
 
-      <div className="border border-line rounded-10 overflow-hidden mt-24">
-        <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Documents <span className="text-[11px] text-faint font-normal ml-2">{docs.length}</span></h2>
-        {docs.length === 0 ? (
-          <p className="px-16 py-6 text-[12.5px] text-meta">No documents yet.</p>
-        ) : (
-          <table className="w-full border-collapse">
-            <thead className="bg-card">
-              <tr>{["Name", "Type", "Size", "Status", "Added"].map((h) => <th key={h} className="text-left text-[10.5px] font-medium tracking-[0.03em] uppercase text-faint px-16 py-[9px] border-b border-line">{h}</th>)}</tr>
-            </thead>
-            <tbody>
-              {docs.map((d) => (
-                <tr key={d.id} className="hover:bg-[#FCFCFB]">
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><b className="text-ink font-medium">{d.name}</b></td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{d.mime}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 tabular-nums">{Math.round(d.size / 1024)} KB</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{d.status}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{new Date(d.createdAt).toLocaleString()}</td>
-                </tr>
+      <div className="hd flex gap-14 items-start mt-20">
+        <span className="mtile w-[42px] h-[42px] shrink-0 rounded-11 bg-fill flex items-center justify-center text-ink">
+          {mtile}
+        </span>
+        <div>
+          <h1 className="m-0 text-[22px] font-semibold tracking-[-0.018em] text-ink flex items-center gap-10">
+            {matter.name}
+            <span className="pill inline-flex items-center gap-5 h-[20px] px-[7px] rounded-5 bg-[#F2F7F3] border border-[#E1EDE5] text-[11px] font-medium text-[#4E7D68]">
+              <span className="i w-[5px] h-[5px] rounded-full bg-[#4E7D68]" />
+              Active
+            </span>
+          </h1>
+          <p className="mt-6 text-[13px] text-meta max-w-[660px] leading-[1.5]">
+            Supply agreement, amendments and related correspondence for the {matter.name.toLowerCase()} engagement.
+          </p>
+          <div className="hdmeta mt-10 flex items-center gap-16 text-[12px] text-faint">
+            <span>Client · {matter.client}</span>
+            <span>{docs.length} documents</span>
+            <span className="avs flex ml-6 pl-2">
+              {owners.map((o, i) => (
+                <span
+                  key={i}
+                  className={`av w-[19px] h-[19px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white ${
+                    i === 0 ? "ml-0" : "-ml-[5px]"
+                  }`}
+                >
+                  {o}
+                </span>
               ))}
-            </tbody>
-          </table>
-        )}
+            </span>
+          </div>
+        </div>
       </div>
+
+      {/* Tabs */}
+      <div className="tabs flex items-center gap-2 mt-24 border-b border-line">
+        <button
+          className={`tab h-[34px] px-12 text-[12.5px] border-b-[1.5px] mb-[-1px] transition-colors cursor-pointer ${
+            activeTab === "Documents"
+              ? "text-ink font-medium border-b-ink"
+              : "border-transparent text-meta hover:text-ink"
+          }`}
+          onClick={() => setActiveTab("Documents")}
+        >
+          Documents <span className="n text-[11px] text-faint ml-5">{docs.length}</span>
+        </button>
+        <button
+          className={`tab h-[34px] px-12 text-[12.5px] border-b-[1.5px] mb-[-1px] transition-colors cursor-pointer ${
+            activeTab === "Review tables"
+              ? "text-ink font-medium border-b-ink"
+              : "border-transparent text-meta hover:text-ink"
+          }`}
+          onClick={() => setActiveTab("Review tables")}
+        >
+          Review tables <span className="n text-[11px] text-faint ml-5">3</span>
+        </button>
+        <button
+          className={`tab h-[34px] px-12 text-[12.5px] border-b-[1.5px] mb-[-1px] transition-colors cursor-pointer ${
+            activeTab === "Assistant"
+              ? "text-ink font-medium border-b-ink"
+              : "border-transparent text-meta hover:text-ink"
+          }`}
+          onClick={() => setActiveTab("Assistant")}
+        >
+          Assistant <span className="n text-[11px] text-faint ml-5">12</span>
+        </button>
+        <button
+          className={`tab h-[34px] px-12 text-[12.5px] border-b-[1.5px] mb-[-1px] transition-colors cursor-pointer ${
+            activeTab === "Activity"
+              ? "text-ink font-medium border-b-ink"
+              : "border-transparent text-meta hover:text-ink"
+          }`}
+          onClick={() => setActiveTab("Activity")}
+        >
+          Activity
+        </button>
+      </div>
+
+      {/* Main Content Columns */}
+      <div className="cols flex gap-24 mt-20 items-start">
+        <div className="left flex-1 min-w-0">
+          {activeTab === "Documents" && (
+            <>
+              {/* Toolbar */}
+              <div className="toolbar flex items-center gap-8 mb-12">
+                <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta w-[240px] focus-within:ring-1 focus-within:ring-ink">
+                  {searchIcon()}
+                  <input
+                    type="text"
+                    placeholder="Search this matter"
+                    aria-label="Search this matter"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-[#8F8C85]"
+                  />
+                </label>
+
+                {/* Type Filter */}
+                <div className="relative">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setTypeMenuOpen(!typeMenuOpen);
+                      setStatusMenuOpen(false);
+                    }}
+                    className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 font-sans text-[12.5px] text-ink hover:bg-[#FCFCFB] cursor-pointer"
+                  >
+                    Type {typeFilter !== "all" ? `(${typeFilter.toUpperCase()})` : ""}
+                    {filterIcon}
+                  </button>
+
+                  {typeMenuOpen && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute left-0 top-[34px] z-40 bg-white border border-line rounded-8 shadow-md p-6 w-[150px] text-[12px] space-y-2"
+                    >
+                      <div className="px-8 py-3 text-[11px] font-semibold text-meta uppercase tracking-wider">File Type</div>
+                      {(["all", "pdf", "docx", "xlsx", "txt"] as const).map((t) => (
+                        <button
+                          key={t}
+                          onClick={() => {
+                            setTypeFilter(t);
+                            setTypeMenuOpen(false);
+                          }}
+                          className={`w-full text-left px-8 py-5 rounded-4 flex items-center justify-between ${
+                            typeFilter === t ? "bg-fill text-ink font-medium" : "text-meta hover:bg-fill hover:text-ink"
+                          }`}
+                        >
+                          <span>{t === "all" ? "All types" : t.toUpperCase()}</span>
+                          {typeFilter === t && <span className="text-[11px]">✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Status Filter */}
+                <div className="relative">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setStatusMenuOpen(!statusMenuOpen);
+                      setTypeMenuOpen(false);
+                    }}
+                    className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 font-sans text-[12.5px] text-ink hover:bg-[#FCFCFB] cursor-pointer"
+                  >
+                    Status {statusFilter !== "all" ? `(${statusFilter})` : ""}
+                    {filterIcon}
+                  </button>
+
+                  {statusMenuOpen && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute left-0 top-[34px] z-40 bg-white border border-line rounded-8 shadow-md p-6 w-[150px] text-[12px] space-y-2"
+                    >
+                      <div className="px-8 py-3 text-[11px] font-semibold text-meta uppercase tracking-wider">Status</div>
+                      {(["all", "reviewed", "in review", "processing"] as const).map((s) => (
+                        <button
+                          key={s}
+                          onClick={() => {
+                            setStatusFilter(s);
+                            setStatusMenuOpen(false);
+                          }}
+                          className={`w-full text-left px-8 py-5 rounded-4 flex items-center justify-between capitalize ${
+                            statusFilter === s ? "bg-fill text-ink font-medium" : "text-meta hover:bg-fill hover:text-ink"
+                          }`}
+                        >
+                          <span>{s === "all" ? "All status" : s}</span>
+                          {statusFilter === s && <span className="text-[11px]">✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Documents Table */}
+              <div className="tablewrap border border-line rounded-10 overflow-hidden bg-white">
+                <div className="thead grid grid-cols-[26px_2.6fr_0.55fr_0.6fr_0.5fr_0.7fr_0.9fr_26px] items-center gap-12 px-[14px] h-[38px] bg-card border-b border-line text-[11px] text-faint font-medium">
+                  <span
+                    onClick={toggleSelectAll}
+                    className={`chk w-[14px] h-[14px] border rounded-4 cursor-pointer flex items-center justify-center ${
+                      selectedDocs.size > 0 && selectedDocs.size === filteredDocs.length
+                        ? "bg-ink border-ink text-white"
+                        : "border-[#D9D8D5]"
+                    }`}
+                  >
+                    {selectedDocs.size > 0 && selectedDocs.size === filteredDocs.length ? "✓" : ""}
+                  </span>
+                  <span>Document</span>
+                  <span>Type</span>
+                  <span>Size</span>
+                  <span>Added by</span>
+                  <span>Added</span>
+                  <span>Status</span>
+                  <span></span>
+                </div>
+
+                {filteredDocs.length === 0 ? (
+                  <div className="p-24 text-center text-meta text-[12.5px]">
+                    No documents found matching your filter criteria.
+                  </div>
+                ) : (
+                  filteredDocs.map((d) => {
+                    const isSelected = selectedDocs.has(d.id);
+                    const isMenuOpen = activeMenuDocId === d.id;
+                    const docType = getDocType(d.mime, d.name);
+
+                    return (
+                      <div
+                        key={d.id}
+                        className="drow grid grid-cols-[26px_2.6fr_0.55fr_0.6fr_0.5fr_0.7fr_0.9fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] last:border-b-0 text-[12.5px] text-ink2 cursor-pointer hover:bg-[#FCFCFB] relative"
+                      >
+                        <span
+                          onClick={(e) => toggleSelectDoc(d.id, e)}
+                          className={`chk w-[14px] h-[14px] border rounded-4 cursor-pointer flex items-center justify-center ${
+                            isSelected ? "bg-ink border-ink text-white" : "border-[#D9D8D5]"
+                          }`}
+                        >
+                          {isSelected ? "✓" : ""}
+                        </span>
+
+                        <Link
+                          href={`/documents/${d.id}`}
+                          className="dname flex items-center gap-9 text-ink whitespace-nowrap truncate hover:underline"
+                        >
+                          {docIcon(d.mime, d.name)}
+                          <span className="truncate">{d.name}</span>
+                        </Link>
+
+                        <span className="dt text-meta text-[12px]">{docType}</span>
+                        <span className="ds text-meta text-[12px]">{formatSize(d.size)}</span>
+
+                        <span className="dby text-meta text-[12px]">
+                          <span className="av w-[19px] h-[19px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
+                            {d.name.charAt(0).toUpperCase()}
+                          </span>
+                        </span>
+
+                        <span className="dw text-meta text-[12px]">{formatRelative(d.createdAt)}</span>
+
+                        <span className="dst">
+                          {d.status === "Reviewed" || d.status === "active" ? (
+                            <span className="st done text-[11px] font-medium text-[#4E7D68]">Reviewed</span>
+                          ) : d.status === "In review" ? (
+                            <span className="st prog text-[11px] font-medium text-[#A5762A]">In review</span>
+                          ) : (
+                            <span className="dash text-[11px] text-faint">—</span>
+                          )}
+                        </span>
+
+                        <div className="relative">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveMenuDocId(isMenuOpen ? null : d.id);
+                            }}
+                            className="dots w-[24px] h-[24px] rounded-6 flex items-center justify-center text-faint hover:bg-fill hover:text-ink2 cursor-pointer"
+                            aria-label="More options"
+                          >
+                            {dotsIcon}
+                          </button>
+
+                          {isMenuOpen && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="absolute right-0 top-[28px] z-50 bg-white border border-line rounded-8 shadow-lg p-6 w-[170px] text-[12px] space-y-2"
+                            >
+                              <Link
+                                href={`/documents/${d.id}`}
+                                className="block px-8 py-5 rounded-4 text-ink hover:bg-fill"
+                              >
+                                View document
+                              </Link>
+                              <Link
+                                href={`/assistant?matterId=${matter.id}&documentId=${d.id}`}
+                                className="block px-8 py-5 rounded-4 text-ink hover:bg-fill"
+                              >
+                                Ask assistant
+                              </Link>
+                              <button
+                                onClick={(e) => handleDeleteDoc(d.id, e)}
+                                className="w-full text-left px-8 py-5 rounded-4 text-[#B0303F] hover:bg-[#FDF1F2]"
+                              >
+                                Delete document
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </>
+          )}
+
+          {activeTab === "Review tables" && (
+            <div className="border border-line rounded-10 p-24 bg-white text-center">
+              <h3 className="text-[13px] font-semibold text-ink m-0 mb-6">Review tables for {matter.name}</h3>
+              <p className="text-[12px] text-meta m-0 mb-16">
+                Compare terms across credit agreements, lease schedules, and termination clauses with cell citations.
+              </p>
+              <Link
+                href={`/tables/new?matterId=${matter.id}`}
+                className="inline-flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12px] font-medium hover:bg-[#26241F]"
+              >
+                + Create review table
+              </Link>
+            </div>
+          )}
+
+          {activeTab === "Assistant" && (
+            <div className="border border-line rounded-10 p-24 bg-white text-center">
+              <h3 className="text-[13px] font-semibold text-ink m-0 mb-6">Matter Chat History</h3>
+              <p className="text-[12px] text-meta m-0 mb-16">
+                Ask questions grounded in {matter.name}'s vault documents with verifiable page citations.
+              </p>
+              <Link
+                href={`/assistant?matterId=${matter.id}`}
+                className="inline-flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12px] font-medium hover:bg-[#26241F]"
+              >
+                Start chat in this matter
+              </Link>
+            </div>
+          )}
+
+          {activeTab === "Activity" && (
+            <div className="border border-line rounded-10 p-20 bg-white">
+              <h3 className="text-[13px] font-semibold text-ink m-0 mb-12">Audit trail &amp; activity</h3>
+              <div className="divide-y divide-[#F4F3F1] text-[12px] text-meta">
+                <div className="py-8 flex justify-between">
+                  <span>Michael Turner ran <b>Diligence summariser</b></span>
+                  <span className="text-faint">2 hours ago</span>
+                </div>
+                <div className="py-8 flex justify-between">
+                  <span>Abhishek Kuntal uploaded <b>Delta_Supply_Agreement_2024.pdf</b></span>
+                  <span className="text-faint">Yesterday</span>
+                </div>
+                <div className="py-8 flex justify-between">
+                  <span>Rachel Stone exported <b>Credit agreements review table</b> to Excel</span>
+                  <span className="text-faint">2 days ago</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right Details Rail */}
+        <div className="right w-[280px] shrink-0">
+          <div className="card border border-line rounded-10 p-[15px_16px] mb-14 bg-white">
+            <h2 className="m-0 mb-[10px] text-[12.5px] font-semibold text-ink">Matter details</h2>
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta py-6">
+              <span>Client</span>
+              <b className="font-medium text-ink text-right">{matter.client}</b>
+            </div>
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6">
+              <span>Matter number</span>
+              <b className="font-medium text-ink text-right">{matter.number}</b>
+            </div>
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6">
+              <span>Lead partner</span>
+              <b className="font-medium text-ink text-right">Michael Turner</b>
+            </div>
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6">
+              <span>Opened</span>
+              <b className="font-medium text-ink text-right">
+                {new Date(matter.created_at).toLocaleDateString("en-GB")}
+              </b>
+            </div>
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6 items-center">
+              <span>Access</span>
+              <button
+                onClick={() => setManageAccessOpen(true)}
+                className="font-medium text-ink text-right hover:underline cursor-pointer bg-none border-0 p-0"
+              >
+                M&amp;A group →
+              </button>
+            </div>
+          </div>
+
+          <div className="card border border-line rounded-10 p-[15px_16px] bg-white">
+            <h2 className="m-0 mb-[10px] text-[12.5px] font-semibold text-ink">Recent activity</h2>
+            <div className="act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45]">
+              <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
+                MT
+              </span>
+              <span>
+                <b className="text-ink2 font-medium">Michael Turner</b> ran Diligence summariser
+                <span className="t block mt-2 text-faint">2 hours ago</span>
+              </span>
+            </div>
+            <div className="act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45] border-t border-[#F3F2F0]">
+              <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
+                AK
+              </span>
+              <span>
+                <b className="text-ink2 font-medium">Abhishek Kuntal</b> added 2 documents
+                <span className="t block mt-2 text-faint">Yesterday</span>
+              </span>
+            </div>
+            <div className="act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45] border-t border-[#F3F2F0]">
+              <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
+                RS
+              </span>
+              <span>
+                <b className="text-ink2 font-medium">Rachel Stone</b> created a review table
+                <span className="t block mt-2 text-faint">2 days ago</span>
+              </span>
+            </div>
+            <div className="act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45] border-t border-[#F3F2F0]">
+              <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
+                MT
+              </span>
+              <span>
+                <b className="text-ink2 font-medium">Michael Turner</b> shared the matter with M&amp;A
+                <span className="t block mt-2 text-faint">4 days ago</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Modals */}
+      <DocumentUpload
+        open={uploadDocOpen}
+        onClose={() => setUploadDocOpen(false)}
+        defaultMatterId={matter.id}
+        matters={[{ id: matter.id, name: matter.name }]}
+        onSuccess={loadData}
+      />
+
+      <ManageAccessModal
+        open={manageAccessOpen}
+        onClose={() => setManageAccessOpen(false)}
+        matterName={matter.name}
+      />
     </main>
+  );
+}
+
+function searchIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <circle cx="7.1" cy="7.1" r="4.4" />
+      <path d="M10.4 10.4 13.2 13.2" />
+    </svg>
   );
 }

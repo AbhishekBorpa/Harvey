@@ -1,9 +1,19 @@
 import * as React from "react";
+import { PageHero, Section, CTASection } from "@/components/marketing";
+
 export default function LegalPage() {
   return (
-    <section className="max-w-[800px] mx-auto px-8 py-20">
-      <h1 className="text-[36px] font-semibold tracking-[-0.025em] text-ink">Legal</h1>
-      <p className="mt-4 text-[15px] text-meta leading-[1.6]">Privacy policy, terms of service, and data processing agreement. Coming soon.</p>
-    </section>
+    <>
+      <PageHero eyebrow="Legal" title="Legal" intro="Privacy policy, terms of service, and data processing agreement. Coming soon." />
+      <Section title="Documents">
+        <ul className="space-y-8 text-[14px] text-ink2 max-w-[560px]">
+          <li>• Privacy Policy</li>
+          <li>• Terms of Service</li>
+          <li>• Data Processing Agreement</li>
+          <li>• Your Privacy Choices</li>
+        </ul>
+      </Section>
+      <CTASection />
+    </>
   );
 }

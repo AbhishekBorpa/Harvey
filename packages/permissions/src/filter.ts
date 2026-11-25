@@ -1,5 +1,15 @@
 import { and, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
-import { document, groupMember, matter, matterAcl, matterWall } from "@harvey/db";
+import {
+  document,
+  group,
+  groupMember,
+  matter,
+  matterAcl,
+  matterWall,
+  sharedSpace,
+  sharedSpaceMember,
+  sharedSpaceResource,
+} from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import type { Logger } from "@harvey/shared";
 
@@ -36,11 +46,15 @@ async function permittedMatterIds(
   db: DbClient,
   user: { id: string; workspaceId: string },
   action: Action,
-): Promise<string[]> {
+): Promise<{ ids: string[]; walledIds: string[] }> {
   const groupRows = await db
     .select({ id: groupMember.groupId })
     .from(groupMember)
-    .where(eq(groupMember.userId, user.id));
+    .innerJoin(group, eq(groupMember.groupId, group.id))
+    .where(and(
+      eq(groupMember.userId, user.id),
+      eq(group.workspaceId, user.workspaceId),
+    ));
   const groupIds = groupRows.map((row) => row.id);
 
   const aclRows = await db
@@ -59,6 +73,32 @@ async function permittedMatterIds(
       ),
     );
 
+  const sharedMemberLevels = action === "read" ? ["view", "edit", "manage"] : action === "write" ? ["edit", "manage"] : [];
+  const sharedResourceLevels = action === "read" ? ["view", "edit"] : action === "write" ? ["edit"] : [];
+  const sharedRows = sharedMemberLevels.length && sharedResourceLevels.length
+    ? await db.select({ id: matter.id })
+        .from(sharedSpaceResource)
+        .innerJoin(sharedSpace, eq(sharedSpaceResource.spaceId, sharedSpace.id))
+        .innerJoin(sharedSpaceMember, and(
+          eq(sharedSpaceMember.spaceId, sharedSpace.id),
+          eq(sharedSpaceMember.workspaceId, user.workspaceId),
+        ))
+        .innerJoin(matter, eq(sharedSpaceResource.resourceId, matter.id))
+        .where(and(
+          eq(sharedSpaceResource.workspaceId, user.workspaceId),
+          eq(sharedSpaceResource.resourceType, "matter"),
+          eq(sharedSpaceResource.status, "approved"),
+          inArray(sharedSpaceResource.level, sharedResourceLevels),
+          eq(sharedSpace.workspaceId, user.workspaceId),
+          eq(sharedSpace.status, "active"),
+          eq(sharedSpaceMember.principalUserId, user.id),
+          eq(sharedSpaceMember.status, "active"),
+          inArray(sharedSpaceMember.level, sharedMemberLevels),
+          eq(matter.workspaceId, user.workspaceId),
+          isNull(matter.deletedAt),
+        ))
+    : [];
+
   // Ethical walls: block access to walled matters entirely.
   const wallRows = await db
     .select({ id: matterWall.matterId })
@@ -74,8 +114,13 @@ async function permittedMatterIds(
       ),
     );
 
-  const walled = new Set(wallRows.map((row) => row.id));
-  return aclRows.map((row) => row.id).filter((id) => !walled.has(id));
+  const walledIds = wallRows.map((row) => row.id);
+  const walled = new Set(walledIds);
+  const permitted = new Set([...aclRows.map((row) => row.id), ...sharedRows.map((row) => row.id)]);
+  return {
+    ids: [...permitted].filter((id) => !walled.has(id)),
+    walledIds,
+  };
 }
 
 /**
@@ -91,31 +136,60 @@ export async function filter(opts: FilterOptions): Promise<string[]> {
   if (!isAction(action)) return [];
 
   try {
-    const permittedMatters = await permittedMatterIds(db, user, action);
+    const matterScope = await permittedMatterIds(db, user, action);
 
     if (resourceType === "matter") {
-      const set = new Set(permittedMatters);
+      const set = new Set(matterScope.ids);
       return resourceIds.length > 0
         ? resourceIds.filter((id) => set.has(id))
         : [...set];
     }
 
     if (resourceType === "document") {
-      const conditions: SQL[] = [
-        eq(document.workspaceId, user.workspaceId),
-        isNull(document.deletedAt),
-        inArray(document.matterId, permittedMatters),
-      ];
-      if (resourceIds.length > 0) {
-        conditions.push(inArray(document.id, resourceIds));
+      const set = new Set<string>();
+      if (matterScope.ids.length > 0) {
+        const conditions: SQL[] = [
+          eq(document.workspaceId, user.workspaceId),
+          isNull(document.deletedAt),
+          inArray(document.matterId, matterScope.ids),
+        ];
+        if (resourceIds.length > 0) conditions.push(inArray(document.id, resourceIds));
+        const rows = await db.select({ id: document.id }).from(document).where(and(...conditions));
+        for (const row of rows) set.add(row.id);
       }
 
-      const rows = await db
-        .select({ id: document.id })
-        .from(document)
-        .where(and(...conditions));
-
-      const set = new Set(rows.map((row) => row.id));
+      const sharedMemberLevels = action === "read" ? ["view", "edit", "manage"] : action === "write" ? ["edit", "manage"] : [];
+      const sharedResourceLevels = action === "read" ? ["view", "edit"] : action === "write" ? ["edit"] : [];
+      if (sharedMemberLevels.length && sharedResourceLevels.length) {
+        const conditions: SQL[] = [
+          eq(sharedSpaceResource.workspaceId, user.workspaceId),
+          eq(sharedSpaceResource.resourceType, "document"),
+          eq(sharedSpaceResource.status, "approved"),
+          inArray(sharedSpaceResource.level, sharedResourceLevels),
+          eq(sharedSpace.workspaceId, user.workspaceId),
+          eq(sharedSpace.status, "active"),
+          eq(sharedSpaceMember.workspaceId, user.workspaceId),
+          eq(sharedSpaceMember.principalUserId, user.id),
+          eq(sharedSpaceMember.status, "active"),
+          inArray(sharedSpaceMember.level, sharedMemberLevels),
+          eq(document.workspaceId, user.workspaceId),
+          isNull(document.deletedAt),
+        ];
+        if (resourceIds.length > 0) conditions.push(inArray(document.id, resourceIds));
+        const rows = await db.select({ id: document.id, matterId: document.matterId })
+          .from(sharedSpaceResource)
+          .innerJoin(sharedSpace, eq(sharedSpaceResource.spaceId, sharedSpace.id))
+          .innerJoin(sharedSpaceMember, and(
+            eq(sharedSpaceMember.spaceId, sharedSpace.id),
+            eq(sharedSpaceMember.workspaceId, user.workspaceId),
+          ))
+          .innerJoin(document, eq(sharedSpaceResource.resourceId, document.id))
+          .where(and(...conditions));
+        const walled = new Set(matterScope.walledIds);
+        for (const row of rows) {
+          if (!walled.has(row.matterId)) set.add(row.id);
+        }
+      }
       return resourceIds.length > 0
         ? resourceIds.filter((id) => set.has(id))
         : [...set];

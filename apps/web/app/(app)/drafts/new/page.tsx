@@ -8,43 +8,76 @@ export default function DraftNewPage() {
   const [title, setTitle] = React.useState("");
   const [matterId, setMatterId] = React.useState("");
   const [matters, setMatters] = React.useState<Array<{ id: string; name: string }>>([]);
+  const [mattersLoading, setMattersLoading] = React.useState(true);
+  const [matterError, setMatterError] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<string | null>(null);
+  const [creating, setCreating] = React.useState(false);
+  const [retryPending, setRetryPending] = React.useState(false);
+  const creationRequest = React.useRef<{
+    key: string;
+    payload: { matter_id: string; title: string; content_text: string };
+  } | null>(null);
 
   const createDraft = async () => {
     if (!title.trim() || !matterId) {
       setStatus("Title and matter are required.");
       return;
     }
-    setStatus("Creating draft…");
+    if (creating) return;
+    setCreating(true);
     const content = `# ${title.trim()}\n\nDraft created in Harvey.`;
-    const response = await fetch("/api/documents", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({
-        matter_id: matterId,
-        name: `${title.trim()}.txt`,
-        mime: "text/plain",
-        content_base64: btoa(content),
-      }),
-    });
-    const data = await response.json();
-    if (response.ok && data.document?.id) {
-      setStatus("Draft created");
-      window.location.href = `/documents/${data.document.id}`;
-    } else {
-      setStatus(data.error?.message ?? "Draft creation failed");
+    try {
+      creationRequest.current ??= {
+        key: crypto.randomUUID(),
+        payload: { matter_id: matterId, title: title.trim(), content_text: content },
+      };
+      setStatus(retryPending ? "Checking the previous draft submission..." : "Creating draft...");
+      const response = await fetch("/api/drafts", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": creationRequest.current.key,
+        },
+        body: JSON.stringify(creationRequest.current.payload),
+      });
+      const data = await response.json();
+      if (response.ok && data.document?.id) {
+        creationRequest.current = null;
+        setRetryPending(false);
+        setStatus("Draft created");
+        window.location.href = `/drafts/${data.document.id}`;
+      } else {
+        creationRequest.current = null;
+        setRetryPending(false);
+        setStatus(data.error?.message ?? "Draft creation failed");
+      }
+    } catch {
+      setRetryPending(true);
+      setStatus("Connection failed. Retry to check the same draft submission.");
+    } finally {
+      setCreating(false);
     }
   };
 
-  React.useEffect(() => {
-    fetch("/api/matters", { credentials: "include" })
-      .then(async (response) => {
-        const data = await response.json();
-        if (response.ok) setMatters(data.matters ?? []);
-      })
-      .catch(() => {});
+  const loadMatters = React.useCallback(async () => {
+    setMattersLoading(true);
+    setMatterError(null);
+    try {
+      const response = await fetch("/api/matters", { credentials: "include", cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message ?? "Could not load matters.");
+      setMatters(data.matters ?? []);
+    } catch (error) {
+      setMatterError(error instanceof Error ? error.message : "Could not load matters.");
+    } finally {
+      setMattersLoading(false);
+    }
   }, []);
+
+  React.useEffect(() => {
+    void loadMatters();
+  }, [loadMatters]);
 
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">
@@ -74,6 +107,7 @@ export default function DraftNewPage() {
             id="title"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
+            disabled={creating || retryPending}
             className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
             placeholder="e.g. Termination notice — Delta Supply"
           />
@@ -81,10 +115,16 @@ export default function DraftNewPage() {
 
         <div className="field mb-18">
           <label htmlFor="matter" className="block text-[12px] font-medium text-ink2 mb-6">Matter</label>
-          <select id="matter" value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
-            <option value="">Select a matter</option>
+          <select id="matter" value={matterId} onChange={(event) => setMatterId(event.target.value)} disabled={creating || retryPending} className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
+            <option value="">{mattersLoading ? "Loading matters..." : "Select a matter"}</option>
             {matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.name}</option>)}
           </select>
+          {matterError && (
+            <div className="mt-6 flex items-center gap-8" role="alert">
+              <span className="text-[11.5px] text-red">{matterError}</span>
+              <button type="button" onClick={() => void loadMatters()} className="text-[11.5px] text-ink underline">Retry</button>
+            </div>
+          )}
         </div>
 
         <div className="field mb-18">
@@ -107,10 +147,10 @@ export default function DraftNewPage() {
             variant="dark"
             size="md"
             className="w-[120px]"
-            disabled={!title.trim() || !matterId}
+            disabled={(!title.trim() || !matterId || mattersLoading) && !retryPending || creating}
             onClick={createDraft}
           >
-            Create draft
+            {creating ? "Creating..." : retryPending ? "Retry submission" : "Create draft"}
           </Button>
         </div>
       </div>

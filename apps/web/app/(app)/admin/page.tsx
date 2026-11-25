@@ -1,22 +1,43 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+
+type Overview = {
+  workspace_name: string;
+  region: string;
+  seats_total: number;
+  seats_active: number;
+  connectors_total: number;
+  connectors_enabled: number;
+  connectors_degraded: number;
+  matters: number;
+  documents: number;
+  guidance_rules: number;
+  library_items: number;
+  pending_approvals: number;
+};
 
 export default function AdminOverviewPage() {
   const [connectors, setConnectors] = React.useState<any[]>([]);
   const [audit, setAudit] = React.useState<any[]>([]);
+  const [overview, setOverview] = React.useState<Overview | null>(null);
 
   React.useEffect(() => {
     fetch("/api/admin/connectors", { credentials: "include" }).then((r) => r.json()).then((d) => setConnectors(d.connectors ?? [])).catch(() => {});
     fetch("/api/admin/audit?limit=6", { credentials: "include" }).then((r) => r.json()).then((d) => setAudit(d.events ?? [])).catch(() => {});
+    fetch("/api/admin/overview", { credentials: "include" }).then((r) => r.json()).then((d) => setOverview(d.overview ?? null)).catch(() => {});
   }, []);
 
-  const enabledConns = connectors.filter((c) => c.enabled).length;
+  const o = overview;
+  const enabledConns = o?.connectors_enabled ?? connectors.filter((c) => c.enabled).length;
+  const degradedConns = o?.connectors_degraded ?? connectors.filter((c) => c.health !== "healthy").length;
+  const pending = (o?.pending_approvals ?? 0) + degradedConns;
   const stats = [
-    { k: "Seats in use", v: "42", sub: "/ 50", d: "3 invites pending", w: 84 },
-    { k: "Needs your decision", v: String(connectors.filter((c) => c.health === "degraded").length + 2), sub: "", d: "connectors, guests, publishes", w: 0 },
-    { k: "MFA coverage", v: "40", sub: "/ 42", d: "2 members outstanding", w: 95, warn: true },
-    { k: "Connectors enabled", v: String(enabledConns), sub: `/ ${connectors.length || 12}`, d: `${connectors.filter((c) => c.health === "degraded").length} with issues`, w: 0 },
+    { k: "Seats in use", v: String(o?.seats_active ?? "—"), sub: `/ ${o?.seats_total ?? "—"}`, d: "active members", w: o?.seats_total ? Math.round((o.seats_active / o.seats_total) * 100) : 0 },
+    { k: "Needs your decision", v: String(pending), sub: "", d: "approvals & connector issues", w: 0 },
+    { k: "Matters", v: String(o?.matters ?? "—"), sub: "", d: `${o?.documents ?? "—"} documents in the vault`, w: 0 },
+    { k: "Connectors enabled", v: String(enabledConns), sub: `/ ${o?.connectors_total ?? connectors.length}`, d: `${degradedConns} with issues`, w: 0 },
   ];
 
   const recent = audit.slice(0, 4).map((e) => ({
@@ -25,19 +46,24 @@ export default function AdminOverviewPage() {
     cls: e.action.includes("denied") ? "warn" : "ok",
   }));
   if (recent.length === 0) recent.push({ t: "No recent admin actions", m: "Activity will appear here", cls: "" });
-  const pending = [
-    { ic: "⚡", b: "Enable the Outlook connector", p: "Requested for the corporate team. Grants mailbox search to 7 members.", who: "Requested by Rachel Stone · 2 hours ago" },
-    { ic: "👤", b: "Guest access for counsel@greenfield.com", p: "Read-only on the Greenfield matter, expiring in 90 days.", who: "Requested by Priya Nair · Yesterday" },
-    { ic: "⬆", b: "Publish “Clause extractor” firm-wide", p: "Workflow submitted by M&A. Passed its eval set.", who: "Requested by Michael Turner · 3 days ago" },
-  ];
-  const checklist = [
-    ["Connect your document source", "iManage connected · 1,204 documents synced", "Done", "g"],
-    ["Enforce SSO", "Entra ID · break-glass account is the owner's", "Done", "g"],
-    ["Turn on SCIM", "Groups sync every 15 minutes", "Done", "g"],
-    ["Publish firm guidance", "6 rules live · 2 pending review", "Done", "g"],
-    ["Require MFA for everyone", "2 members have not enrolled", "2 left", "a"],
-    ["Set retention policies", "Default 7 years · litigation 10 years", "Done", "g"],
-  ];
+
+  // Needs-decision items are derived from real state: pending Shared Spaces
+  // approvals and degraded connectors. No fabricated requests.
+  const decisionItems: Array<{ title: string; detail: string; href: string }> = [];
+  if ((o?.pending_approvals ?? 0) > 0) {
+    decisionItems.push({
+      title: `${o!.pending_approvals} pending approval${o!.pending_approvals === 1 ? "" : "s"}`,
+      detail: "Shared-space invitations and resource shares await a second approver.",
+      href: "/spaces",
+    });
+  }
+  for (const c of connectors.filter((c: any) => c.health !== "healthy")) {
+    decisionItems.push({
+      title: `${c.name} needs attention`,
+      detail: `Connector health is ${c.health}.`,
+      href: "/admin/connectors",
+    });
+  }
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">
       <div className="head flex items-flex-start gap-20">
@@ -46,8 +72,8 @@ export default function AdminOverviewPage() {
           <p className="mt-8 text-[13.5px] tracking-[-0.005em] text-meta">Everything about this workspace that only an admin can change.</p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <button className="flex items-center gap-6 h-[30px] px-12 border border-line rounded-6 font-sans text-[12.5px] font-medium text-ink bg-white hover:bg-card">Audit log</button>
-          <button className="flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium hover:bg-hover-dark">Invite user</button>
+          <Link href="/admin/audit" className="flex items-center gap-6 h-[30px] px-12 border border-line rounded-6 font-sans text-[12.5px] font-medium text-ink bg-white hover:bg-card">Audit log</Link>
+          <Link href="/admin/users/invite" className="flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium hover:bg-hover-dark">Invite user</Link>
         </div>
       </div>
 
@@ -57,7 +83,7 @@ export default function AdminOverviewPage() {
             <div className="text-[11.5px] text-faint">{s.k}</div>
             <div className="text-[21px] font-semibold tracking-[-0.022em] mt-6 tabular-nums text-ink">{s.v}<small className="text-[12px] font-normal text-meta ml-4">{s.sub}</small></div>
             <div className="text-[11.5px] text-meta mt-4">{s.d}</div>
-            {s.w > 0 && <div className="h-[3px] rounded-3 bg-[#F0EFED] mt-9 overflow-hidden"><i className={`block h-full rounded-3 ${s.warn ? "bg-amber" : "bg-green"}`} style={{ width: `${s.w}%` }} /></div>}
+            {s.w > 0 && <div className="h-[3px] rounded-3 bg-[#F0EFED] mt-9 overflow-hidden"><i className="block h-full rounded-3 bg-green" style={{ width: `${s.w}%` }} /></div>}
           </div>
         ))}
       </div>
@@ -65,33 +91,18 @@ export default function AdminOverviewPage() {
       <div className="flex gap-20 mt-22 items-start">
         <div className="flex-1 min-w-0">
           <div className="border border-line rounded-10 overflow-hidden mb-16">
-            <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card flex items-center gap-8">Needs your decision <span className="text-[11px] text-faint font-normal ml-2">3</span></h2>
+            <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card flex items-center gap-8">Needs your decision <span className="text-[11px] text-faint font-normal ml-2">{decisionItems.length}</span></h2>
             <div className="p-0">
-              {pending.map((r) => (
-                <div key={r.b} className="flex items-start gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0">
-                  <span className="w-[28px] h-[28px] flex-0-0-28 rounded-7 bg-fill flex items-center justify-center text-ink2">{r.ic}</span>
+              {decisionItems.length === 0 ? (
+                <p className="px-16 py-12 text-[12.5px] text-meta">Nothing needs your decision right now.</p>
+              ) : decisionItems.map((item) => (
+                <Link key={item.title} href={item.href} className="flex items-start gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0 no-underline hover:bg-card">
                   <div className="flex-1 min-w-0">
-                    <b className="block text-[12.5px] font-medium text-ink">{r.b}</b>
-                    <p className="m-[3px_0_0] text-[11.5px] text-meta leading-[1.45]">{r.p}</p>
-                    <div className="mt-5 text-[11px] text-faint">{r.who}</div>
+                    <b className="block text-[12.5px] font-medium text-ink">{item.title}</b>
+                    <p className="m-[3px_0_0] text-[11.5px] text-meta leading-[1.45]">{item.detail}</p>
                   </div>
-                  <div className="flex gap-6 flex-0-0-auto">
-                    <button className="h-[26px] px-[9px] rounded-6 text-[11.5px] font-medium bg-ink text-white hover:bg-hover-dark">Approve</button>
-                    <button className="h-[26px] px-[9px] rounded-6 text-[11.5px] font-medium border border-line text-ink2 bg-white hover:bg-card">Decline</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="border border-line rounded-10 overflow-hidden mb-16">
-            <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Onboarding checklist <span className="text-[11px] text-faint font-normal ml-2">4 of 6</span></h2>
-            <div className="p-0">
-              {checklist.map(([t, d, s, c]) => (
-                <div key={t} className="flex items-center gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0">
-                  <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">{t}</b><p className="m-[3px_0_0] text-[11.5px] text-meta">{d}</p></div>
-                  <span className={`inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border ${c === "g" ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-amber-bg border-amber-line text-amber"}`}><i className={`w-[5px] h-[5px] rounded-full ${c === "g" ? "bg-green" : "bg-amber"}`} />{s}</span>
-                </div>
+                  <span className="text-faint">→</span>
+                </Link>
               ))}
             </div>
           </div>
@@ -99,8 +110,8 @@ export default function AdminOverviewPage() {
           <div className="border border-line rounded-10 overflow-hidden mb-16">
             <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Recent admin actions</h2>
             <div className="px-16 py-4">
-              {recent.map((r) => (
-                <div key={r.t} className="flex gap-12 py-[9px]">
+              {recent.map((r, i) => (
+                <div key={`${r.t}-${i}`} className="flex gap-12 py-[9px]">
                   <span className={`w-[7px] h-[7px] rounded-full mt-[5px] flex-0-0-7 ${r.cls === "ok" ? "bg-green" : r.cls === "warn" ? "bg-amber" : "bg-[#D5D3CF]"}`} />
                   <div className="text-[12px] text-ink2 leading-[1.45]">{r.t}<span className="block text-[11px] text-faint mt-2">{r.m}</span></div>
                 </div>
@@ -113,15 +124,15 @@ export default function AdminOverviewPage() {
           <div className="border border-line rounded-10 overflow-hidden mb-16">
             <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Workspace</h2>
             <div className="p-[15px_16px]">
-              {[["Plan", "Firm"], ["Region", "EU · Ireland"], ["Owner", "Abhishek Kuntal"], ["Admins", "2 of 3"]].map(([k, v]) => (
+              {[["Name", o?.workspace_name ?? "—"], ["Region", o?.region ?? "—"], ["Seats", String(o?.seats_total ?? "—")], ["Active", String(o?.seats_active ?? "—")]].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-[#F3F2F0] first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
               ))}
             </div>
           </div>
           <div className="border border-line rounded-10 overflow-hidden mb-16">
-            <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Adoption this week</h2>
+            <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Workspace content</h2>
             <div className="p-[15px_16px]">
-              {[["Active users", "31 of 42"], ["Questions asked", "2,148"], ["Documents added", "412"], ["Idle 30d+", "4 users"]].map(([k, v]) => (
+              {[["Matters", String(o?.matters ?? "—")], ["Documents", String(o?.documents ?? "—")], ["Guidance rules", String(o?.guidance_rules ?? "—")], ["Library items", String(o?.library_items ?? "—")]].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-[#F3F2F0] first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
               ))}
             </div>

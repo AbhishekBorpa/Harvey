@@ -1,12 +1,45 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@harvey/ui";
 
 export default function AdminUsersInvitePage() {
+  const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [role, setRole] = React.useState("associate");
-  const [groups, setGroups] = React.useState(["M&A group"]);
+  const [groups, setGroups] = React.useState<string[]>([]);
+  const [availableGroups, setAvailableGroups] = React.useState<string[]>([]);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [done, setDone] = React.useState(false);
+
+  React.useEffect(() => {
+    fetch("/api/admin/groups", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setAvailableGroups((d.groups ?? []).map((g: { name: string }) => g.name)))
+      .catch(() => {});
+  }, []);
+
+  const invite = async () => {
+    if (!email.trim() || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/users/invite", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), name: email.trim().split("@")[0], role, groups }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "Failed to send invitation");
+      setDone(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to send invitation");
+      setSubmitting(false);
+    }
+  };
 
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[48px_47px_40px_32px]">
@@ -16,7 +49,7 @@ export default function AdminUsersInvitePage() {
             Invite user
           </h1>
           <p className="mt-8 text-[13.5px] tracking-[-0.005em] text-meta">
-            Invite a new member to the Whitford Lane workspace.
+            Invite a new member to this workspace.
           </p>
         </div>
       </div>
@@ -51,37 +84,34 @@ export default function AdminUsersInvitePage() {
         <div className="field mb-18">
           <label htmlFor="groups" className="block text-[12px] font-medium text-ink2 mb-6">Access groups</label>
           <div className="flex flex-wrap gap-6">
-            {[
-              { name: "M&A group", selected: true },
-              { name: "Litigation", selected: false },
-              { name: "Real Estate", selected: false },
-              { name: "Employment", selected: false },
-            ].map((g) => (
+            {availableGroups.length === 0 && <span className="text-[12px] text-faint">No groups yet.</span>}
+            {availableGroups.map((g) => (
               <button
-                key={g.name}
-                onClick={() => setGroups(g.selected ? groups.filter((x) => x !== g.name) : [...groups, g.name])}
+                key={g}
+                onClick={() => setGroups(groups.includes(g) ? groups.filter((x) => x !== g) : [...groups, g])}
                 className={`flex items-center gap-6 h-[30px] px-10 rounded-8 border font-sans text-[12.5px] whitespace-nowrap transition-colors duration-120 ${
-                  groups.includes(g.name)
+                  groups.includes(g)
                     ? "bg-[#FCFCFB] border-[#4E7D68] text-ink"
                     : "border-[#E3E2DF] bg-white text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
                 }`}
               >
-                <input type="checkbox" defaultChecked={groups.includes(g.name)} className="hidden" />
                 <span className={`w-[14px] h-[14px] rounded-4 shrink-0 border ${
-                  groups.includes(g.name) ? "bg-[#4E7D68] border-[#4E7D68]" : "border-[#D9D8D5] bg-white"
+                  groups.includes(g) ? "bg-[#4E7D68] border-[#4E7D68]" : "border-[#D9D8D5] bg-white"
                 }`} />
-                {g.name}
+                {g}
               </button>
             ))}
           </div>
         </div>
+        {error && <p className="mt-12 text-[12.5px] text-red">{error}</p>}
+        {done && <p className="mt-12 text-[12.5px] text-green">Invitation sent.</p>}
 
         <div className="flex items-center justify-between mt-24">
-          <Button variant="ghost" size="md" className="w-[120px]">
+          <Button variant="ghost" size="md" className="w-[120px]" onClick={() => router.push("/admin/users")}>
             Cancel
           </Button>
-          <Button variant="dark" size="md" className="w-[120px]">
-            Send invitation
+          <Button variant="dark" size="md" className="w-[120px]" disabled={!email.trim() || submitting || done} onClick={invite}>
+            {submitting ? "Sending…" : "Send invitation"}
           </Button>
         </div>
       </div>

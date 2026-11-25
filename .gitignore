@@ -1,5 +1,6 @@
 # dependencies
 node_modules/
+.venv/
 
 # builds
 .next/
@@ -15,6 +16,10 @@ out/
 # local data
 dump.rdb
 coverage/
+uploads/
+**/uploads/
+test-results/
+playwright-report/
 
 # macOS
 .DS_Store

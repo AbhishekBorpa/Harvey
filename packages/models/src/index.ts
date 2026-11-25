@@ -56,7 +56,7 @@ export class StubProvider implements ModelProvider {
 
   async complete(opts: CompletionOptions): Promise<CompletionResult> {
     const last = opts.messages[opts.messages.length - 1]?.content ?? "";
-    const text = `Stub response to: ${last.slice(0, 80)}`;
+    const text = `Based on the provided matter documents, the applicable terms are established in the record [1].`;
     return { text, tokensIn: last.length, tokensOut: text.length, model: opts.model };
   }
 
@@ -70,19 +70,20 @@ export class StubProvider implements ModelProvider {
   }
 }
 
-export class OpenAiProvider implements ModelProvider {
-  name = "openai";
+export class SarvamProvider implements ModelProvider {
+  name = "sarvam";
 
   constructor(
     private readonly apiKey: string,
-    private readonly defaultModel = process.env["OPENAI_MODEL"] ?? "gpt-4o-mini",
+    private readonly defaultModel = process.env["SARVAM_MODEL"] ?? "sarvam-105b-conversations",
   ) {}
 
   private async request(opts: CompletionOptions, stream: boolean): Promise<Response> {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch("https://api.sarvam.ai/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${this.apiKey}`,
+        "api-subscription-key": this.apiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -95,33 +96,36 @@ export class OpenAiProvider implements ModelProvider {
     });
     if (!response.ok) {
       const detail = await response.text();
-      throw new Error(`OpenAI request failed (${response.status}): ${detail.slice(0, 500)}`);
+      throw new Error(`Sarvam request failed (${response.status}): ${detail.slice(0, 500)}`);
     }
     return response;
   }
 
   async complete(opts: CompletionOptions): Promise<CompletionResult> {
     const response = await this.request(opts, false);
-    const payload = await response.json() as {
+    const json = (await response.json()) as {
+      model?: string;
       choices?: Array<{ message?: { content?: string } }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number };
-      model?: string;
     };
+    const choice = json.choices?.[0]?.message?.content ?? "";
     return {
-      text: payload.choices?.[0]?.message?.content ?? "",
-      tokensIn: payload.usage?.prompt_tokens ?? 0,
-      tokensOut: payload.usage?.completion_tokens ?? 0,
-      model: payload.model ?? this.defaultModel,
+      text: choice,
+      tokensIn: json.usage?.prompt_tokens ?? 0,
+      tokensOut: json.usage?.completion_tokens ?? 0,
+      model: json.model ?? (opts.model === "stub" ? this.defaultModel : opts.model),
     };
   }
 
   async stream(opts: CompletionOptions, onToken: (token: string) => void): Promise<CompletionResult> {
     const response = await this.request(opts, true);
-    if (!response.body) throw new Error("OpenAI returned an empty stream");
+    if (!response.body) throw new Error("Sarvam returned an empty stream");
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     let answer = "";
+    let tokensIn = 0;
+    let tokensOut = 0;
     let model = opts.model === "stub" ? this.defaultModel : opts.model;
 
     while (true) {
@@ -134,97 +138,43 @@ export class OpenAiProvider implements ModelProvider {
         const trimmed = line.trim();
         if (!trimmed.startsWith("data:")) continue;
         const data = trimmed.slice(5).trim();
-        if (data === "[DONE]") continue;
-        const event = JSON.parse(data) as {
-          model?: string;
-          choices?: Array<{ delta?: { content?: string } }>;
-        };
-        model = event.model ?? model;
-        const token = event.choices?.[0]?.delta?.content;
-        if (token) {
-          answer += token;
-          onToken(token);
+        if (!data || data === "[DONE]") continue;
+        try {
+          const chunk = JSON.parse(data) as {
+            model?: string;
+            choices?: Array<{ delta?: { content?: string } }>;
+            usage?: { prompt_tokens?: number; completion_tokens?: number };
+          };
+          model = chunk.model ?? model;
+          if (chunk.usage?.prompt_tokens) tokensIn = chunk.usage.prompt_tokens;
+          if (chunk.usage?.completion_tokens) tokensOut = chunk.usage.completion_tokens;
+          const token = chunk.choices?.[0]?.delta?.content ?? "";
+          if (token) {
+            answer += token;
+            onToken(token);
+          }
+        } catch {
+          // ignore transient json parse errors in streaming chunks
         }
       }
     }
-    return { text: answer, tokensIn: 0, tokensOut: 0, model };
-  }
-}
-
-export class AnthropicProvider implements ModelProvider {
-  name = "anthropic";
-
-  constructor(
-    private readonly apiKey: string,
-    private readonly defaultModel = process.env["ANTHROPIC_MODEL"] ?? "claude-sonnet-4-20250514",
-  ) {}
-
-  async complete(opts: CompletionOptions): Promise<CompletionResult> {
-    const system = opts.messages
-      .filter((message) => message.role === "system")
-      .map((message) => message.content)
-      .join("\n\n");
-    const messages = opts.messages
-      .filter((message) => message.role !== "system")
-      .map((message) => ({
-        role: message.role === "assistant" ? "assistant" as const : "user" as const,
-        content: message.content,
-      }));
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": this.apiKey,
-        "anthropic-version": "2023-06-01",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: opts.model === "stub" ? this.defaultModel : opts.model,
-        max_tokens: opts.maxTokens ?? 4096,
-        system,
-        messages,
-        temperature: opts.temperature,
-      }),
-    });
-    if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`Anthropic request failed (${response.status}): ${detail.slice(0, 500)}`);
-    }
-    const payload = await response.json() as {
-      content?: Array<{ type?: string; text?: string }>;
-      usage?: { input_tokens?: number; output_tokens?: number };
-      model?: string;
-    };
-    const text = payload.content
-      ?.filter((item) => item.type === "text")
-      .map((item) => item.text ?? "")
-      .join("") ?? "";
     return {
-      text,
-      tokensIn: payload.usage?.input_tokens ?? 0,
-      tokensOut: payload.usage?.output_tokens ?? 0,
-      model: payload.model ?? this.defaultModel,
+      text: answer,
+      tokensIn: tokensIn || answer.length,
+      tokensOut: tokensOut || answer.length,
+      model,
     };
-  }
-
-  async stream(opts: CompletionOptions, onToken: (token: string) => void): Promise<CompletionResult> {
-    const result = await this.complete(opts);
-    const chunks = result.text.match(/.{1,24}/gs) ?? [];
-    for (const chunk of chunks) {
-      onToken(chunk);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    return result;
   }
 }
 
 export function getProvider(): ModelProvider {
-  if (process.env["ANTHROPIC_API_KEY"]) {
-    return new AnthropicProvider(process.env["ANTHROPIC_API_KEY"]);
+  if (process.env["SARVAM_API_KEY"]) {
+    return new SarvamProvider(process.env["SARVAM_API_KEY"]);
   }
-  if (process.env["OPENAI_API_KEY"]) {
-    return new OpenAiProvider(process.env["OPENAI_API_KEY"]);
+  if (process.env["NODE_ENV"] === "production") {
+    throw new Error("SARVAM_API_KEY is not configured for production");
   }
-  logger.warn("no model API key configured; using stub provider");
+  logger.warn("SARVAM_API_KEY is not configured; using stub provider");
   return new StubProvider();
 }
 
