@@ -5,11 +5,12 @@ import { z } from "zod";
 import {
   user, group, groupMember, matter, auditEvent, workspaceConnector,
   workspace, document, guidanceRule, libraryItem, model, routingRule,
-  sharedSpaceApproval,
+  sharedSpaceApproval, thread, message, reviewTable, run, matterFact, userMemory,
 } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { audit, AuditAction } from "@harvey/audit";
+import { answerAnalyticsQuestion, computeRoi, type AnalyticsSnapshot } from "./analytics";
 import {
   inviteUserSchema,
   updateUserSchema,
@@ -607,6 +608,178 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (fastif
       },
       trace_id: traceId,
     });
+  });
+
+  async function buildAnalyticsSnapshot(ws: string, hourlyRateUsd: number, minutesPerTask: number): Promise<AnalyticsSnapshot> {
+    const [
+      wsRow,
+      wsUsers,
+      wsGroups,
+      wsGroupMembers,
+      threadCountRows,
+      msgCountRows,
+      docCountRows,
+      tableCountRows,
+      runCountRows,
+      citeCheckRows,
+      factCountRows,
+      memoryCountRows,
+      actorEventRows,
+    ] = await Promise.all([
+      db.select({ name: workspace.name }).from(workspace).where(eq(workspace.id, ws)).limit(1),
+      db
+        .select({ id: user.id, name: user.name, email: user.email, status: user.status, deletedAt: user.deletedAt })
+        .from(user)
+        .where(eq(user.workspaceId, ws)),
+      db.select({ id: group.id, name: group.name, source: group.source }).from(group).where(eq(group.workspaceId, ws)),
+      db
+        .select({ groupId: groupMember.groupId, userId: groupMember.userId })
+        .from(groupMember)
+        .innerJoin(group, eq(groupMember.groupId, group.id))
+        .where(eq(group.workspaceId, ws)),
+      db.select({ n: sql<number>`count(*)::int` }).from(thread).where(eq(thread.workspaceId, ws)),
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(message)
+        .innerJoin(thread, eq(message.threadId, thread.id))
+        .where(and(eq(thread.workspaceId, ws), eq(message.role, "user"))),
+      db.select({ n: sql<number>`count(*)::int` }).from(document).where(and(eq(document.workspaceId, ws), isNull(document.deletedAt))),
+      db.select({ n: sql<number>`count(*)::int` }).from(reviewTable).where(eq(reviewTable.workspaceId, ws)),
+      db.select({ n: sql<number>`count(*)::int` }).from(run).where(eq(run.workspaceId, ws)),
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(auditEvent)
+        .where(and(eq(auditEvent.workspaceId, ws), eq(auditEvent.action, "draft.cite_checked"))),
+      db.select({ n: sql<number>`count(*)::int` }).from(matterFact).where(eq(matterFact.workspaceId, ws)),
+      db.select({ n: sql<number>`count(*)::int` }).from(userMemory).where(eq(userMemory.workspaceId, ws)),
+      db
+        .select({
+          actorId: auditEvent.actorId,
+          n: sql<number>`count(*)::int`,
+        })
+        .from(auditEvent)
+        .where(eq(auditEvent.workspaceId, ws))
+        .groupBy(auditEvent.actorId),
+    ]);
+
+    const activeUsers = wsUsers.filter((u) => u.status === "active" && !u.deletedAt);
+    const eventCountByUser = new Map<string, number>();
+    for (const row of actorEventRows) {
+      if (row.actorId) eventCountByUser.set(row.actorId, row.n);
+    }
+
+    const powerUsers = activeUsers
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        eventCount: eventCountByUser.get(u.id) ?? 0,
+      }))
+      .filter((u) => u.eventCount > 0)
+      .sort((a, b) => b.eventCount - a.eventCount);
+
+    const underusedUsers = activeUsers
+      .filter((u) => (eventCountByUser.get(u.id) ?? 0) === 0)
+      .map((u) => ({ id: u.id, name: u.name, email: u.email }));
+
+    const membersByGroup = new Map<string, string[]>();
+    for (const gm of wsGroupMembers) {
+      const list = membersByGroup.get(gm.groupId) ?? [];
+      list.push(gm.userId);
+      membersByGroup.set(gm.groupId, list);
+    }
+
+    const groupAdoption = wsGroups.map((g) => {
+      const members = membersByGroup.get(g.id) ?? [];
+      const eventCount = members.reduce((sum, uid) => sum + (eventCountByUser.get(uid) ?? 0), 0);
+      return {
+        id: g.id,
+        name: g.name,
+        source: g.source,
+        memberCount: members.length,
+        eventCount,
+      };
+    });
+
+    const features: AnalyticsSnapshot["features"] = {
+      assistantMessages: msgCountRows[0]?.n ?? 0,
+      threads: threadCountRows[0]?.n ?? 0,
+      documents: docCountRows[0]?.n ?? 0,
+      reviewTables: tableCountRows[0]?.n ?? 0,
+      agentAndWorkflowRuns: runCountRows[0]?.n ?? 0,
+      citeChecks: citeCheckRows[0]?.n ?? 0,
+      factGraphNodes: factCountRows[0]?.n ?? 0,
+      memories: memoryCountRows[0]?.n ?? 0,
+    };
+
+    const seatsActive = activeUsers.length;
+    const adoptionRatePct = seatsActive > 0 ? Math.round((powerUsers.length / seatsActive) * 100) : 0;
+
+    return {
+      workspaceName: wsRow[0]?.name ?? "Workspace",
+      seatsTotal: wsUsers.length,
+      seatsActive,
+      adoptionRatePct,
+      features,
+      powerUsers,
+      underusedUsers,
+      groupAdoption,
+      roi: computeRoi(features, hourlyRateUsd, minutesPerTask),
+    };
+  }
+
+  fastify.get("/analytics", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const query = z
+      .object({
+        hourlyRateUsd: z.coerce.number().min(50).max(2500).optional().default(450),
+        minutesPerTask: z.coerce.number().min(1).max(240).optional().default(18),
+      })
+      .parse(request.query ?? {});
+
+    const analytics = await buildAnalyticsSnapshot(
+      session.workspaceId,
+      query.hourlyRateUsd,
+      query.minutesPerTask,
+    );
+
+    return reply.send({ analytics, trace_id: traceId });
+  });
+
+  fastify.post("/analytics/query", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const body = z
+      .object({
+        question: z.string().trim().min(1).max(500),
+        hourlyRateUsd: z.number().min(50).max(2500).optional().default(450),
+        minutesPerTask: z.number().min(1).max(240).optional().default(18),
+      })
+      .parse(request.body ?? {});
+
+    const analytics = await buildAnalyticsSnapshot(
+      session.workspaceId,
+      body.hourlyRateUsd,
+      body.minutesPerTask,
+    );
+    const answer = answerAnalyticsQuestion(body.question, analytics);
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "admin.analytics_queried",
+        resourceType: "workspace",
+        resourceId: session.workspaceId,
+        traceId,
+        payload: { question: body.question },
+      },
+    });
+
+    return reply.send({ answer, analytics, trace_id: traceId });
   });
 
   logger.info("admin routes registered");
