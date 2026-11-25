@@ -454,9 +454,11 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
     id: string;
     status: string;
     error?: string | null;
-    steps?: Array<{ ord: number; name: string; status: string }>;
+    steps?: Array<{ ord: number; name: string; status: string; output?: unknown }>;
+    pendingNudge?: { id: string; question: string; options: string[]; stepName?: string | null } | null;
   } | null>(null);
   const [agentActionBusy, setAgentActionBusy] = React.useState(false);
+  const [nudgeDecision, setNudgeDecision] = React.useState("");
   const [agentScopeNote, setAgentScopeNote] = React.useState("");
 
   React.useEffect(() => {
@@ -474,11 +476,28 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
       if (!res.ok) return;
       const data = await res.json();
       if (data.run) {
+        const approvals = (data.approvals ?? []) as Array<{
+          id: string;
+          action: string;
+          status: string;
+          payload?: { question?: string; options?: string[]; step_name?: string | null };
+        }>;
+        const pendingNudgeRow = approvals.find(
+          (a) => a.action === "judgment_nudge" && a.status === "pending",
+        );
         setAgentRun({
           id: data.run.id,
           status: data.run.status,
           error: data.run.error,
           steps: data.steps ?? data.run.steps ?? [],
+          pendingNudge: pendingNudgeRow
+            ? {
+                id: pendingNudgeRow.id,
+                question: pendingNudgeRow.payload?.question ?? "Please confirm how to proceed.",
+                options: pendingNudgeRow.payload?.options ?? [],
+                stepName: pendingNudgeRow.payload?.step_name ?? null,
+              }
+            : null,
         });
       }
     } catch {}
@@ -514,6 +533,23 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: "Rejected by user in thread" }),
       });
+      await loadAgentRun(agentRunId);
+    } finally {
+      setAgentActionBusy(false);
+    }
+  };
+
+  const handleJudgmentRespond = async (nudgeId: string, decisionText: string) => {
+    if (!agentRunId || agentActionBusy || !decisionText.trim()) return;
+    setAgentActionBusy(true);
+    try {
+      await fetch(`/api/agents/runs/${agentRunId}/nudge`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nudgeId, decision: decisionText.trim() }),
+      });
+      setNudgeDecision("");
       await loadAgentRun(agentRunId);
     } finally {
       setAgentActionBusy(false);
@@ -1163,6 +1199,49 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                         Approve &amp; Run
                       </button>
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {agentRun.pendingNudge && (
+                <div className="mb-10 rounded-8 border border-[#E8D5B0] bg-[#FDF8EE] p-12 text-[12px] space-y-8">
+                  <div className="flex items-center justify-between gap-8">
+                    <span className="font-semibold text-[#A5762A]">
+                      Judgment needed{agentRun.pendingNudge.stepName ? ` · ${agentRun.pendingNudge.stepName}` : ""}
+                    </span>
+                  </div>
+                  <p className="text-ink m-0 leading-[1.45]">{agentRun.pendingNudge.question}</p>
+                  {agentRun.pendingNudge.options.length > 0 && (
+                    <div className="flex flex-wrap gap-6">
+                      {agentRun.pendingNudge.options.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={agentActionBusy}
+                          onClick={() => void handleJudgmentRespond(agentRun.pendingNudge!.id, opt)}
+                          className="h-[26px] px-10 rounded-6 border border-line bg-white text-[11.5px] text-ink hover:bg-fill cursor-pointer"
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-6 pt-2">
+                    <input
+                      type="text"
+                      value={nudgeDecision}
+                      onChange={(e) => setNudgeDecision(e.target.value)}
+                      placeholder="Or enter a custom judgment decision…"
+                      className="flex-1 h-[28px] px-8 rounded-6 border border-line bg-white text-[11.5px] text-ink"
+                    />
+                    <button
+                      type="button"
+                      disabled={agentActionBusy || !nudgeDecision.trim()}
+                      onClick={() => void handleJudgmentRespond(agentRun.pendingNudge!.id, nudgeDecision)}
+                      className="h-[28px] px-10 rounded-6 bg-ink text-white text-[11.5px] font-medium disabled:opacity-50 cursor-pointer"
+                    >
+                      Submit
+                    </button>
                   </div>
                 </div>
               )}

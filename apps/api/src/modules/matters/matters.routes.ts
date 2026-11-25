@@ -10,6 +10,7 @@ import { audit, AuditAction } from "@harvey/audit";
 import { can, filter } from "@harvey/permissions";
 import { extractMatterFacts } from "./fact-graph";
 import { benchmarkMatterClauses } from "./clause-benchmark";
+import { autoSyncReviewTablesForMatter } from "../review-tables/auto-sync";
 import { createStorage } from "@harvey/storage";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
@@ -534,6 +535,16 @@ export const mattersRoutes: FastifyPluginAsync<MattersRoutesOptions> = async (fa
       .returning();
 
     await ingestQueue.add("ingest", { documentId: doc.id, version: 1 }, { jobId: doc.id });
+
+    await autoSyncReviewTablesForMatter({
+      db,
+      logger,
+      workspaceId: session.workspaceId,
+      matterId,
+      actorId: session.userId,
+      doc: { id: doc.id, name: doc.name },
+      traceId,
+    });
 
     await audit({
       db,

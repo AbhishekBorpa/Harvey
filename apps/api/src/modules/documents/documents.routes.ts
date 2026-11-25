@@ -16,6 +16,7 @@ import crypto from "node:crypto";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
 import { createStorage } from "@harvey/storage";
+import { autoSyncReviewTablesForMatter } from "../review-tables/auto-sync";
 
 const storage = createStorage();
 
@@ -221,6 +222,18 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
       }).returning();
 
       await ingestQueue.add("ingest", { documentId: doc.id, version: 1 }, { jobId: doc.id });
+
+      if (doc.matterId) {
+        await autoSyncReviewTablesForMatter({
+          db,
+          logger,
+          workspaceId: session.workspaceId,
+          matterId: doc.matterId,
+          actorId: session.userId,
+          doc: { id: doc.id, name: doc.name },
+          traceId,
+        });
+      }
 
       await audit({ db, logger, event: { workspaceId: session.workspaceId, actorId: session.userId, action: AuditAction.DOCUMENT_UPLOADED, resourceType: "document", resourceId: doc.id, traceId, payload: { name, size: buf.length, mime } } });
 
