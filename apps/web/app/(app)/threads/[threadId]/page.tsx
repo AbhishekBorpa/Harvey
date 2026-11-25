@@ -772,6 +772,28 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
     setTimeout(() => setCopiedIndex(null), 2000);
   };
 
+  const [rememberedMap, setRememberedMap] = React.useState<Record<number, boolean>>({});
+  const saveMessageToMemory = async (text: string, index: number) => {
+    const snippet = text.replace(/\s+/g, " ").trim().slice(0, 400);
+    if (!snippet) return;
+    const res = await fetch("/api/memory", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        category: "drafting",
+        content: snippet,
+        enabled: true,
+      }),
+    });
+    if (res.ok) {
+      setRememberedMap((prev) => ({ ...prev, [index]: true }));
+    }
+  };
+
   const sendFollowup = (text: string) => {
     if (streaming) return;
     setInput("");
@@ -1026,6 +1048,13 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                               ? "✓ Saved to Vault"
                               : "Save as Document"}
                           </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void saveMessageToMemory(m.content, i)}
+                          className="inline-flex items-center gap-5 h-[26px] px-8 rounded-6 text-[11.5px] text-meta hover:text-ink hover:bg-fill transition-colors"
+                        >
+                          <span>{rememberedMap[i] ? "✓ Saved to Memory" : "Save to Memory"}</span>
                         </button>
                       </div>
                       <div className="followups flex flex-wrap gap-8 mt-[18px] mb-4 ml-[36px]">

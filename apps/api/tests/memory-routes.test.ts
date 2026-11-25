@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { auditEvent, user, workspace } from "@harvey/db";
+import { agent, auditEvent, user, workspace } from "@harvey/db";
 import { createTestDb, ensureTestDatabase, testDatabaseUrl, truncateAll } from "@harvey/testing";
 import { buildApp, type BuiltApp } from "../src/server";
 
@@ -170,5 +170,49 @@ describe("Harvey Memory routes (/memory)", () => {
       .where(eq(auditEvent.action, "memory.deleted"));
     expect(updatedEvents).toHaveLength(1);
     expect(deletedEvents).toHaveLength(1);
+  });
+
+  it("inherits enabled user memories when creating an agent run (and excludes other users' memories)", async () => {
+    const { cookie: aliceCookie } = await login("alice@firm.com");
+    const { cookie: bobCookie } = await login("bob@firm.com");
+
+    await built.app.inject({
+      method: "POST",
+      url: "/memory",
+      headers: { cookie: aliceCookie, "idempotency-key": "mem-agent-alice" },
+      payload: { category: "jurisdiction", content: "Use Delaware law." },
+    });
+    await built.app.inject({
+      method: "POST",
+      url: "/memory",
+      headers: { cookie: bobCookie, "idempotency-key": "mem-agent-bob" },
+      payload: { category: "jurisdiction", content: "Use English law." },
+    });
+
+    const [wsRow] = await db.select().from(workspace).limit(1);
+    const [aliceRow] = await db.select().from(user).where(eq(user.email, "alice@firm.com"));
+    const [ag] = await db
+      .insert(agent)
+      .values({
+        workspaceId: wsRow!.id,
+        name: "Diligence Reviewer",
+        instructions: "Review contracts.",
+        config: {},
+        ownerId: aliceRow!.id,
+      })
+      .returning();
+
+    const runRes = await built.app.inject({
+      method: "POST",
+      url: `/agents/${ag!.id}/runs`,
+      headers: { cookie: aliceCookie, "idempotency-key": "agent-run-mem-1" },
+      payload: { input: "Check liability caps." },
+    });
+
+    expect(runRes.statusCode).toBe(202);
+    const payload = runRes.json().approval.payload;
+    expect(payload.user_memories).toEqual([
+      { category: "jurisdiction", content: "Use Delaware law." },
+    ]);
   });
 });

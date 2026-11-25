@@ -1,7 +1,7 @@
 import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { and, asc, desc, eq, ne, or, ilike, sql } from "drizzle-orm";
-import { agent, run, runStep, approval, agentTrigger } from "@harvey/db";
+import { agent, run, runStep, approval, agentTrigger, userMemory } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { audit, AuditAction } from "@harvey/audit";
@@ -499,6 +499,21 @@ export const agentsRoutes: FastifyPluginAsync<AgentsRoutesOptions> = async (fast
       if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Matter not found", 404, traceId);
     }
 
+    const userMemories = await db
+      .select({
+        category: userMemory.category,
+        content: userMemory.content,
+      })
+      .from(userMemory)
+      .where(
+        and(
+          eq(userMemory.workspaceId, session.workspaceId),
+          eq(userMemory.userId, session.userId),
+          eq(userMemory.enabled, true),
+        ),
+      )
+      .orderBy(desc(userMemory.createdAt));
+
     const [r] = await db
       .insert(run)
       .values({
@@ -521,6 +536,7 @@ export const agentsRoutes: FastifyPluginAsync<AgentsRoutesOptions> = async (fast
           document_ids: body.document_ids,
           input: body.input,
           parameters: body.parameters,
+          user_memories: userMemories,
         },
         status: "pending",
       })
@@ -536,7 +552,12 @@ export const agentsRoutes: FastifyPluginAsync<AgentsRoutesOptions> = async (fast
         resourceType: "approval",
         resourceId: gate.id,
         traceId,
-        payload: { run_id: r.id, status: "awaiting_approval", matter_id: body.matter_id },
+        payload: {
+          run_id: r.id,
+          status: "awaiting_approval",
+          matter_id: body.matter_id,
+          memory_count: userMemories.length,
+        },
       },
     });
 
