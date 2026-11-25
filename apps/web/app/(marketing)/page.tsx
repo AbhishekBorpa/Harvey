@@ -1,4 +1,5 @@
 import * as React from "react";
+import Image from "next/image";
 import { LOGO_WALL } from "@/lib/marketing";
 
 const productCards = [
@@ -234,7 +235,7 @@ export default function LandingPage() {
                       <a href={p.href} className="font-sans text-[16px] font-medium leading-[20.8px] text-ink2 inline-block mt-[16px]">{p.cta}</a>
                     </div>
                     <div className="relative overflow-hidden h-full w-full rounded-8" style={{ aspectRatio: 1.332 }}>
-                      <img src={p.img} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                      <Image src={p.img} alt="" aria-hidden="true" fill unoptimized className="object-cover" />
                     </div>
                   </div>
                 ))}
@@ -251,11 +252,12 @@ export default function LandingPage() {
             {quotes.map((q) => (
               <figure key={q.name} className="relative flex flex-col items-center">
                 <div className="relative overflow-hidden rounded-[8px] mb-[24px] aspect-[1] w-full max-w-[240px]">
-                  <img
+                  <Image
                     src={q.photo}
                     alt={q.name}
-                    loading="lazy"
-                    className="absolute inset-0 h-full w-full object-cover"
+                    fill
+                    unoptimized
+                    className="object-cover"
                   />
                 </div>
                 <blockquote className="text-[14px] text-ink leading-[1.6] max-w-[240px]">{q.q}</blockquote>
@@ -293,11 +295,12 @@ export default function LandingPage() {
                         <polygon points="10,8 16,12 10,16" />
                       </svg>
                     </div>
-                    <img
+                    <Image
                       src={c.logo}
                       alt={c.title}
-                      loading="lazy"
-                      className="absolute inset-0 h-full w-full object-cover"
+                      fill
+                      unoptimized
+                      className="object-cover"
                     />
                   </div>
                   <div className="left-[128px] gap-[4px] absolute top-1/2 flex w-[48%] -translate-y-1/2 flex-col opacity-100">
@@ -315,11 +318,12 @@ export default function LandingPage() {
                         <polygon points="10,8 16,12 10,16" />
                       </svg>
                     </div>
-                    <img
+                    <Image
                       src={c.logo}
                       alt={c.title}
-                      loading="lazy"
-                      className="absolute inset-0 h-full w-full object-cover"
+                      fill
+                      unoptimized
+                      className="object-cover"
                     />
                   </div>
                   <div className="left-[128px] gap-[4px] absolute top-1/2 flex w-[48%] -translate-y-1/2 flex-col opacity-100">
@@ -357,7 +361,7 @@ export default function LandingPage() {
           <div className="mt-[40px] flex flex-wrap items-center justify-center gap-[12px]">
             {securityBadges.map((b) => (
               <div key={b.label} className="relative rounded-[8px]">
-                <img src={b.icon} alt={b.label} className="rounded-[8px] w-[192px] h-[48px] object-contain" />
+                <Image src={b.icon} alt={b.label} width={192} height={48} unoptimized className="rounded-[8px] object-contain" />
                 <a href={b.link} className="absolute inset-0" />
               </div>
             ))}

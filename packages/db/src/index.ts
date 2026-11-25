@@ -37,6 +37,7 @@ export {
 export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./schema/space";
 export { userMemory } from "./schema/memory";
 export { matterFact } from "./schema/facts";
+export { horizonAlert, intakeRequest } from "./schema/horizon-intake";
 import { createDbClient } from "./client";
 export { createDbClient, type DbClient } from "./client";
 

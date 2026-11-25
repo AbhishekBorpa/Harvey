@@ -37,3 +37,4 @@ export {
 export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./space";
 export { userMemory } from "./memory";
 export { matterFact } from "./facts";
+export { horizonAlert, intakeRequest } from "./horizon-intake";

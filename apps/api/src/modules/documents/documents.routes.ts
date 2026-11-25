@@ -1,7 +1,7 @@
 import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { document, documentVersion, exportRecord } from "@harvey/db";
+import { document, documentVersion, exportRecord, workspaceConfig } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { can, filter } from "@harvey/permissions";
@@ -491,6 +491,61 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
       resource: { type: "document", id: doc.id, workspaceId: session.workspaceId },
     });
     if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Document not found", 404, traceId);
+
+    const [cfg] = await db
+      .select({ dataRetention: workspaceConfig.dataRetention })
+      .from(workspaceConfig)
+      .where(eq(workspaceConfig.workspaceId, session.workspaceId))
+      .limit(1);
+    const retention = (cfg?.dataRetention ?? {}) as Record<string, string | undefined>;
+    if (retention["litigation_hold"] === "true") {
+      await audit({
+        db,
+        logger,
+        event: {
+          workspaceId: session.workspaceId,
+          actorId: session.userId,
+          action: "document.delete_blocked",
+          resourceType: "document",
+          resourceId: id,
+          traceId,
+          payload: { reason: "litigation_hold" },
+        },
+      });
+      throw new AppError(
+        ErrorCode.CONFLICT,
+        "Document cannot be deleted while workspace litigation hold is active",
+        409,
+        traceId,
+      );
+    }
+
+    const minDays = Number(retention["retention_days"] ?? "0");
+    if (retention["enforce_min_retention"] === "true" && Number.isFinite(minDays) && minDays > 0) {
+      const ageDays = (Date.now() - doc.createdAt.getTime()) / (1000 * 60 * 60 * 24);
+      if (ageDays < minDays) {
+        await audit({
+          db,
+          logger,
+          event: {
+            workspaceId: session.workspaceId,
+            actorId: session.userId,
+            action: "document.delete_blocked",
+            resourceType: "document",
+            resourceId: id,
+            traceId,
+            payload: { reason: "retention_window", retention_days: minDays },
+          },
+        });
+        throw new AppError(
+          ErrorCode.CONFLICT,
+          `Document is within the ${minDays}-day mandatory retention window`,
+          409,
+          traceId,
+        );
+      }
+    }
+
     await db.update(document).set({ deletedAt: new Date(), status: "deleted", updatedAt: new Date() }).where(eq(document.id, id));
     await audit({ db, logger, event: { workspaceId: session.workspaceId, actorId: session.userId, action: AuditAction.DOCUMENT_DELETED, resourceType: "document", resourceId: id, traceId } });
     return reply.send({ ok: true, trace_id: traceId });

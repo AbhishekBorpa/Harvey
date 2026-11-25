@@ -27,6 +27,8 @@ import {
   draftsRoutes,
   exportsRoutes,
   guidanceRoutes,
+  horizonRoutes,
+  intakeRoutes,
   libraryRoutes,
   mattersRoutes,
   memoryRoutes,
@@ -132,6 +134,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   await app.register(spacesRoutes, { prefix: "/spaces", db, identity });
   await app.register(exportsRoutes, { prefix: "/exports", db });
   await app.register(memoryRoutes, { prefix: "/memory", db });
+  await app.register(horizonRoutes, { prefix: "/horizon", db });
+  await app.register(intakeRoutes, { prefix: "/intake", db });
   await app.register(onboardingRoutes, { prefix: "/onboarding", db, identity });
   await app.register(toolsRoutes, { prefix: "/tools", db });
   await app.register(approvalsRoutes, { prefix: "/approvals", db });

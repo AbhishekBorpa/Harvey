@@ -16,6 +16,8 @@ const NAV_ITEMS: SidebarProps["nav"] = [
   { label: "Spaces", href: "/spaces" },
   { label: "Workflows", href: "/workflows" },
   { label: "Agents", href: "/agents" },
+  { label: "Horizon", href: "/horizon" },
+  { label: "Intake", href: "/intake" },
   { label: "History", href: "/threads" },
   { label: "Library", href: "/library" },
   { label: "Guidance", href: "/guidance" },
@@ -52,6 +54,7 @@ const ADMIN_NAV: SidebarProps["nav"] = [
     href: "/admin",
     children: [
       { label: "Overview", href: "/admin" },
+      { label: "Analytics & ROI", href: "/admin-firm" },
       { label: "Users", href: "/admin/users" },
       { label: "Groups", href: "/admin/groups" },
       { label: "Matters", href: "/admin/matters" },
