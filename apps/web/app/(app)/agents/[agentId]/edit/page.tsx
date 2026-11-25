@@ -91,7 +91,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
         body: JSON.stringify({
           name: name || "Test Agent",
           instructions,
-          input: "Perform preliminary diligence summary for Delta Supply.",
+          input: "Perform preliminary diligence summary for the active matter.",
         }),
       });
       const data = await res.json();
@@ -461,7 +461,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                 </span>
                 <div className="mt-12 flex items-center gap-8 text-[12px] text-ink">
                   <span className="w-8 h-8 rounded-full bg-[#4E7D68]" />
-                  Scoped to active matter documents (Delta Supply)
+                  Scoped to active matter documents
                 </div>
               </div>
             </div>
@@ -516,7 +516,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
           </p>
 
           <div className="runbox bg-white border border-line rounded-10 p-[11px_12px]">
-            <div className="q text-[12px] text-ink2 leading-[1.5]">Delta Supply · data room</div>
+            <div className="q text-[12px] text-ink2 leading-[1.5]">Active matter · data room</div>
             <div className="steps-mini mt-10 pt-9 border-t border-[#F3F2F0] flex flex-col gap-7">
               <div className="sm ok flex items-center gap-8 text-[11.5px] text-meta">
                 <span className="i w-[5px] h-[5px] rounded-full bg-[#4E7D68]" />

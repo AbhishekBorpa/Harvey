@@ -191,13 +191,6 @@ interface DocumentItem {
   currentVersion?: number;
 }
 
-const SAMPLE_PROJECTS = [
-  { id: "proj-1", name: "Delta Supply M&A Due Diligence", code: "PRJ-2024-01" },
-  { id: "proj-2", name: "Whitford KM & Precedents", code: "PRJ-2024-02" },
-  { id: "proj-3", name: "Casablanca Cross-Border Loan Facility", code: "PRJ-2024-03" },
-  { id: "proj-4", name: "Corporate Governance & Compliance", code: "PRJ-2024-04" },
-];
-
 const PROMPT_CATEGORIES: { category: string; prompts: string[] }[] = [
   {
     category: "Due Diligence & Audit",
@@ -807,22 +800,26 @@ export default function AssistantPage() {
                     <span className="text-[10px] text-faint">Spaces</span>
                   </div>
                   <div className="max-h-[220px] overflow-y-auto flex flex-col gap-1">
-                    {SAMPLE_PROJECTS.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedProject(p);
-                          setShowProjectPicker(false);
-                        }}
-                        className={`w-full text-left px-8 py-6 rounded-6 text-[12.5px] flex flex-col transition-colors ${
-                          selectedProject?.id === p.id ? "bg-fill font-medium text-ink" : "text-ink2 hover:bg-[#F9F9F8]"
-                        }`}
-                      >
-                        <span>{p.name}</span>
-                        <span className="text-[11px] text-meta">{p.code}</span>
-                      </button>
-                    ))}
+                    {matters.length === 0 ? (
+                      <div className="px-8 py-10 text-[12px] text-meta">No project spaces available yet.</div>
+                    ) : (
+                      matters.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedProject({ id: m.id, name: m.name });
+                            setShowProjectPicker(false);
+                          }}
+                          className={`w-full text-left px-8 py-6 rounded-6 text-[12.5px] flex flex-col transition-colors ${
+                            selectedProject?.id === m.id ? "bg-fill font-medium text-ink" : "text-ink2 hover:bg-[#F9F9F8]"
+                          }`}
+                        >
+                          <span>{m.name}</span>
+                          <span className="text-[11px] text-meta">{m.number || m.client}</span>
+                        </button>
+                      ))
+                    )}
                   </div>
                   <div className="pt-6 border-t border-line mt-4">
                     <button
