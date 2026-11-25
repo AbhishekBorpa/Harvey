@@ -8,6 +8,7 @@ test("login and see the assistant shell", async ({ page }) => {
   await expect(page).toHaveURL(/assistant/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Harvey" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Recents" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Run with agent/i })).toBeVisible();
 });
 
 test("login, open vault, and create matter", async ({ page }) => {
