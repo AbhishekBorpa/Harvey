@@ -315,8 +315,24 @@ export function TenantDetail({ tenant }: { tenant: Tenant }) {
           <Button
             variant="dark"
             disabled={!overrideKey.trim() || !overrideValue.trim() || !overrideExpiry || !overrideReason.trim()}
-            onClick={() => {
-              announce(`Override request queued for ${tenant.name}. Audit event recorded.`);
+            onClick={async () => {
+              const res = await fetch("/api/admin-platform/overrides", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  tenantId: tenant.id,
+                  key: overrideKey.trim(),
+                  value: overrideValue.trim(),
+                  expiresAt: overrideExpiry || undefined,
+                  reason: overrideReason.trim(),
+                }),
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                announce(err.error?.message ?? "Failed to create override");
+                return;
+              }
+              announce(`Entitlement override saved for ${tenant.name}. Audit event recorded.`);
               setOverrideOpen(false);
               setOverrideKey("");
               setOverrideValue("");

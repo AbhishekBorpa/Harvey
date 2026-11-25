@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Button, Dialog } from "@harvey/ui";
 
 type C = { id: string; name: string; kind: string; enabled: boolean; health: string; authorisedUsers: string | null };
 
@@ -8,6 +9,7 @@ export default function AdminConnectorsPage() {
   const [conns, setConns] = React.useState<C[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [managing, setManaging] = React.useState<C | null>(null);
 
   const load = React.useCallback(() => {
     setLoading(true);
@@ -57,13 +59,38 @@ export default function AdminConnectorsPage() {
                   </td>
                   <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{c.authorisedUsers ?? "—"}</td>
                   <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{c.health}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><button className="text-[11.5px] text-meta hover:text-ink hover:underline">Manage</button></td>
+                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]">
+                    <button type="button" onClick={() => setManaging(c)} className="text-[11.5px] text-meta hover:text-ink hover:underline">Manage</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+
+      <Dialog open={managing !== null} onClose={() => setManaging(null)} title={managing ? `Manage ${managing.name}` : "Manage connector"} width={440}>
+        {managing && (
+          <div className="space-y-12 text-[12.5px]">
+            <div className="flex justify-between py-6 border-b border-line"><span className="text-meta">Kind</span><b className="text-ink font-medium">{managing.kind}</b></div>
+            <div className="flex justify-between py-6 border-b border-line"><span className="text-meta">Health</span><b className="text-ink font-medium">{managing.health}</b></div>
+            <div className="flex justify-between py-6 border-b border-line"><span className="text-meta">Authorised</span><b className="text-ink font-medium">{managing.authorisedUsers ?? "Workspace default"}</b></div>
+            <div className="flex justify-between items-center py-6"><span className="text-meta">Workspace status</span><b className="text-ink font-medium">{managing.enabled ? "Enabled" : "Disabled"}</b></div>
+            <div className="pt-12 flex justify-end gap-8 border-t border-line">
+              <Button variant="ghost" onClick={() => setManaging(null)}>Close</Button>
+              <Button
+                variant="dark"
+                onClick={async () => {
+                  await toggle(managing);
+                  setManaging(null);
+                }}
+              >
+                {managing.enabled ? "Disable connector" : "Enable connector"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
     </main>
   );
 }
