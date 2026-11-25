@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { groundExtractionCells, splitDocumentPages } from "../src/handlers/extract-review-table";
+import {
+  groundExtractionCells,
+  mergeExtractedRow,
+  mergeTableRows,
+  splitDocumentPages,
+} from "../src/handlers/extract-review-table";
 
 const columns = [
   { name: "Parties", type: "Text" },
@@ -41,5 +46,41 @@ describe("review-table extraction grounding", () => {
         { column: "Parties", value: "Northwind", page: 1, quote: "Northwind" },
       ],
     }), columns, "doc-1", 1, pages)).toThrow(/duplicate column/);
+  });
+
+  it("preserves locked cells and untouched rows during incremental extraction merge", () => {
+    const existingRow = {
+      documentId: "doc-1",
+      documentName: "MSA.pdf",
+      extractedVersion: 1,
+      Parties: {
+        value: "Reviewed Parties Override",
+        status: "supported",
+        citations: [],
+        verificationStatus: "verified",
+        locked: true,
+      },
+      "Execution date": {
+        value: "Old date",
+        status: "supported",
+        citations: [],
+        verificationStatus: "unverified",
+        locked: false,
+      },
+    };
+    const merged = mergeExtractedRow(existingRow, "doc-1", "MSA.pdf", 2, {
+      Parties: { value: "New Model Parties", status: "supported", citations: [] },
+      "Execution date": { value: "2026-01-01", status: "supported", citations: [] },
+    });
+
+    expect((merged["Parties"] as Record<string, unknown>)["value"]).toBe("Reviewed Parties Override");
+    expect((merged["Parties"] as Record<string, unknown>)["locked"]).toBe(true);
+    expect((merged["Execution date"] as Record<string, unknown>)["value"]).toBe("2026-01-01");
+    expect((merged["Execution date"] as Record<string, unknown>)["verificationStatus"]).toBe("unverified");
+
+    const untouchedRow = { documentId: "doc-2", documentName: "NDA.pdf", extractedVersion: 1 };
+    const finalRows = mergeTableRows([existingRow, untouchedRow], [merged]);
+    expect(finalRows).toHaveLength(2);
+    expect(finalRows[1]?.["documentId"]).toBe("doc-2");
   });
 });

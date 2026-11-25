@@ -9,6 +9,7 @@ import {
   createReviewTableSchema,
   updateReviewTableSchema,
   exportReviewTableSchema,
+  verifyReviewTableCellSchema,
 } from "./review-tables.schemas";
 import crypto from "node:crypto";
 import { can, filter } from "@harvey/permissions";
@@ -597,5 +598,229 @@ export const reviewTablesRoutes: FastifyPluginAsync<ReviewTablesRoutesOptions> =
     ));
     if (!extraction) throw new AppError(ErrorCode.NOT_FOUND, "Extraction not found", 404, traceId);
     return reply.send({ extraction, trace_id: traceId });
+  });
+
+  // PATCH /review-tables/:id/cells — verify, flag, lock/unlock, or override a single cell
+  fastify.patch<{ Params: { id: string } }>("/:id/cells", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+    const body = verifyReviewTableCellSchema.parse(request.body);
+
+    const [table] = await db.select().from(reviewTable).where(and(
+      eq(reviewTable.id, id),
+      eq(reviewTable.workspaceId, session.workspaceId),
+    ));
+    if (!table) throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
+
+    if (table.matterId) {
+      const allowed = await can({
+        db,
+        logger,
+        user: { id: session.userId, workspaceId: session.workspaceId },
+        action: "write",
+        resource: { type: "matter", id: table.matterId, workspaceId: session.workspaceId },
+      });
+      if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
+    }
+
+    const existingRows = Array.isArray(table.rows) ? (table.rows as Array<Record<string, unknown>>) : [];
+    const rowIndex = existingRows.findIndex((r) => r["documentId"] === body.documentId);
+    if (rowIndex === -1) {
+      throw new AppError(ErrorCode.NOT_FOUND, "Document row not found in review table", 404, traceId);
+    }
+
+    const row = { ...existingRows[rowIndex]! };
+    const rawCell = row[body.column];
+    const currentCell: Record<string, unknown> =
+      rawCell && typeof rawCell === "object" && !Array.isArray(rawCell)
+        ? { ...(rawCell as Record<string, unknown>) }
+        : { value: rawCell ?? null, status: "supported", citations: [] };
+
+    if (currentCell["locked"] === true && body.locked !== false && body.value !== undefined) {
+      throw new AppError(ErrorCode.CONFLICT, "Cell is locked; unlock before editing value", 409, traceId);
+    }
+
+    const nextVerificationStatus = body.verificationStatus ?? (currentCell["verificationStatus"] as string | undefined) ?? "unverified";
+    const nextLocked = body.locked ?? (currentCell["locked"] as boolean | undefined) ?? false;
+    const nextCell: Record<string, unknown> = {
+      ...currentCell,
+      ...(body.value !== undefined ? { value: body.value } : {}),
+      verificationStatus: nextVerificationStatus,
+      locked: nextLocked,
+      ...(nextVerificationStatus === "verified"
+        ? { verifiedBy: session.userId, verifiedAt: new Date().toISOString() }
+        : {}),
+    };
+
+    row[body.column] = nextCell;
+    const nextRows = [...existingRows];
+    nextRows[rowIndex] = row;
+
+    const updated = await db.transaction(async (tx) => {
+      const [changed] = await tx.update(reviewTable).set({
+        rows: nextRows,
+        version: sql`${reviewTable.version} + 1`,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(reviewTable.id, id),
+        eq(reviewTable.workspaceId, session.workspaceId),
+      )).returning();
+
+      await tx.insert(reviewTableChange).values({
+        workspaceId: session.workspaceId,
+        tableId: id,
+        actorId: session.userId,
+        kind: "cell_verify",
+        payload: {
+          documentId: body.documentId,
+          column: body.column,
+          verificationStatus: nextVerificationStatus,
+          locked: nextLocked,
+          traceId,
+          version: changed.version,
+        },
+      });
+      await audit({
+        db: tx,
+        logger,
+        event: {
+          workspaceId: session.workspaceId,
+          actorId: session.userId,
+          action: AuditAction.REVIEW_TABLE_UPDATED,
+          resourceType: "review_table",
+          resourceId: id,
+          traceId,
+          payload: {
+            kind: "cell_verify",
+            document_id: body.documentId,
+            column: body.column,
+            verification_status: nextVerificationStatus,
+            locked: nextLocked,
+            version: changed.version,
+          },
+        },
+      });
+      return changed;
+    });
+
+    return reply.send({ table: updated, cell: nextCell, trace_id: traceId });
+  });
+
+  // POST /review-tables/:id/sync — incremental sync with newly added or updated matter documents
+  fastify.post<{ Params: { id: string } }>("/:id/sync", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+
+    const [table] = await db.select().from(reviewTable).where(and(
+      eq(reviewTable.id, id),
+      eq(reviewTable.workspaceId, session.workspaceId),
+    ));
+    if (!table) throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
+    if (!table.matterId) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, "Review table must belong to a matter to sync", 400, traceId);
+    }
+
+    const allowed = await can({
+      db,
+      logger,
+      user: { id: session.userId, workspaceId: session.workspaceId },
+      action: "write",
+      resource: { type: "matter", id: table.matterId, workspaceId: session.workspaceId },
+    });
+    if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
+
+    const columns = Array.isArray(table.columns) ? table.columns : [];
+    if (columns.length === 0) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, "Review table must have at least one column before syncing", 400, traceId);
+    }
+
+    const matterDocs = await db.select({
+      id: document.id,
+      currentVersion: document.currentVersion,
+      status: document.status,
+    }).from(document).where(and(
+      eq(document.workspaceId, session.workspaceId),
+      eq(document.matterId, table.matterId),
+      eq(document.status, "ready"),
+      isNull(document.deletedAt),
+    ));
+
+    const permittedIds = matterDocs.length > 0
+      ? await filter({
+          db,
+          logger,
+          user: { id: session.userId, workspaceId: session.workspaceId },
+          resourceType: "document",
+          resourceIds: matterDocs.map((d) => d.id),
+          action: "read",
+        })
+      : [];
+    const permittedSet = new Set(permittedIds);
+
+    const existingRows = Array.isArray(table.rows) ? (table.rows as Array<Record<string, unknown>>) : [];
+    const extractedVersionByDoc = new Map<string, number>();
+    for (const row of existingRows) {
+      if (typeof row["documentId"] === "string") {
+        const ver = typeof row["extractedVersion"] === "number" ? row["extractedVersion"] : 0;
+        extractedVersionByDoc.set(row["documentId"], ver);
+      }
+    }
+
+    const deltaDocumentIds = matterDocs
+      .filter((d) => permittedSet.has(d.id))
+      .filter((d) => !extractedVersionByDoc.has(d.id) || d.currentVersion > (extractedVersionByDoc.get(d.id) ?? 0))
+      .map((d) => d.id);
+
+    if (deltaDocumentIds.length === 0) {
+      return reply.send({ synced: false, queued: 0, message: "Table is up to date", trace_id: traceId });
+    }
+
+    const extraction = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(reviewTableExtraction).values({
+        workspaceId: session.workspaceId,
+        tableId: id,
+        requestedBy: session.userId,
+        traceId,
+        documentIds: deltaDocumentIds,
+        totalDocuments: deltaDocumentIds.length,
+      }).returning();
+      await tx.insert(reviewTableChange).values({
+        workspaceId: session.workspaceId,
+        tableId: id,
+        actorId: session.userId,
+        kind: "extraction_queued",
+        payload: { extractionId: created.id, traceId, incremental: true, documentCount: deltaDocumentIds.length, columnCount: columns.length },
+      });
+      await audit({
+        db: tx,
+        logger,
+        event: {
+          workspaceId: session.workspaceId,
+          actorId: session.userId,
+          action: AuditAction.REVIEW_TABLE_EXTRACTION_STARTED,
+          resourceType: "review_table_extraction",
+          resourceId: created.id,
+          traceId,
+          payload: { table_id: id, incremental: true, document_ids: deltaDocumentIds, column_count: columns.length },
+        },
+      });
+      return created;
+    });
+
+    await getExtractionQueue().add("extract", { extractionId: extraction.id }, { jobId: extraction.id });
+
+    return reply.status(202).send({
+      synced: true,
+      queued: deltaDocumentIds.length,
+      extraction: {
+        id: extraction.id,
+        status: "queued",
+        totalDocuments: deltaDocumentIds.length,
+        processedDocuments: 0,
+      },
+      trace_id: traceId,
+    });
   });
 };

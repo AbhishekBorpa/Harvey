@@ -7,6 +7,8 @@ type ExtractedCell = {
   value: string | null;
   status: "supported" | "not_found";
   citations: Array<{ documentId: string; version: number; page: number; quote: string }>;
+  verificationStatus?: "unverified" | "verified" | "flagged";
+  locked?: boolean;
 };
 
 function isExtractedCell(value: unknown): value is ExtractedCell {
@@ -191,6 +193,49 @@ export default function ReviewTablePage({ params }: { params: Promise<{ tableId:
       setPickerError(reason instanceof Error ? reason.message : "Could not update selected files");
     }
   };
+
+  const syncFromVault = async () => {
+    try {
+      setExtractionStatus("Checking Vault for new or updated documents…");
+      const response = await fetch(`/api/review-tables/${tableId}/sync`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message ?? "Vault sync failed");
+      if (data.synced && data.extraction?.id) {
+        setActiveExtractionId(data.extraction.id);
+        setExtractionStatus(`Syncing ${data.queued} new or updated document(s)…`);
+      } else {
+        setExtractionStatus(data.message ?? "Table is already up to date with Vault.");
+      }
+    } catch (reason) {
+      setExtractionStatus(reason instanceof Error ? reason.message : "Vault sync failed.");
+    }
+  };
+
+  const updateCellReview = async (
+    documentId: string,
+    column: string,
+    patch: { verificationStatus?: "unverified" | "verified" | "flagged"; locked?: boolean },
+  ) => {
+    try {
+      const response = await fetch(`/api/review-tables/${tableId}/cells`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ documentId, column, ...patch }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message ?? "Could not update cell");
+      if (data.table) {
+        setTableVersion(data.table.version);
+        setTableRows(data.table.rows ?? []);
+      }
+    } catch (reason) {
+      setPageError(reason instanceof Error ? reason.message : "Could not update cell");
+    }
+  };
   return (
     <div className="connector-rail sheet fixed inset-0 z-50 flex flex-col overflow-hidden">
       <div className="topbar flex-shrink-0 h-[50px] flex items-center gap-10 px-20">
@@ -281,6 +326,15 @@ export default function ReviewTablePage({ params }: { params: Promise<{ tableId:
         >
           {activeExtractionId ? "Extracting…" : "Extract table"}
         </button>
+        {matterId && (
+          <button
+            disabled={activeExtractionId !== null}
+            onClick={() => void syncFromVault()}
+            className="tool flex items-center gap-6 h-[26px] px-9 mr-6 rounded-6 border border-line bg-white text-ink whitespace-nowrap hover:bg-[#F4F3F1] disabled:opacity-50"
+          >
+            Sync from Vault
+          </button>
+        )}
         {["Ask Harvey", "Add files", "Auto group", "Column Builder", "Manage columns", "Templates"].map((label, i) =>
           label === "Add files" ? (
             <button key={label} onClick={() => void openDocumentPicker()} className="tool flex items-center gap-7 h-[26px] px-9 rounded-6 whitespace-nowrap tracking-[-0.006em] hover:bg-[#F4F3F1]">
@@ -396,7 +450,7 @@ export default function ReviewTablePage({ params }: { params: Promise<{ tableId:
                       <td key={key} className="h-[35.5px] px-11 border-b border-[#EDEDED] text-[10.5px] text-cell">
                         {isExtractedCell(value) ? (
                           <div className="flex items-center gap-6">
-                            <span>{value.value ?? "Not found in source"}</span>
+                            <span className="truncate">{value.value ?? "Not found in source"}</span>
                             {value.citations.map((citation, index) => (
                               <Link
                                 key={`${citation.documentId}-${citation.version}-${citation.page}-${index}`}
@@ -408,6 +462,42 @@ export default function ReviewTablePage({ params }: { params: Promise<{ tableId:
                                 p. {citation.page}
                               </Link>
                             ))}
+                            {documentId && (
+                              <span className="ml-auto flex items-center gap-4 shrink-0">
+                                <button
+                                  type="button"
+                                  title={value.verificationStatus === "verified" ? "Verified (click to unverify)" : "Mark verified"}
+                                  aria-label={`Verify ${key}`}
+                                  onClick={() =>
+                                    void updateCellReview(documentId, key, {
+                                      verificationStatus: value.verificationStatus === "verified" ? "unverified" : "verified",
+                                    })
+                                  }
+                                  className={`px-4 h-[18px] rounded-4 border text-[9.5px] font-medium ${
+                                    value.verificationStatus === "verified"
+                                      ? "bg-[#F2F7F3] border-[#E1EDE5] text-[#4E7D68]"
+                                      : "bg-white border-line text-meta hover:text-ink"
+                                  }`}
+                                >
+                                  {value.verificationStatus === "verified" ? "Verified" : "Verify"}
+                                </button>
+                                <button
+                                  type="button"
+                                  title={value.locked ? "Unlock cell" : "Lock cell"}
+                                  aria-label={value.locked ? `Unlock ${key}` : `Lock ${key}`}
+                                  onClick={() =>
+                                    void updateCellReview(documentId, key, { locked: !value.locked })
+                                  }
+                                  className={`px-4 h-[18px] rounded-4 border text-[9.5px] font-medium ${
+                                    value.locked
+                                      ? "bg-fill border-ink text-ink"
+                                      : "bg-white border-line text-meta hover:text-ink"
+                                  }`}
+                                >
+                                  {value.locked ? "Locked" : "Lock"}
+                                </button>
+                              </span>
+                            )}
                           </div>
                         ) : typeof value === "string" && (value === "Indeterminate" || value === "Disputed" || value === "Resolved") ? (
                           <span className={`badge inline-flex items-center h-[17px] px-6 rounded-5 font-[9.5px] font-medium tracking-[-0.004em] border border-[1px] ${value === "Indeterminate" ? "bg-white border-[#E2E1DE] text-[#4A4746]" : value === "Disputed" ? "bg-[#FDF3F4] border-[#F7E3E6] text-[#A8565F]" : "bg-[#F2F7F3] border-[#E1EDE5] text-[#4E7D68]"}`}>

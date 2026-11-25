@@ -38,6 +38,80 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export type GroundedCell = {
+  value: string | null;
+  status: "supported" | "not_found";
+  citations: Citation[];
+  verificationStatus?: "unverified" | "verified" | "flagged";
+  locked?: boolean;
+};
+
+/**
+ * Merge newly extracted cells into an existing row while preserving any cell
+ * that has been explicitly locked by a reviewer.
+ */
+export function mergeExtractedRow(
+  existingRow: Record<string, unknown> | undefined,
+  documentId: string,
+  documentName: string,
+  extractedVersion: number,
+  cells: Record<string, GroundedCell>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = {
+    ...(existingRow ?? {}),
+    documentId,
+    documentName,
+    extractedVersion,
+  };
+  for (const [colName, cell] of Object.entries(cells)) {
+    const prev = existingRow?.[colName];
+    if (isRecord(prev) && prev["locked"] === true) {
+      merged[colName] = prev;
+    } else {
+      merged[colName] = {
+        ...cell,
+        verificationStatus: "unverified",
+        locked: false,
+      };
+    }
+  }
+  return merged;
+}
+
+/**
+ * Merge a batch of newly extracted rows into the full table rows array,
+ * keeping existing rows for documents that were not part of this extraction.
+ */
+export function mergeTableRows(
+  existingRows: Array<Record<string, unknown>>,
+  updatedRows: Array<Record<string, unknown>>,
+): Array<Record<string, unknown>> {
+  const byDocId = new Map<string, Record<string, unknown>>();
+  for (const row of updatedRows) {
+    if (typeof row["documentId"] === "string") {
+      byDocId.set(row["documentId"], row);
+    }
+  }
+  const result: Array<Record<string, unknown>> = [];
+  const seen = new Set<string>();
+  for (const row of existingRows) {
+    const docId = typeof row["documentId"] === "string" ? row["documentId"] : null;
+    if (docId && byDocId.has(docId)) {
+      result.push(byDocId.get(docId)!);
+      seen.add(docId);
+    } else {
+      result.push(row);
+    }
+  }
+  for (const row of updatedRows) {
+    const docId = typeof row["documentId"] === "string" ? row["documentId"] : null;
+    if (!docId || !seen.has(docId)) {
+      result.push(row);
+    }
+  }
+  return result;
+}
+
 export function splitDocumentPages(text: string): PageText[] {
   const marker = /(?:^|\n)-- Page (\d+) --\r?\n/g;
   const matches = [...text.matchAll(marker)];
@@ -333,12 +407,15 @@ export async function processReviewTableExtraction(
         version.version,
         pages,
       );
-      extractedRows.push({
-        ...(existingRowsByDocument.get(doc.id) ?? {}),
-        documentId: doc.id,
-        documentName: doc.name,
-        ...cells,
-      });
+      extractedRows.push(
+        mergeExtractedRow(
+          existingRowsByDocument.get(doc.id),
+          doc.id,
+          doc.name,
+          version.version,
+          cells,
+        ),
+      );
       await db.update(reviewTableExtraction).set({
         processedDocuments: index + 1,
         updatedAt: new Date(),
@@ -364,10 +441,11 @@ export async function processReviewTableExtraction(
       throw new Error("Extraction permissions changed before completion");
     }
 
+    const finalRows = mergeTableRows(existingRows, extractedRows);
     const finishedAt = new Date();
     await db.transaction(async (tx) => {
       const [updatedTable] = await tx.update(reviewTable).set({
-        rows: extractedRows,
+        rows: finalRows,
         version: sql`${reviewTable.version} + 1`,
         updatedAt: finishedAt,
       }).where(and(

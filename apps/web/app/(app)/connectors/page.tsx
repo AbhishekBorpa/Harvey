@@ -18,6 +18,36 @@ const connectors = [
 
 export default function ConnectorsPage() {
   const router = useRouter();
+  const [search, setSearch] = React.useState("");
+  const [viewMode, setViewMode] = React.useState<"grid" | "list">("grid");
+  const [liveStatus, setLiveStatus] = React.useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    fetch("/api/admin/connectors", { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data?.connectors) return;
+        const map: Record<string, boolean> = {};
+        for (const c of data.connectors as Array<{ name: string; enabled: boolean }>) {
+          map[c.name.toLowerCase()] = c.enabled;
+        }
+        setLiveStatus(map);
+      })
+      .catch(() => {});
+  }, []);
+
+  const filteredConnectors = connectors
+    .map((c) => {
+      const key = c.name.toLowerCase();
+      const hasLive = key in liveStatus;
+      return {
+        ...c,
+        notConnected: hasLive ? !liveStatus[key] : Boolean(c.notConnected),
+      };
+    })
+    .filter((c) =>
+      `${c.name} ${c.desc}`.toLowerCase().includes(search.trim().toLowerCase()),
+    );
   return (
     <div className="app flex h-screen overflow-hidden">
       <aside className="rail w-[93px] shrink-0 bg-rail flex flex-col items-center p-[30px]_0_[19px]">
@@ -57,21 +87,48 @@ export default function ConnectorsPage() {
 
         <div className="controls flex items-center justify-between mt-40">
           <div className="seg flex h-[40px] bg-[#EFEEEA] rounded-10 overflow-hidden">
-            <button className="w-[46px] h-[40px] flex items-center justify-center text-[#6E6C68]" aria-label="List view">
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`w-[46px] h-[40px] flex items-center justify-center ${
+                viewMode === "list"
+                  ? "bg-[#fff] rounded-10 text-[#22201E] shadow-[0_1px_2px_rgba(20,18,16,.10)]"
+                  : "text-[#6E6C68]"
+              }`}
+              aria-label="List view"
+              aria-pressed={viewMode === "list"}
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="5.2" cy="7" r="1.1" fill="currentColor" stroke="none" /><circle cx="5.2" cy="12" r="1.1" fill="currentColor" stroke="none" /><circle cx="5.2" cy="17" r="1.1" fill="currentColor" stroke="none" /><path d="M9.4 7h9.4M9.4 12h9.4M9.4 17h9.4" /></svg>
             </button>
-            <button className="w-[40px] h-[40px] flex items-center justify-center bg-[#fff] rounded-10 text-[#22201E] shadow-[0_1px_2px_rgba(20,18,16,.10)] shadow-[0_0_0_0.5px_rgba(20,18,16,.04)]" aria-label="Grid view" aria-pressed="true">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`w-[40px] h-[40px] flex items-center justify-center ${
+                viewMode === "grid"
+                  ? "bg-[#fff] rounded-10 text-[#22201E] shadow-[0_1px_2px_rgba(20,18,16,.10)]"
+                  : "text-[#6E6C68]"
+              }`}
+              aria-label="Grid view"
+              aria-pressed={viewMode === "grid"}
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round"><rect x="4" y="4" width="6.4" height="6.4" rx="1.4" /><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.4" /><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.4" /><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.4" /></svg>
             </button>
           </div>
           <label className="search flex items-center gap-15 w-[309px] h-[40px] px-14 bg-[#fff] border border-[#E9E9E7] rounded-10 text-[#676662] focus-within:border-[#D6D5D2]">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className="text-[#575654] shrink-0"><circle cx="10.6" cy="10.6" r="6.4" /><path d="M15.4 15.4 20 20" /></svg>
-            <input type="text" placeholder="Search" aria-label="Search connectors" className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[17px] tracking-[-0.006em] text-ink" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search"
+              aria-label="Search connectors"
+              className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[17px] tracking-[-0.006em] text-ink"
+            />
           </label>
         </div>
 
-        <div className="grid grid-cols-3 gap-20 mt-20">
-          {connectors.map((c) => (
+        <div className={viewMode === "grid" ? "grid grid-cols-3 gap-20 mt-20" : "flex flex-col gap-12 mt-20"}>
+          {filteredConnectors.map((c) => (
             <article key={c.name} className="card flex gap-22 p-[21px_21px_22px] bg-white border border-line rounded-12 text-left hover:border-[#DCDBD8] transition-colors duration-120">
               <div className="logo w-[76px] h-[76px] shrink-0 rounded-16 bg-tile flex items-center justify-center">{c.logo}</div>
               <div className="body flex-1 min-w-0 flex flex-col">
@@ -88,7 +145,7 @@ export default function ConnectorsPage() {
                     {c.notConnected && <span className="notconn text-[14.5px] tracking-[-0.004em] text-[#716F6E]">Not connected</span>}
                   </div>
                   {c.notConnected ? (
-                    <Link href={`/connectors/${c.name.toLowerCase().replace(/\\s+/g, "-")}`}>
+                    <Link href={`/connectors/${c.name.toLowerCase().replace(/\s+/g, "-")}`}>
                       <button className="add flex items-center gap-9 h-[40px] px-18 bg-[#fff] border border-line rounded-10 font-sans text-[15.5px] font-medium tracking-[-0.006em] text-[#202020] hover:bg-[#FAFAF9] hover:border-[#DCDBD8]">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Add
                       </button>
