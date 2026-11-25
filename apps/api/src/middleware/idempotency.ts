@@ -20,6 +20,7 @@ const mutationPrefixes = [
   "/review-tables",
   "/library",
   "/guidance",
+  "/memory",
   "/admin/users/invite",
 ];
 

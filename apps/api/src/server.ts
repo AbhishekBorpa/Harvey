@@ -28,6 +28,7 @@ import {
   guidanceRoutes,
   libraryRoutes,
   mattersRoutes,
+  memoryRoutes,
   onboardingRoutes,
   ownerRoutes,
   retrievalRoutes,
@@ -128,6 +129,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   await app.register(scimRoutes, { prefix: "/scim/v2", db });
   await app.register(spacesRoutes, { prefix: "/spaces", db, identity });
   await app.register(exportsRoutes, { prefix: "/exports", db });
+  await app.register(memoryRoutes, { prefix: "/memory", db });
   await app.register(onboardingRoutes, { prefix: "/onboarding", db, identity });
   await app.register(toolsRoutes, { prefix: "/tools", db });
   await app.register(approvalsRoutes, { prefix: "/approvals", db });

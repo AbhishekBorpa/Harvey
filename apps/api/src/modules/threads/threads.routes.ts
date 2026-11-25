@@ -1,7 +1,7 @@
 import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import { thread, message, matter, document, documentVersion } from "@harvey/db";
+import { thread, message, matter, document, documentVersion, userMemory } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { can, filter } from "@harvey/permissions";
@@ -607,6 +607,13 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
       },
     });
 
+    const distinctDocs = [...new Set(chunks.map((chunk) => chunk.documentName))];
+    send("scope_note", {
+      readDocuments: distinctDocs.length,
+      documentNames: distinctDocs.slice(0, 8),
+      chunkCount: chunks.length,
+    });
+
     if (chunks.length === 0) {
       send("token", { text: NO_SOURCE_ANSWER });
       await db.insert(message).values({
@@ -636,6 +643,15 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
       return;
     }
 
+    const memoryRows = await db
+      .select({ category: userMemory.category, content: userMemory.content })
+      .from(userMemory)
+      .where(and(eq(userMemory.workspaceId, session.workspaceId), eq(userMemory.userId, session.userId), eq(userMemory.enabled, true)))
+      .limit(20)
+      .catch(() => []);
+
+    send("status", { label: `Synthesizing grounded answer across ${distinctDocs.length} source(s)…` });
+
     const provider = getProvider();
 
     // Prior conversation history (excluding the current user question)
@@ -653,6 +669,9 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
         "You are Harvey, an elite legal AI assistant powered by Sarvam AI. Answer the user's question accurately using the provided document context where applicable. Whenever you state facts or summarize terms from the context, attach an inline citation bracket like [1] or [2] matching the source numbers. You are fully integrated with the firm's matter vault and document management system; you can draft agreements, notices, memos, and redlines. Never state that you cannot save, draft, or output files. Format your work product cleanly and professionally.";
       if (activeConnectors.length > 0) {
         systemPrompt += ` The user has explicitly connected: ${activeConnectors.join(", ")}. Integrate facts from both matter files and connected sources, citing them accurately.`;
+      }
+      if (memoryRows.length > 0) {
+        systemPrompt += `\n\nUser preferences (Harvey Memory):\n${memoryRows.map((m) => `- [${m.category}] ${m.content}`).join("\n")}`;
       }
       userPrompt = `Context:\n${context}\n\nQuestion: ${question}`;
     } else {

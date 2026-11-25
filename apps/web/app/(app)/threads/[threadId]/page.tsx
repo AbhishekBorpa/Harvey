@@ -428,6 +428,8 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
   const [messages, setMessages] = React.useState<Msg[]>([]);
   const [input, setInput] = React.useState("");
   const [streaming, setStreaming] = React.useState(false);
+  const [streamingStatus, setStreamingStatus] = React.useState<string>("Reviewing matter documents…");
+  const [scopeNote, setScopeNote] = React.useState<{ readDocuments: number; documentNames: string[]; chunkCount: number } | null>(null);
   const [current, setCurrent] = React.useState("");
   const [currentCitations, setCurrentCitations] = React.useState<Citation[]>([]);
   const [error, setError] = React.useState<string | null>(null);
@@ -455,6 +457,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
     steps?: Array<{ ord: number; name: string; status: string }>;
   } | null>(null);
   const [agentActionBusy, setAgentActionBusy] = React.useState(false);
+  const [agentScopeNote, setAgentScopeNote] = React.useState("");
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
@@ -651,6 +654,8 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
 
   const streamResponse = React.useCallback(async () => {
     setStreaming(true);
+    setStreamingStatus("Scoping permitted matter documents…");
+    setScopeNote(null);
     setCurrent("");
     setCurrentCitations([]);
     setError(null);
@@ -660,7 +665,12 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
       let acc = "";
       let activeArtifact: ArtifactInfo | null = null;
       for await (const ev of readSse(res)) {
-        if (ev.event === "token") {
+        if (ev.event === "status") {
+          const label = (ev.data as any).label;
+          if (label) setStreamingStatus(label);
+        } else if (ev.event === "scope_note") {
+          setScopeNote(ev.data as { readDocuments: number; documentNames: string[]; chunkCount: number });
+        } else if (ev.event === "token") {
           const t = (ev.data as any).text ?? "";
           acc += t;
           setCurrent(acc);
@@ -1048,6 +1058,17 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
             </div>
           ))}
 
+          {scopeNote && (
+            <div className="ml-[36px] max-w-[78%] text-[11.5px] text-meta flex items-center gap-8">
+              <span className="inline-flex items-center h-[20px] px-8 rounded-4 border border-line bg-card text-ink2">
+                Scope: Read {scopeNote.readDocuments} {scopeNote.readDocuments === 1 ? "document" : "documents"} ({scopeNote.chunkCount} passages)
+              </span>
+              {scopeNote.documentNames.length > 0 && (
+                <span className="truncate">{scopeNote.documentNames.join(", ")}</span>
+              )}
+            </div>
+          )}
+
           {agentRun && (
             <div className="border border-line rounded-10 bg-card p-16 ml-[36px] max-w-[78%]">
               <div className="flex items-center justify-between gap-12 mb-10">
@@ -1071,25 +1092,48 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
               </div>
 
               {agentRun.status === "awaiting_approval" && (
-                <div className="mb-10 flex items-center justify-between gap-12 rounded-8 border border-line bg-white p-12 text-[12px]">
-                  <span className="text-ink2">Human approval required before executing this agent run.</span>
-                  <div className="flex items-center gap-8 shrink-0">
-                    <button
-                      type="button"
-                      disabled={agentActionBusy}
-                      onClick={() => void handleAgentReject()}
-                      className="h-28 px-10 rounded-6 border border-line bg-white text-[11.5px] font-medium text-ink hover:bg-fill disabled:opacity-50"
-                    >
-                      Reject
-                    </button>
-                    <button
-                      type="button"
-                      disabled={agentActionBusy}
-                      onClick={() => void handleAgentApprove()}
-                      className="h-28 px-12 rounded-6 bg-ink text-white text-[11.5px] font-medium hover:bg-hover-dark disabled:opacity-50"
-                    >
-                      Approve &amp; Run
-                    </button>
+                <div className="mb-10 rounded-8 border border-line bg-white p-12 text-[12px] space-y-10">
+                  <div>
+                    <div className="font-medium text-ink mb-4">Pre-run plan preview</div>
+                    <ol className="list-decimal pl-16 space-y-2 text-ink2 text-[11.5px]">
+                      <li>Resolve permitted documents {matterName ? `in ${matterName}` : "in active scope"}</li>
+                      <li>Execute {agentName} instructions &amp; ground every claim with page citations</li>
+                      <li>Write step traces and audit events under your invoking session</li>
+                    </ol>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-meta mb-4" htmlFor="agent-scope-adjust">
+                      Adjust scope / instructions before approval (optional)
+                    </label>
+                    <input
+                      id="agent-scope-adjust"
+                      type="text"
+                      value={agentScopeNote}
+                      onChange={(e) => setAgentScopeNote(e.target.value)}
+                      placeholder="e.g. Focus only on executed 2025 agreements and flag caps < 12 months"
+                      className="w-full h-28 px-8 rounded-6 border border-line bg-fill text-[11.5px] text-ink"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-12 pt-4">
+                    <span className="text-meta text-[11px]">Human approval required before execution.</span>
+                    <div className="flex items-center gap-8 shrink-0">
+                      <button
+                        type="button"
+                        disabled={agentActionBusy}
+                        onClick={() => void handleAgentReject()}
+                        className="h-28 px-10 rounded-6 border border-line bg-white text-[11.5px] font-medium text-ink hover:bg-fill disabled:opacity-50"
+                      >
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        disabled={agentActionBusy}
+                        onClick={() => void handleAgentApprove()}
+                        className="h-28 px-12 rounded-6 bg-ink text-white text-[11.5px] font-medium hover:bg-hover-dark disabled:opacity-50"
+                      >
+                        Approve &amp; Run
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1128,7 +1172,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                     ) : (
                       <span className="inline-flex items-center gap-6 text-meta text-[13px]">
                         <span className="w-8 h-8 rounded-full bg-meta animate-pulse" />
-                        Reviewing matter documents…
+                        {streamingStatus}
                       </span>
                     )}
                   </div>

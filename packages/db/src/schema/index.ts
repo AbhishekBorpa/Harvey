@@ -35,3 +35,4 @@ export {
   ownerMfaChallenge,
 } from "./owner";
 export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./space";
+export { userMemory } from "./memory";

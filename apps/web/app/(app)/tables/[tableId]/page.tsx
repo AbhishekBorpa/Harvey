@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 type ExtractedCell = {
   value: string | null;
@@ -15,7 +16,45 @@ function isExtractedCell(value: unknown): value is ExtractedCell {
   return typeof value === "object" && value !== null && "status" in value && "citations" in value;
 }
 
+const TABLE_TEMPLATES: Array<{ id: string; name: string; desc: string; columns: Array<{ name: string; type: string }> }> = [
+  {
+    id: "ma-diligence",
+    name: "M&A Due Diligence",
+    desc: "Parties, governing law, change of control, assignment, and liability cap.",
+    columns: [
+      { name: "Agreement Parties", type: "Text" },
+      { name: "Governing Law", type: "Text" },
+      { name: "Change of Control", type: "Text" },
+      { name: "Liability Cap", type: "Text" },
+      { name: "Termination Notice", type: "Text" },
+    ],
+  },
+  {
+    id: "nda-review",
+    name: "NDA Review",
+    desc: "Confidentiality term, mutual/one-way, carve-outs, and return/destruction.",
+    columns: [
+      { name: "Disclosing / Receiving Parties", type: "Text" },
+      { name: "Term & Survival", type: "Text" },
+      { name: "Permitted Disclosures", type: "Text" },
+      { name: "Non-Solicitation", type: "Text" },
+    ],
+  },
+  {
+    id: "lease-abstraction",
+    name: "Commercial Lease Abstraction",
+    desc: "Premises, base rent, renewal options, and assignment/subletting.",
+    columns: [
+      { name: "Landlord & Tenant", type: "Text" },
+      { name: "Premises & Term", type: "Text" },
+      { name: "Base Rent & Escalation", type: "Text" },
+      { name: "Renewal Options", type: "Text" },
+    ],
+  },
+];
+
 export default function ReviewTablePage({ params }: { params: Promise<{ tableId: string }> }) {
+  const router = useRouter();
   const resolved = React.use(params);
   const tableId = resolved.tableId;
   const [title, setTitle] = React.useState("Review table");
@@ -35,6 +74,8 @@ export default function ReviewTablePage({ params }: { params: Promise<{ tableId:
   const [availableDocuments, setAvailableDocuments] = React.useState<Array<{ id: string; name: string; status: string }>>([]);
   const [selectedDocumentIds, setSelectedDocumentIds] = React.useState<string[]>([]);
   const [pickerError, setPickerError] = React.useState<string | null>(null);
+  const [templatesOpen, setTemplatesOpen] = React.useState(false);
+  const [continuingInAssistant, setContinuingInAssistant] = React.useState(false);
 
   const loadTable = React.useCallback(async () => {
     const response = await fetch(`/api/review-tables/${tableId}`, { credentials: "include", cache: "no-store" });
@@ -236,6 +277,66 @@ export default function ReviewTablePage({ params }: { params: Promise<{ tableId:
       setPageError(reason instanceof Error ? reason.message : "Could not update cell");
     }
   };
+
+  const applyTemplate = async (columns: Array<{ name: string; type: string }>) => {
+    try {
+      const response = await fetch(`/api/review-tables/${tableId}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "If-Match": `"${tableVersion}"` },
+        body: JSON.stringify({ columns }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message ?? "Could not apply template");
+      setTableColumns(data.table?.columns ?? columns);
+      setTableVersion(data.table?.version ?? tableVersion + 1);
+      setTemplatesOpen(false);
+      setExtractionStatus(`Applied template (${columns.length} columns). Run Extract table to populate.`);
+    } catch (reason) {
+      setPageError(reason instanceof Error ? reason.message : "Could not apply template");
+    }
+  };
+
+  const continueInAssistant = async () => {
+    if (continuingInAssistant) return;
+    setContinuingInAssistant(true);
+    try {
+      const threadRes = await fetch("/api/threads", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({
+          title: `Analysis: ${title}`,
+          matter_id: matterId ?? undefined,
+        }),
+      });
+      const threadData = await threadRes.json();
+      if (!threadRes.ok || !threadData.thread?.id) {
+        throw new Error(threadData.error?.message ?? "Could not start Assistant thread");
+      }
+      const newThreadId = threadData.thread.id as string;
+      const verifiedCount = tableRows.reduce((acc, r) => {
+        return acc + Object.values(r).filter((v) => isExtractedCell(v) && v.verificationStatus === "verified").length;
+      }, 0);
+      const docIds = tableRows
+        .map((r) => (typeof r["documentId"] === "string" ? r["documentId"] : null))
+        .filter((x): x is string => Boolean(x));
+
+      await fetch(`/api/threads/${newThreadId}/messages`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({
+          content: `Analyze the review table "${title}" (${tableRows.length} documents, ${verifiedCount} verified cells) and summarize key risks, outliers, and missing provisions with page citations.`,
+          document_ids: docIds,
+        }),
+      });
+      router.push(`/threads/${newThreadId}`);
+    } catch (reason) {
+      setPageError(reason instanceof Error ? reason.message : "Could not continue in Assistant");
+      setContinuingInAssistant(false);
+    }
+  };
   return (
     <div className="connector-rail sheet fixed inset-0 z-50 flex flex-col overflow-hidden">
       <div className="topbar flex-shrink-0 h-[50px] flex items-center gap-10 px-20">
@@ -335,16 +436,25 @@ export default function ReviewTablePage({ params }: { params: Promise<{ tableId:
             Sync from Vault
           </button>
         )}
-        {["Ask Harvey", "Add files", "Auto group", "Column Builder", "Manage columns", "Templates"].map((label, i) =>
+        {["Ask Harvey", "Add files", "Templates"].map((label, i) =>
           label === "Add files" ? (
             <button key={label} onClick={() => void openDocumentPicker()} className="tool flex items-center gap-7 h-[26px] px-9 rounded-6 whitespace-nowrap tracking-[-0.006em] hover:bg-[#F4F3F1]">
               {label}
             </button>
+          ) : label === "Templates" ? (
+            <button key={label} onClick={() => setTemplatesOpen(true)} className="tool flex items-center gap-7 h-[26px] px-9 rounded-6 whitespace-nowrap tracking-[-0.006em] hover:bg-[#F4F3F1]">
+              {label}
+            </button>
           ) : (
-            <button key={label} className={`tool flex items-center gap-7 h-[26px] px-9 rounded-6 whitespace-nowrap tracking-[-0.006em] hover:bg-[#F4F3F1] ${i === 0 ? "first mr-15" : ""}`}>
+            <button
+              key={label}
+              disabled={continuingInAssistant}
+              onClick={() => void continueInAssistant()}
+              className={`tool flex items-center gap-7 h-[26px] px-9 rounded-6 whitespace-nowrap tracking-[-0.006em] hover:bg-[#F4F3F1] disabled:opacity-50 ${i === 0 ? "first mr-15" : ""}`}
+            >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M20.4 11.4a8.4 8.4 0 1 0-3.1 6.5l3.1.8-.8-3.1" />
-              </svg>{label}
+              </svg>{continuingInAssistant ? "Opening…" : "Continue in Assistant"}
             </button>
           ),
         )}
@@ -513,6 +623,34 @@ export default function ReviewTablePage({ params }: { params: Promise<{ tableId:
           </tbody>
         </table>
       </div>
+
+      {templatesOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/20 p-16">
+          <section role="dialog" aria-modal="true" aria-labelledby="templates-picker-title" className="w-full max-w-[520px] rounded-10 border border-line bg-white overflow-hidden">
+            <div className="flex items-center border-b border-line px-16 py-12">
+              <h2 id="templates-picker-title" className="m-0 text-[13px] font-semibold text-ink">Review table templates</h2>
+              <button onClick={() => setTemplatesOpen(false)} className="ml-auto rounded-6 border border-line px-8 py-4 text-[11.5px] text-ink2">Close</button>
+            </div>
+            <div className="p-12 space-y-8">
+              {TABLE_TEMPLATES.map((tpl) => (
+                <div key={tpl.id} className="flex items-center justify-between gap-12 rounded-8 border border-line p-12 hover:bg-card">
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-semibold text-ink">{tpl.name}</div>
+                    <div className="text-[11.5px] text-meta mt-2">{tpl.desc}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void applyTemplate(tpl.columns)}
+                    className="h-28 px-10 rounded-6 bg-ink text-white text-[11.5px] font-medium shrink-0 hover:bg-hover-dark"
+                  >
+                    Apply
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
 
       {documentPickerOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/20 p-16">

@@ -35,6 +35,7 @@ export {
   ownerMfaChallenge,
 } from "./schema/owner";
 export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./schema/space";
+export { userMemory } from "./schema/memory";
 import { createDbClient } from "./client";
 export { createDbClient, type DbClient } from "./client";
 
