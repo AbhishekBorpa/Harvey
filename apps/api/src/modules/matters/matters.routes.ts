@@ -10,6 +10,7 @@ import { audit, AuditAction } from "@harvey/audit";
 import { can, filter } from "@harvey/permissions";
 import { extractMatterFacts } from "./fact-graph";
 import { benchmarkMatterClauses } from "./clause-benchmark";
+import { organizeVaultFolders } from "./doc-classifier";
 import { autoSyncReviewTablesForMatter } from "../review-tables/auto-sync";
 import { createStorage } from "@harvey/storage";
 import { Queue } from "bullmq";
@@ -1112,6 +1113,85 @@ export const mattersRoutes: FastifyPluginAsync<MattersRoutesOptions> = async (fa
     return reply.send({
       categories: result.categories,
       matches: result.matches,
+      trace_id: traceId,
+    });
+  });
+
+  fastify.post<{ Params: { id: string } }>("/:id/documents/classify", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+
+    const allowed = await can({
+      db,
+      logger,
+      user: { id: session.userId, workspaceId: session.workspaceId },
+      action: "write",
+      resource: { type: "matter", id, workspaceId: session.workspaceId },
+    });
+    if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Matter not found", 404, traceId);
+
+    const docs = await db
+      .select({ id: document.id, name: document.name })
+      .from(document)
+      .where(and(
+        eq(document.workspaceId, session.workspaceId),
+        eq(document.matterId, id),
+        isNull(document.deletedAt),
+      ));
+
+    const permittedIds = new Set(
+      await filter({
+        db,
+        logger,
+        user: { id: session.userId, workspaceId: session.workspaceId },
+        action: "read",
+        resourceType: "document",
+        resourceIds: docs.map((d) => d.id),
+      }),
+    );
+    const scopedDocs = docs.filter((d) => permittedIds.has(d.id));
+
+    const firstChunks =
+      scopedDocs.length > 0
+        ? await db
+            .select({ documentId: chunk.documentId, text: chunk.text })
+            .from(chunk)
+            .where(inArray(chunk.documentId, scopedDocs.map((d) => d.id)))
+            .orderBy(asc(chunk.page), asc(chunk.ord))
+        : [];
+    const sampleByDoc = new Map<string, string>();
+    for (const c of firstChunks) {
+      if (!sampleByDoc.has(c.documentId)) {
+        sampleByDoc.set(c.documentId, c.text);
+      }
+    }
+
+    const result = organizeVaultFolders(
+      scopedDocs.map((d) => ({
+        id: d.id,
+        name: d.name,
+        sampleText: sampleByDoc.get(d.id) ?? "",
+      })),
+    );
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "matter.documents_classified",
+        resourceType: "matter",
+        resourceId: id,
+        traceId,
+        payload: { documents_classified: scopedDocs.length, folders_created: result.folders.length },
+      },
+    });
+
+    return reply.send({
+      folders: result.folders,
+      classifications: result.classifications,
       trace_id: traceId,
     });
   });

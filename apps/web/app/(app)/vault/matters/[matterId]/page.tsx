@@ -192,6 +192,28 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
   const [clauseCategories, setClauseCategories] = React.useState<ClauseCategorySummary[]>([]);
   const [clauseMatches, setClauseMatches] = React.useState<DocumentClauseMatch[]>([]);
   const [clausesLoading, setClausesLoading] = React.useState(false);
+  const [folders, setFolders] = React.useState<Array<{ name: string; count: number }>>([]);
+  const [docFolderMap, setDocFolderMap] = React.useState<Record<string, string>>({});
+  const [activeFolder, setActiveFolder] = React.useState<string>("all");
+  const [classifying, setClassifying] = React.useState(false);
+
+  const classifyDocs = async () => {
+    setClassifying(true);
+    try {
+      const res = await fetch(`/api/matters/${matterId}/documents/classify`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setFolders((data.folders ?? []) as Array<{ name: string; count: number }>);
+        setDocFolderMap((data.classifications ?? {}) as Record<string, string>);
+      }
+    } finally {
+      setClassifying(false);
+    }
+  };
 
   const loadData = React.useCallback(() => {
     Promise.all([
@@ -308,9 +330,13 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
         if (statusFilter === "processing" && !s.includes("processing")) return false;
       }
 
+      if (activeFolder !== "all") {
+        if (docFolderMap[d.id] !== activeFolder) return false;
+      }
+
       return true;
     });
-  }, [docs, searchQuery, typeFilter, statusFilter]);
+  }, [docs, searchQuery, typeFilter, statusFilter, activeFolder, docFolderMap]);
 
   const toggleSelectAll = () => {
     if (selectedDocs.size === filteredDocs.length) {
@@ -586,7 +612,51 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                     </div>
                   )}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => void classifyDocs()}
+                  disabled={classifying || docs.length === 0}
+                  className="h-[30px] px-10 border border-line rounded-8 bg-white text-[12px] font-medium text-ink hover:bg-card disabled:opacity-50 cursor-pointer"
+                >
+                  {classifying ? "Organizing…" : "AI organize folders"}
+                </button>
+
+                {selectedDocs.size > 0 && (
+                  <Link
+                    href={`/assistant?matterId=${matter.id}&documentIds=${Array.from(selectedDocs).join(",")}`}
+                    className="ml-auto inline-flex items-center h-[30px] px-12 rounded-6 bg-ink text-white text-[12px] font-medium no-underline"
+                  >
+                    Ask Assistant ({selectedDocs.size} selected)
+                  </Link>
+                )}
               </div>
+
+              {folders.length > 0 && (
+                <div className="flex flex-wrap items-center gap-6 mb-10">
+                  <button
+                    type="button"
+                    onClick={() => setActiveFolder("all")}
+                    className={`h-[26px] px-10 rounded-6 border text-[11.5px] cursor-pointer ${
+                      activeFolder === "all" ? "bg-ink text-white border-ink" : "bg-white text-ink2 border-line"
+                    }`}
+                  >
+                    All folders ({docs.length})
+                  </button>
+                  {folders.map((f) => (
+                    <button
+                      key={f.name}
+                      type="button"
+                      onClick={() => setActiveFolder(f.name)}
+                      className={`h-[26px] px-10 rounded-6 border text-[11.5px] cursor-pointer ${
+                        activeFolder === f.name ? "bg-ink text-white border-ink" : "bg-white text-ink2 border-line hover:bg-card"
+                      }`}
+                    >
+                      {f.name} ({f.count})
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Documents Table */}
               <div className="tablewrap border border-line rounded-10 overflow-hidden bg-white">
