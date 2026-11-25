@@ -27,7 +27,7 @@ const mutationPrefixes = [
 function needsIdempotency(method: string, url: string): boolean {
   if (method !== "POST") return false;
   const path = url.split("?")[0] ?? url;
-  if (/^\/(workflows|agents)\/runs\/[^/]+\/(approve|reject|cancel)$/.test(path)) {
+  if (/^\/(workflows|agents)\/runs\/[^/]+\/(approve|reject|cancel|nudge|nudge\/respond)$/.test(path)) {
     return false;
   }
   const createsSpaceResource =

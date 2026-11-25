@@ -756,6 +756,125 @@ export const agentsRoutes: FastifyPluginAsync<AgentsRoutesOptions> = async (fast
     return reply.send({ run: r, steps, approvals: gates, trace_id: traceId });
   });
 
+  // POST /agents/runs/:id/nudge — request human judgment during/before an agent run
+  fastify.post<{ Params: { id: string } }>("/runs/:id/nudge", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+    const body = z
+      .object({
+        question: z.string().trim().min(1).max(500),
+        options: z.array(z.string().trim().min(1).max(200)).max(6).optional().default([]),
+        stepName: z.string().trim().max(120).optional(),
+      })
+      .parse(request.body ?? {});
+
+    const [r] = await db
+      .select()
+      .from(run)
+      .where(and(eq(run.id, id), eq(run.workspaceId, session.workspaceId)));
+    if (!r) throw new AppError(ErrorCode.NOT_FOUND, "Run not found", 404, traceId);
+
+    const [nudge] = await db
+      .insert(approval)
+      .values({
+        runId: r.id,
+        action: "judgment_nudge",
+        payload: {
+          question: body.question,
+          options: body.options,
+          step_name: body.stepName ?? null,
+        },
+        status: "pending",
+      })
+      .returning();
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "agent.judgment_requested",
+        resourceType: "approval",
+        resourceId: nudge.id,
+        traceId,
+        payload: { run_id: r.id, question: body.question },
+      },
+    });
+
+    return reply.status(201).send({ nudge, trace_id: traceId });
+  });
+
+  // POST /agents/runs/:id/nudge/respond — record human judgment decision for a pending nudge
+  fastify.post<{ Params: { id: string } }>("/runs/:id/nudge/respond", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+    const body = z
+      .object({
+        nudgeId: z.string().uuid().optional(),
+        decision: z.string().trim().min(1).max(500),
+        notes: z.string().trim().max(1000).optional(),
+      })
+      .parse(request.body ?? {});
+
+    const [r] = await db
+      .select()
+      .from(run)
+      .where(and(eq(run.id, id), eq(run.workspaceId, session.workspaceId)));
+    if (!r) throw new AppError(ErrorCode.NOT_FOUND, "Run not found", 404, traceId);
+
+    const [pending] = await db
+      .select()
+      .from(approval)
+      .where(
+        and(
+          eq(approval.runId, r.id),
+          eq(approval.action, "judgment_nudge"),
+          eq(approval.status, "pending"),
+          ...(body.nudgeId ? [eq(approval.id, body.nudgeId)] : []),
+        ),
+      )
+      .limit(1);
+
+    if (!pending) {
+      throw new AppError(ErrorCode.CONFLICT, "No pending judgment nudge found for this run", 409, traceId);
+    }
+
+    const existingPayload = (pending.payload ?? {}) as Record<string, unknown>;
+    const [updated] = await db
+      .update(approval)
+      .set({
+        status: "approved",
+        decidedBy: session.userId,
+        decidedAt: new Date(),
+        payload: {
+          ...existingPayload,
+          decision: body.decision,
+          notes: body.notes ?? null,
+        },
+      })
+      .where(eq(approval.id, pending.id))
+      .returning();
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "agent.judgment_recorded",
+        resourceType: "approval",
+        resourceId: pending.id,
+        traceId,
+        payload: { run_id: r.id, decision: body.decision },
+      },
+    });
+
+    return reply.send({ nudge: updated, trace_id: traceId });
+  });
+
   // GET /agents/runs/:id/artifacts — extract structured work product created by the run
   fastify.get<{ Params: { id: string } }>("/runs/:id/artifacts", async (request, reply) => {
     const traceId = request.id ?? crypto.randomUUID();
