@@ -1,11 +1,12 @@
 import { FastifyPluginAsync, FastifyRequest } from "fastify";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
-import { document, documentVersion, matter } from "@harvey/db";
+import { chunk, document, documentVersion, matter } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { AppError, ErrorCode, logger } from "@harvey/shared";
 import { AuditAction, audit } from "@harvey/audit";
 import { createDraftSchema, updateDraftSchema } from "./drafts.schemas";
+import { verifyDraftCitations } from "./cite-check";
 import { can, filter } from "@harvey/permissions";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -550,6 +551,131 @@ export const draftsRoutes: FastifyPluginAsync<DraftsRoutesOptions> = async (fast
       fromVersion: fromVer,
       toVersion: toVer,
       diff,
+      trace_id: traceId,
+    });
+  });
+
+  fastify.post<{ Params: { id: string } }>("/:id/cite-check", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+    const body = z
+      .object({
+        content: z.string().optional(),
+      })
+      .optional()
+      .parse(request.body ?? {});
+
+    const [doc] = await db.select().from(document).where(and(
+      eq(document.id, id),
+      eq(document.workspaceId, session.workspaceId),
+      eq(document.documentType, "draft"),
+      isNull(document.deletedAt),
+    ));
+    if (!doc) throw new AppError(ErrorCode.NOT_FOUND, "Draft not found", 404, traceId);
+
+    const allowed = await can({
+      db,
+      logger,
+      user: { id: session.userId, workspaceId: session.workspaceId },
+      action: "read",
+      resource: { type: "document", id: doc.id, workspaceId: session.workspaceId },
+    });
+    if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Draft not found", 404, traceId);
+
+    let textToCheck = body?.content;
+    if (textToCheck === undefined) {
+      const [ver] = await db.select().from(documentVersion).where(and(
+        eq(documentVersion.documentId, doc.id),
+        eq(documentVersion.version, doc.currentVersion),
+      ));
+      textToCheck = ver?.extractedText ?? "";
+    }
+
+    // Permission-first: fetch candidate documents in workspace (or draft's matter), then filter before reading chunks
+    const candidates = await db
+      .select({
+        id: document.id,
+        workspaceId: document.workspaceId,
+        matterId: document.matterId,
+        name: document.name,
+        currentVersion: document.currentVersion,
+      })
+      .from(document)
+      .where(and(
+        eq(document.workspaceId, session.workspaceId),
+        ne(document.id, doc.id),
+        isNull(document.deletedAt),
+        ...(doc.matterId ? [eq(document.matterId, doc.matterId)] : []),
+      ));
+
+    const permittedIdsList = await filter({
+      db,
+      logger,
+      user: { id: session.userId, workspaceId: session.workspaceId },
+      action: "read",
+      resourceType: "document",
+      resourceIds: candidates.map((c) => c.id),
+    });
+
+    const permittedIds = new Set(permittedIdsList);
+    const scopedDocs = candidates.filter((c) => permittedIds.has(c.id));
+
+    const docChunks =
+      scopedDocs.length > 0
+        ? await db
+            .select({
+              documentId: chunk.documentId,
+              version: chunk.version,
+              page: chunk.page,
+              text: chunk.text,
+            })
+            .from(chunk)
+            .where(inArray(chunk.documentId, scopedDocs.map((d) => d.id)))
+            .orderBy(asc(chunk.page), asc(chunk.ord))
+        : [];
+
+    const versionByDoc = new Map(scopedDocs.map((d) => [d.id, d.currentVersion]));
+    const activeChunks = docChunks.filter((c) => c.version === versionByDoc.get(c.documentId));
+
+    const result = verifyDraftCitations({
+      text: textToCheck,
+      docs: scopedDocs.map((d) => ({
+        id: d.id,
+        matterId: d.matterId,
+        name: d.name,
+        currentVersion: d.currentVersion,
+      })),
+      chunks: activeChunks.map((c) => ({
+        documentId: c.documentId,
+        page: c.page,
+        text: c.text,
+      })),
+    });
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "draft.cite_checked",
+        resourceType: "draft",
+        resourceId: doc.id,
+        traceId,
+        payload: {
+          total: result.summary.total,
+          verified: result.summary.verified,
+          needs_review: result.summary.needs_review,
+          issue_found: result.summary.issue_found,
+        },
+      },
+    });
+
+    return reply.send({
+      draftId: doc.id,
+      summary: result.summary,
+      findings: result.findings,
       trace_id: traceId,
     });
   });

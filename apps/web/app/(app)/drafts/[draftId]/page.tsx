@@ -12,6 +12,36 @@ type Version = {
   createdAt: string;
 };
 
+type CiteCheckFinding = {
+  id: string;
+  rawCitation: string;
+  start: number;
+  end: number;
+  status: "verified" | "needs_review" | "issue_found";
+  reason: string;
+  docQuery: string | null;
+  requestedPage: number | null;
+  quote: string | null;
+  matchedDocument: {
+    id: string;
+    name: string;
+    matterId: string | null;
+    page: number | null;
+    excerpt: string | null;
+  } | null;
+  suggestedFix: {
+    label: string;
+    replacement: string;
+  } | null;
+};
+
+type CiteCheckSummary = {
+  total: number;
+  verified: number;
+  needs_review: number;
+  issue_found: number;
+};
+
 export default function DraftEditorPage({ params }: { params: Promise<{ draftId: string }> }) {
   const resolved = React.use(params);
   const draftId = resolved.draftId;
@@ -25,6 +55,11 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [status, setStatus] = React.useState<string | null>(null);
+  const [rightTab, setRightTab] = React.useState<"versions" | "cite-check">("versions");
+  const [citeChecking, setCiteChecking] = React.useState(false);
+  const [citeSummary, setCiteSummary] = React.useState<CiteCheckSummary | null>(null);
+  const [citeFindings, setCiteFindings] = React.useState<CiteCheckFinding[]>([]);
+  const [citeError, setCiteError] = React.useState<string | null>(null);
 
   const loadDraft = React.useCallback(async () => {
     setLoading(true);
@@ -120,6 +155,41 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
     void loadDraft();
   };
 
+  const runCiteCheck = async (textOverride?: string) => {
+    setRightTab("cite-check");
+    setCiteChecking(true);
+    setCiteError(null);
+    try {
+      const res = await fetch(`/api/drafts/${draftId}/cite-check`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({ content: textOverride ?? draftText }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error?.message ?? "Cite Check failed.");
+      }
+      setCiteSummary(data.summary as CiteCheckSummary);
+      setCiteFindings((data.findings ?? []) as CiteCheckFinding[]);
+    } catch (err) {
+      setCiteError(err instanceof Error ? err.message : "Cite Check failed.");
+    } finally {
+      setCiteChecking(false);
+    }
+  };
+
+  const applyCiteFix = (finding: CiteCheckFinding) => {
+    if (!finding.suggestedFix) return;
+    const updated = draftText.replace(finding.rawCitation, finding.suggestedFix.replacement);
+    setDraftText(updated);
+    setStatus(`Applied cite fix: ${finding.suggestedFix.label}.`);
+    void runCiteCheck(updated);
+  };
+
   const wordCount = draftText.trim() ? draftText.trim().split(/\s+/).length : 0;
   const pageCount = Math.max(1, Math.ceil(draftText.length / 4000));
 
@@ -152,6 +222,15 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
           </Pill>
         </div>
         <div className="flex items-center gap-8 shrink-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void runCiteCheck()}
+            disabled={citeChecking}
+            className="h-[30px] px-10 rounded-6 font-sans text-[12px] text-ink border border-line bg-white hover:bg-card flex items-center gap-5"
+          >
+            {citeChecking ? "Checking…" : "Cite check"}
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -237,54 +316,208 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
         </div>
 
         <div className="changes-panel w-[320px] shrink-0 flex flex-col border-l border-line bg-white">
-          <div className="panel-header flex-shrink-0 h-[40px] flex items-center justify-between px-16 border-b border-line bg-card">
-            <span className="text-[12px] font-semibold text-ink">Version history ({versions.length})</span>
-            <span className="text-[11px] text-meta">Latest v{currentVersion}</span>
-          </div>
-          <div className="changes-list flex-1 min-h-0 overflow-y-auto p-12">
-            {[...versions].reverse().map((version) => {
-              const isSelected = selectedVersion === version.version;
-              const isLatest = currentVersion === version.version;
-              return (
-                <button
-                  key={version.id}
-                  type="button"
-                  onClick={() => selectVersion(version)}
-                  aria-current={isSelected ? "true" : undefined}
-                  className={`mb-8 flex w-full flex-col gap-3 rounded-7 border p-[9px_11px] text-left transition-colors cursor-pointer ${
-                    isSelected
-                      ? "border-[#D5D3CD] bg-[#F6F5F4] text-ink"
-                      : "border-line bg-white text-ink2 hover:bg-card hover:border-[#D5D3CD]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span className="text-[12.5px] font-medium flex items-center gap-6">
-                      <span>Version {version.version}</span>
-                      {isLatest && (
-                        <span className="px-5 py-0.5 rounded-full bg-[#EBF3EF] text-[#2D5A43] text-[9.5px] font-semibold uppercase">
-                          Latest
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-[11px] text-faint">
-                      {version.pageCount ?? 1} pg
-                    </span>
-                  </div>
-                  <time className="text-[11px] text-meta" dateTime={version.createdAt}>
-                    {new Date(version.createdAt).toLocaleString()}
-                  </time>
-                </button>
-              );
-            })}
-          </div>
-          <div className="panel-footer flex-shrink-0 border-t border-line p-12 bg-card">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-meta">Saved versions are retained</span>
-              <Button variant="ghost" size="sm" onClick={reload} className="h-[26px] px-9 text-[11px] bg-white border border-line">
-                Reload
-              </Button>
+          <div className="panel-header flex-shrink-0 h-[40px] flex items-center justify-between px-12 border-b border-line bg-card">
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setRightTab("versions")}
+                className={`px-8 py-4 rounded-6 text-[11.5px] font-medium transition-colors ${
+                  rightTab === "versions" ? "bg-white text-ink border border-line" : "text-meta hover:text-ink"
+                }`}
+              >
+                Versions ({versions.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRightTab("cite-check");
+                  if (!citeSummary && !citeChecking) void runCiteCheck();
+                }}
+                className={`px-8 py-4 rounded-6 text-[11.5px] font-medium transition-colors flex items-center gap-4 ${
+                  rightTab === "cite-check" ? "bg-white text-ink border border-line" : "text-meta hover:text-ink"
+                }`}
+              >
+                Cite Check
+                {citeSummary && citeSummary.issue_found > 0 && (
+                  <span className="px-4 py-0.5 rounded-full bg-[#FDF2F2] text-red text-[10px] font-semibold">
+                    {citeSummary.issue_found}
+                  </span>
+                )}
+              </button>
             </div>
+            <span className="text-[11px] text-meta">v{currentVersion}</span>
           </div>
+
+          {rightTab === "versions" ? (
+            <>
+              <div className="changes-list flex-1 min-h-0 overflow-y-auto p-12">
+                {[...versions].reverse().map((version) => {
+                  const isSelected = selectedVersion === version.version;
+                  const isLatest = currentVersion === version.version;
+                  return (
+                    <button
+                      key={version.id}
+                      type="button"
+                      onClick={() => selectVersion(version)}
+                      aria-current={isSelected ? "true" : undefined}
+                      className={`mb-8 flex w-full flex-col gap-3 rounded-7 border p-[9px_11px] text-left transition-colors cursor-pointer ${
+                        isSelected
+                          ? "border-[#D5D3CD] bg-[#F6F5F4] text-ink"
+                          : "border-line bg-white text-ink2 hover:bg-card hover:border-[#D5D3CD]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="text-[12.5px] font-medium flex items-center gap-6">
+                          <span>Version {version.version}</span>
+                          {isLatest && (
+                            <span className="px-5 py-0.5 rounded-full bg-[#EBF3EF] text-[#2D5A43] text-[9.5px] font-semibold uppercase">
+                              Latest
+                            </span>
+                          )}
+                        </span>
+                        <span className="text-[11px] text-faint">
+                          {version.pageCount ?? 1} pg
+                        </span>
+                      </div>
+                      <time className="text-[11px] text-meta" dateTime={version.createdAt}>
+                        {new Date(version.createdAt).toLocaleString()}
+                      </time>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="panel-footer flex-shrink-0 border-t border-line p-12 bg-card">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-meta">Saved versions are retained</span>
+                  <Button variant="ghost" size="sm" onClick={reload} className="h-[26px] px-9 text-[11px] bg-white border border-line">
+                    Reload
+                  </Button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex-1 min-h-0 overflow-y-auto p-12 flex flex-col gap-10">
+                {citeSummary && (
+                  <div className="grid grid-cols-3 gap-6">
+                    <div className="rounded-8 border border-line bg-card p-8 text-center">
+                      <div className="text-[14px] font-semibold text-green">{citeSummary.verified}</div>
+                      <div className="text-[10.5px] text-meta">Verified</div>
+                    </div>
+                    <div className="rounded-8 border border-line bg-card p-8 text-center">
+                      <div className="text-[14px] font-semibold text-amber">{citeSummary.needs_review}</div>
+                      <div className="text-[10.5px] text-meta">Review</div>
+                    </div>
+                    <div className="rounded-8 border border-line bg-card p-8 text-center">
+                      <div className="text-[14px] font-semibold text-red">{citeSummary.issue_found}</div>
+                      <div className="text-[10.5px] text-meta">Issues</div>
+                    </div>
+                  </div>
+                )}
+
+                {citeChecking && (
+                  <p className="text-[12px] text-meta p-8" role="status">
+                    Verifying citations and quotes against permitted matter documents…
+                  </p>
+                )}
+                {citeError && (
+                  <p className="text-[12px] text-red p-8 rounded-8 border border-line bg-[#FDF2F2]" role="alert">
+                    {citeError}
+                  </p>
+                )}
+                {!citeChecking && !citeError && citeFindings.length === 0 && (
+                  <div className="rounded-8 border border-line bg-card p-12 text-[12px] text-meta">
+                    No inline citations detected yet. Use formats like{" "}
+                    <code className="text-ink">[Agreement, p. 2]</code> or{" "}
+                    <code className="text-ink">(Memo, p. 4)</code> and run Cite Check.
+                  </div>
+                )}
+
+                {citeFindings.map((finding) => {
+                  const badgeStyle =
+                    finding.status === "verified"
+                      ? "bg-[#EBF3EF] text-green"
+                      : finding.status === "needs_review"
+                        ? "bg-[#FDF6E9] text-amber"
+                        : "bg-[#FDF2F2] text-red";
+                  const badgeLabel =
+                    finding.status === "verified"
+                      ? "Verified"
+                      : finding.status === "needs_review"
+                        ? "Needs review"
+                        : "Issue found";
+
+                  return (
+                    <div
+                      key={finding.id}
+                      className="rounded-8 border border-line bg-white p-10 flex flex-col gap-6"
+                    >
+                      <div className="flex items-center justify-between gap-6">
+                        <span className="text-[12px] font-semibold text-ink truncate">
+                          {finding.rawCitation}
+                        </span>
+                        <span className={`px-6 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${badgeStyle}`}>
+                          {badgeLabel}
+                        </span>
+                      </div>
+                      <p className="text-[11.5px] text-ink2 leading-[1.4]">{finding.reason}</p>
+                      {finding.quote && (
+                        <blockquote className="border-l-2 border-line pl-8 text-[11px] italic text-meta">
+                          &ldquo;{finding.quote}&rdquo;
+                        </blockquote>
+                      )}
+                      {finding.matchedDocument && (
+                        <div className="rounded-6 bg-card border border-line p-8 flex flex-col gap-4">
+                          <div className="flex items-center justify-between gap-6 text-[11px]">
+                            <Link
+                              href={`/documents/${finding.matchedDocument.id}${finding.matchedDocument.page ? `?page=${finding.matchedDocument.page}` : ""}`}
+                              className="font-medium text-ink hover:underline truncate"
+                            >
+                              {finding.matchedDocument.name}
+                            </Link>
+                            {finding.matchedDocument.page && (
+                              <span className="text-meta shrink-0">p. {finding.matchedDocument.page}</span>
+                            )}
+                          </div>
+                          {finding.matchedDocument.excerpt && (
+                            <p className="text-[11px] text-meta leading-[1.4]">
+                              {finding.matchedDocument.excerpt}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {finding.suggestedFix && (
+                        <div className="pt-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => applyCiteFix(finding)}
+                            className="h-[26px] px-8 text-[11px] border border-line bg-card hover:bg-fill text-ink"
+                          >
+                            Apply fix: {finding.suggestedFix.label}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="panel-footer flex-shrink-0 border-t border-line p-12 bg-card">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-meta">Scoped to permitted matter docs</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void runCiteCheck()}
+                    disabled={citeChecking}
+                    className="h-[26px] px-9 text-[11px] bg-white border border-line"
+                  >
+                    Re-check
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </main>
