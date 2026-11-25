@@ -105,7 +105,7 @@ export function ReviewQueue({ initialRows = [] }: { initialRows?: ReviewItem[] }
         onConfirm={() => {
           if (!target) return;
           const nextStatus: ReviewStatus = target.kind === "approve" ? "approved" : "rejected";
-          fetch("/api/admin/content-review", {
+          fetch("/api/admin-platform/content-review", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: target.item.id, decision: nextStatus, reason: `${target.item.name} ${nextStatus}` }),

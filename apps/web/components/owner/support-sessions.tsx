@@ -188,7 +188,7 @@ export function SupportSessions({
               expiresAt: new Date(Date.now() + (breakGlass ? 1 : hours) * 3_600_000).toISOString(),
               status: "pending",
             };
-            fetch("/api/admin/support-sessions", {
+            fetch("/api/admin-platform/support-sessions", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ tenantId, scope, reason: reason.trim(), durationHours: breakGlass ? 1 : hours }),

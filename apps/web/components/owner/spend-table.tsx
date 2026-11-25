@@ -114,7 +114,7 @@ export function SpendTable({ initialRows = [] }: { initialRows?: SpendRow[] }) {
             disabled={!ready}
             onClick={() => {
               if (!editing) return;
-              fetch("/api/admin/spend-caps", {
+              fetch("/api/admin-platform/spend-caps", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ tenantId: editing.tenantId, cap: newCap, reason: reason.trim() }),

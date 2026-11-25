@@ -129,7 +129,7 @@ export function ReleaseGating({ initialRows = [] }: { initialRows?: ReleaseRow[]
               const parsed: ReleaseRow["heldFor"] = pending.kind === "hold"
                 ? holdList.map((ref) => ({ type: /^(eu|us|ap)-/.test(ref) ? "region" as const : "tenant" as const, ref }))
                 : [];
-              fetch("/api/admin/release-gates", {
+              fetch("/api/admin-platform/release-gates", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ id: target.id, action: pending.kind, heldFor: parsed, reason: reason.trim() }),

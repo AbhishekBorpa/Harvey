@@ -71,7 +71,7 @@ export function ProvisionDialog() {
             variant="dark"
             disabled={!ready}
             onClick={async () => {
-              const response = await fetch("/api/admin/tenants", {
+              const response = await fetch("/api/admin-platform/tenants", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name, slug, region, plan, reason }),

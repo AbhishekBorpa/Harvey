@@ -99,10 +99,21 @@ export function RoutingTable({ initialRules = [] }: { initialRules?: RoutingRule
           <Button
             variant="dark"
             disabled={!chain.trim() || !reason.trim()}
-            onClick={() => {
+            onClick={async () => {
               if (!editing) return;
+              const nextChain = chain.split(",").map((item) => item.trim()).filter(Boolean);
+              const res = await fetch("/api/admin-platform/routing", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: editing.id, chain: nextChain, reason: reason.trim() }),
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                announce(err.error?.message ?? "Failed to update routing chain");
+                return;
+              }
               setRules((current) => current.map((rule) => rule.id === editing.id
-                ? { ...rule, chain: chain.split(",").map((item) => item.trim()).filter(Boolean), updatedBy: "ops@harvey", updatedAt: "2026-11-19" }
+                ? { ...rule, chain: nextChain, updatedBy: "ops@harvey", updatedAt: new Date().toISOString().slice(0, 10) }
                 : rule));
               announce(`${editing.task} routing updated. Audit event recorded.`);
               setEditing(null);

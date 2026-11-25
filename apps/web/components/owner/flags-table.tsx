@@ -91,7 +91,7 @@ export function FlagsTable({ initialRows = [] }: { initialRows?: FeatureFlag[] }
         confirmLabel={!target ? "Confirm" : target.flag.enabled ? "Disable" : "Enable"}
         onConfirm={() => {
           if (!target) return;
-          fetch("/api/admin/feature-flags", {
+          fetch("/api/admin-platform/feature-flags", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: target.flag.id, enabled: !target.flag.enabled, reason: `${target.flag.enabled ? "Disable" : "Enable"} ${target.flag.key}` }),
@@ -144,7 +144,7 @@ export function FlagsTable({ initialRows = [] }: { initialRows?: FeatureFlag[] }
         <div className="mt-20 flex justify-end gap-8 border-t border-line pt-16">
           <Button variant="ghost" onClick={() => setCreating(false)}>Cancel</Button>
           <Button variant="dark" disabled={!key.trim() || !scopeRef.trim() || !owner.trim() || !expiry || !reason.trim()} onClick={() => {
-            fetch("/api/admin/feature-flags", {
+            fetch("/api/admin-platform/feature-flags", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
