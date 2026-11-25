@@ -237,6 +237,9 @@ export default function AssistantPage() {
   const [showFilesDrawer, setShowFilesDrawer] = React.useState(false);
   const [showPromptsMenu, setShowPromptsMenu] = React.useState(false);
   const [showCustomizeMenu, setShowCustomizeMenu] = React.useState(false);
+  const [availableAgents, setAvailableAgents] = React.useState<Array<{ id: string; name: string; instructions?: string; status?: string }>>([]);
+  const [selectedAgent, setSelectedAgent] = React.useState<{ id: string; name: string; instructions?: string } | null>(null);
+  const [showAgentPicker, setShowAgentPicker] = React.useState(false);
 
   // Customization settings
   const [customStyle, setCustomStyle] = React.useState({
@@ -313,6 +316,18 @@ export default function AssistantPage() {
   const filesDrawerRef = React.useRef<HTMLDivElement>(null);
   const promptsMenuRef = React.useRef<HTMLDivElement>(null);
   const customizeMenuRef = React.useRef<HTMLDivElement>(null);
+
+  // Fetch available workspace agents
+  React.useEffect(() => {
+    fetch("/api/agents", { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.agents)) {
+          setAvailableAgents(data.agents);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Auto-select first matter if available and none selected yet
   React.useEffect(() => {
@@ -455,6 +470,27 @@ export default function AssistantPage() {
           customization: customStyle,
         }),
       });
+
+      if (selectedAgent) {
+        const runRes = await fetch(`/api/agents/${selectedAgent.id}/runs`, {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            matter_id: selectedMatter?.id || undefined,
+            input: text,
+          }),
+        });
+        const runData = await runRes.json().catch(() => ({}));
+        const agentRunId = runData?.run?.id;
+        if (agentRunId) {
+          router.push(`/threads/${threadId}?agentRunId=${encodeURIComponent(agentRunId)}&agentName=${encodeURIComponent(selectedAgent.name)}`);
+          return;
+        }
+      }
 
       router.push(`/threads/${threadId}`);
     } catch (err) {
@@ -908,6 +944,77 @@ export default function AssistantPage() {
                       className="w-full text-center text-[12px] text-meta hover:text-ink py-4"
                     >
                       Open Vault directory →
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Run with Agent */}
+            <div className="relative flex items-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAgentPicker((prev) => !prev);
+                  setShowMatterPicker(false);
+                  setShowProjectPicker(false);
+                }}
+                className={`ctx-btn flex items-center gap-8 text-[13.5px] tracking-[-0.005em] transition-colors ${
+                  selectedAgent ? "text-ink font-medium" : "text-ink hover:text-black"
+                }`}
+              >
+                {agentBotIcon}
+                <span>{selectedAgent ? `Agent: ${selectedAgent.name}` : "Run with agent"}</span>
+              </button>
+              {selectedAgent && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedAgent(null)}
+                  className="text-meta hover:text-red text-[13px] leading-none ml-1 px-1 py-0.5 rounded hover:bg-[#F0EFEB] transition-colors"
+                  title="Clear agent"
+                >
+                  ×
+                </button>
+              )}
+
+              {showAgentPicker && (
+                <div className="absolute top-[26px] left-0 z-50 w-[300px] rounded-8 border border-line bg-white p-6 shadow-md">
+                  <div className="px-8 py-6 text-[11px] font-semibold text-meta uppercase tracking-wider border-b border-line mb-4 flex items-center justify-between">
+                    <span>Delegate to agent</span>
+                    <span className="text-[10px] text-faint">{availableAgents.length} available</span>
+                  </div>
+                  <div className="max-h-[220px] overflow-y-auto flex flex-col gap-1">
+                    {availableAgents.length === 0 ? (
+                      <div className="p-8 text-[12px] text-meta">No agents yet. Create one in Agents.</div>
+                    ) : (
+                      availableAgents.map((ag) => (
+                        <button
+                          key={ag.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedAgent(ag);
+                            setShowAgentPicker(false);
+                          }}
+                          className={`w-full text-left px-8 py-6 rounded-6 text-[12.5px] flex flex-col transition-colors ${
+                            selectedAgent?.id === ag.id ? "bg-fill font-medium text-ink" : "text-ink2 hover:bg-[#F9F9F8]"
+                          }`}
+                        >
+                          <span className="font-medium">{ag.name}</span>
+                          {ag.instructions && <span className="text-[11px] text-meta truncate">{ag.instructions}</span>}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  <div className="pt-6 border-t border-line mt-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAgentPicker(false);
+                        router.push("/agents");
+                      }}
+                      className="w-full text-center text-[12px] text-meta hover:text-ink py-4"
+                    >
+                      Browse all agents →
                     </button>
                   </div>
                 </div>

@@ -446,6 +446,76 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
     Record<number, { id: string; title: string; subtitle: string; href: string }>
   >({});
   const [saveToast, setSaveToast] = React.useState<string | null>(null);
+  const [agentRunId, setAgentRunId] = React.useState<string | null>(null);
+  const [agentName, setAgentName] = React.useState<string>("Agent");
+  const [agentRun, setAgentRun] = React.useState<{
+    id: string;
+    status: string;
+    error?: string | null;
+    steps?: Array<{ ord: number; name: string; status: string }>;
+  } | null>(null);
+  const [agentActionBusy, setAgentActionBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const runId = params.get("agentRunId");
+    const name = params.get("agentName");
+    if (runId) setAgentRunId(runId);
+    if (name) setAgentName(name);
+  }, []);
+
+  const loadAgentRun = React.useCallback(async (runId: string) => {
+    try {
+      const res = await fetch(`/api/agents/runs/${runId}`, { credentials: "include", cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.run) {
+        setAgentRun({
+          id: data.run.id,
+          status: data.run.status,
+          error: data.run.error,
+          steps: data.steps ?? data.run.steps ?? [],
+        });
+      }
+    } catch {}
+  }, []);
+
+  React.useEffect(() => {
+    if (!agentRunId) return;
+    void loadAgentRun(agentRunId);
+    const timer = setInterval(() => {
+      void loadAgentRun(agentRunId);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [agentRunId, loadAgentRun]);
+
+  const handleAgentApprove = async () => {
+    if (!agentRunId || agentActionBusy) return;
+    setAgentActionBusy(true);
+    try {
+      await fetch(`/api/agents/runs/${agentRunId}/approve`, { method: "POST", credentials: "include" });
+      await loadAgentRun(agentRunId);
+    } finally {
+      setAgentActionBusy(false);
+    }
+  };
+
+  const handleAgentReject = async () => {
+    if (!agentRunId || agentActionBusy) return;
+    setAgentActionBusy(true);
+    try {
+      await fetch(`/api/agents/runs/${agentRunId}/reject`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Rejected by user in thread" }),
+      });
+      await loadAgentRun(agentRunId);
+    } finally {
+      setAgentActionBusy(false);
+    }
+  };
 
   const handleSaveAsDocument = async (content: string, index: number) => {
     setSavingDraftIndex(index);
@@ -977,6 +1047,69 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
               </div>
             </div>
           ))}
+
+          {agentRun && (
+            <div className="border border-line rounded-10 bg-card p-16 ml-[36px] max-w-[78%]">
+              <div className="flex items-center justify-between gap-12 mb-10">
+                <div className="flex items-center gap-8">
+                  <span className="text-[12.5px] font-semibold text-ink">{agentName}</span>
+                  <span className="text-[11px] text-meta">Agent run</span>
+                </div>
+                <span
+                  className={`inline-flex items-center h-[20px] px-8 rounded-4 border text-[10.5px] font-medium ${
+                    agentRun.status === "completed"
+                      ? "bg-green-pill-bg border-green-pill-border text-green"
+                      : agentRun.status === "awaiting_approval"
+                      ? "bg-[#FDF8EE] border-[#E8D5B0] text-[#A5762A]"
+                      : agentRun.status === "failed" || agentRun.status === "cancelled"
+                      ? "bg-[#FDF1F2] border-[#F5C2C7] text-red"
+                      : "bg-white border-line text-meta"
+                  }`}
+                >
+                  {agentRun.status.replace(/_/g, " ")}
+                </span>
+              </div>
+
+              {agentRun.status === "awaiting_approval" && (
+                <div className="mb-10 flex items-center justify-between gap-12 rounded-8 border border-line bg-white p-12 text-[12px]">
+                  <span className="text-ink2">Human approval required before executing this agent run.</span>
+                  <div className="flex items-center gap-8 shrink-0">
+                    <button
+                      type="button"
+                      disabled={agentActionBusy}
+                      onClick={() => void handleAgentReject()}
+                      className="h-28 px-10 rounded-6 border border-line bg-white text-[11.5px] font-medium text-ink hover:bg-fill disabled:opacity-50"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={agentActionBusy}
+                      onClick={() => void handleAgentApprove()}
+                      className="h-28 px-12 rounded-6 bg-ink text-white text-[11.5px] font-medium hover:bg-hover-dark disabled:opacity-50"
+                    >
+                      Approve &amp; Run
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {Array.isArray(agentRun.steps) && agentRun.steps.length > 0 && (
+                <div className="space-y-6 border-t border-line pt-10 text-[12px]">
+                  {agentRun.steps.map((step) => (
+                    <div key={step.ord} className="flex items-center justify-between text-ink2">
+                      <span>{step.ord}. {step.name}</span>
+                      <span className="text-[11px] text-meta">{step.status}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {agentRun.error && (
+                <div className="mt-8 text-[11.5px] text-red">{agentRun.error}</div>
+              )}
+            </div>
+          )}
 
           {streaming && (
             <div className="flex justify-start">
