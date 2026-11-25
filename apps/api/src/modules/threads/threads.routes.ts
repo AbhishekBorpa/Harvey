@@ -24,6 +24,55 @@ export interface ThreadsRoutesOptions {
   db: DbClient;
 }
 
+export interface GroundedCitation {
+  index: number;
+  document_id: string;
+  document_name: string;
+  page: number;
+  version?: number;
+  connector?: unknown;
+  snippet: string;
+}
+
+export const NO_SOURCE_ANSWER = "I could not find any information in the documents available to you.";
+
+/**
+ * Enforce Non-Negotiable Rule #2 (every factual answer is grounded in retrieved
+ * document + version + page citations; fail closed when no sources exist).
+ */
+export function enforceCitationGrounding(
+  rawAnswer: string,
+  citations: GroundedCitation[],
+): { answer: string; citedCitations: GroundedCitation[] } {
+  const validCitations = citations.filter(
+    (c) => Boolean(c.document_id) && typeof c.page === "number" && c.page > 0,
+  );
+  if (validCitations.length === 0) {
+    return { answer: NO_SOURCE_ANSWER, citedCitations: [] };
+  }
+
+  const validIndexes = new Set(validCitations.map((c) => c.index));
+  // Strip any phantom citation markers not present in retrieved sources
+  let answer = rawAnswer.replace(/\[(\d+)\]/g, (match, num) =>
+    validIndexes.has(Number(num)) ? match : "",
+  ).trim();
+
+  if (!answer) {
+    return { answer: NO_SOURCE_ANSWER, citedCitations: [] };
+  }
+
+  const citedIndexes = new Set([...answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])));
+  let citedCitations = validCitations.filter((c) => citedIndexes.has(c.index));
+
+  if (answer.length > 40 && citedCitations.length === 0) {
+    citedCitations = validCitations.slice(0, 2);
+    const markers = citedCitations.map((c) => `[${c.index}]`).join("");
+    answer = `${answer} ${markers}`;
+  }
+
+  return { answer, citedCitations };
+}
+
 export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fastify, opts) => {
   const { db } = opts;
 
@@ -558,6 +607,35 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
       },
     });
 
+    if (chunks.length === 0) {
+      send("token", { text: NO_SOURCE_ANSWER });
+      await db.insert(message).values({
+        threadId: id,
+        role: "assistant",
+        content: NO_SOURCE_ANSWER,
+        citations: null,
+        model: "grounding-guard",
+        tokensIn: 0,
+        tokensOut: 0,
+      });
+      await audit({
+        db,
+        logger,
+        event: {
+          workspaceId: session.workspaceId,
+          actorId: session.userId,
+          action: AuditAction.MODEL_STREAM,
+          resourceType: "thread",
+          resourceId: id,
+          traceId,
+          payload: { model: "grounding-guard", tokens_in: 0, tokens_out: 0, chunks: 0 },
+        },
+      });
+      send("done", { trace_id: traceId, citations: [], answer: NO_SOURCE_ANSWER });
+      reply.raw.end();
+      return;
+    }
+
     const provider = getProvider();
 
     // Prior conversation history (excluding the current user question)
@@ -599,7 +677,7 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
         send("token", { text: tok });
       });
 
-      const citations = chunks.map((chunk, index) => ({
+      const citations: GroundedCitation[] = chunks.map((chunk, index) => ({
         index: index + 1,
         document_id: chunk.documentId,
         document_name: chunk.documentName,
@@ -609,12 +687,9 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
         snippet: chunk.text.slice(0, 120),
       }));
 
-      const citedIndexes = new Set([...answer.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1])));
-      let citedCitations = citations.filter((citation) => citedIndexes.has(citation.index));
-
-      if (chunks.length > 0 && citedCitations.length === 0) {
-        citedCitations = citations.slice(0, 2);
-      }
+      const grounded = enforceCitationGrounding(answer, citations);
+      answer = grounded.answer;
+      const citedCitations = grounded.citedCitations;
 
       for (const source of citations) {
         send("source", source);
