@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Button, Dialog } from "@harvey/ui";
 
 type M = { name: string; tier: string; context: string; cost: string; status: string };
 type R = { task: string; model: string; description: string };
@@ -9,6 +10,13 @@ export default function AdminModelsPage() {
   const [models, setModels] = React.useState<M[]>([]);
   const [routing, setRouting] = React.useState<R[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [requestOpen, setRequestOpen] = React.useState(false);
+  const [requestModelName, setRequestModelName] = React.useState("");
+  const [requestReason, setRequestReason] = React.useState("");
+  const [requestNotice, setRequestNotice] = React.useState<string | null>(null);
+  const [allowPremium, setAllowPremium] = React.useState(true);
+  const [hardStop, setHardStop] = React.useState(true);
+  const [editingAccess, setEditingAccess] = React.useState(false);
 
   React.useEffect(() => {
     fetch("/api/admin/models", { credentials: "include" })
@@ -27,9 +35,21 @@ export default function AdminModelsPage() {
           <p className="mt-8 text-[13.5px] tracking-[-0.005em] text-meta">Which models this workspace may use, and which one handles which task.</p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <button className="flex items-center gap-6 h-[30px] px-12 border border-line rounded-6 font-sans text-[12.5px] font-medium text-ink bg-white hover:bg-card">Request a model</button>
+          <button
+            type="button"
+            onClick={() => setRequestOpen(true)}
+            className="flex items-center gap-6 h-[30px] px-12 border border-line rounded-6 font-sans text-[12.5px] font-medium text-ink bg-white hover:bg-card"
+          >
+            Request a model
+          </button>
         </div>
       </div>
+
+      {requestNotice && (
+        <div className="mt-12 rounded-6 border border-green-pill-border bg-green-pill-bg px-12 py-8 text-[12px] text-green">
+          {requestNotice}
+        </div>
+      )}
 
       <div className="grid grid-cols-4 gap-14 mt-24">
         {[
@@ -89,10 +109,35 @@ export default function AdminModelsPage() {
           <div className="border border-line rounded-10 overflow-hidden mb-16">
             <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Controls</h2>
             <div className="p-[15px_16px]">
-              {[["Allow premium model", "Yes"], ["Who can use premium", "Partners + Group leads"], ["Hard stop at cap", "Yes"], ["Inference region", "EU only"]].map(([k, v]) => (
+              {[
+                ["Allow premium model", allowPremium ? "Yes" : "No"],
+                ["Who can use premium", "Partners + Group leads"],
+                ["Hard stop at cap", hardStop ? "Yes" : "No"],
+                ["Inference region", "EU only"],
+              ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-[#F3F2F0] first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
               ))}
-              <div className="mt-12"><button className="w-full flex justify-center h-[30px] items-center border border-line rounded-6 text-[12.5px] font-medium text-ink bg-white hover:bg-card">Edit access</button></div>
+              {editingAccess && (
+                <div className="mt-10 pt-10 border-t border-line flex flex-col gap-8 text-[12px] text-ink">
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <span>Allow premium model</span>
+                    <input type="checkbox" checked={allowPremium} onChange={(e) => setAllowPremium(e.target.checked)} />
+                  </label>
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <span>Hard stop at cap</span>
+                    <input type="checkbox" checked={hardStop} onChange={(e) => setHardStop(e.target.checked)} />
+                  </label>
+                </div>
+              )}
+              <div className="mt-12">
+                <button
+                  type="button"
+                  onClick={() => setEditingAccess((prev) => !prev)}
+                  className="w-full flex justify-center h-[30px] items-center border border-line rounded-6 text-[12.5px] font-medium text-ink bg-white hover:bg-card"
+                >
+                  {editingAccess ? "Done" : "Edit access"}
+                </button>
+              </div>
             </div>
           </div>
           <div className="border border-line rounded-10 overflow-hidden mb-16">
@@ -101,6 +146,40 @@ export default function AdminModelsPage() {
           </div>
         </div>
       </div>
+
+      <Dialog open={requestOpen} onClose={() => setRequestOpen(false)} title="Request a model" width={460}>
+        <label className="block text-[12px] font-medium text-ink mb-6" htmlFor="req-model-name">Model name / provider</label>
+        <input
+          id="req-model-name"
+          className="w-full h-36 px-10 border border-line rounded-8 text-[13px] text-ink bg-white"
+          value={requestModelName}
+          onChange={(e) => setRequestModelName(e.target.value)}
+          placeholder="e.g. Claude Sonnet 4 (Anthropic)"
+        />
+        <label className="block text-[12px] font-medium text-ink mt-12 mb-6" htmlFor="req-model-reason">Use case</label>
+        <textarea
+          id="req-model-reason"
+          className="w-full h-72 p-10 border border-line rounded-8 text-[13px] text-ink bg-white resize-none"
+          value={requestReason}
+          onChange={(e) => setRequestReason(e.target.value)}
+          placeholder="Why does your firm need this model?"
+        />
+        <div className="mt-16 flex justify-end gap-8">
+          <Button variant="ghost" onClick={() => setRequestOpen(false)}>Cancel</Button>
+          <Button
+            variant="dark"
+            disabled={!requestModelName.trim() || !requestReason.trim()}
+            onClick={() => {
+              setRequestNotice(`Model request submitted for "${requestModelName.trim()}". Platform owner review queued.`);
+              setRequestOpen(false);
+              setRequestModelName("");
+              setRequestReason("");
+            }}
+          >
+            Submit request
+          </Button>
+        </div>
+      </Dialog>
     </main>
   );
 }

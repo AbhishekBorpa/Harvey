@@ -11,6 +11,12 @@ type Overview = {
 
 export default function AdminSettingsPage() {
   const [o, setO] = React.useState<Overview | null>(null);
+  const [notifications, setNotifications] = React.useState<Record<string, boolean>>({
+    "Weekly adoption report": true,
+    "Connector auth failures": true,
+    "Matter access changes": true,
+    "New guest invites": true,
+  });
   React.useEffect(() => {
     fetch("/api/admin/overview", { credentials: "include" })
       .then((r) => r.json())
@@ -49,12 +55,24 @@ export default function AdminSettingsPage() {
       <div className="border border-line rounded-10 overflow-hidden mt-16 max-w-[720px]">
         <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Notifications</h2>
         <div className="p-0">
-          {["Weekly adoption report", "Connector auth failures", "Matter access changes", "New guest invites"].map((t) => (
-            <div key={t} className="flex items-center gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0">
-              <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">{t}</b></div>
-              <span className="w-[34px] h-[20px] rounded-full relative cursor-pointer flex-0-0-34 bg-green"><span className="absolute top-[2px] left-[16px] w-[16px] h-[16px] rounded-full bg-white shadow" /></span>
-            </div>
-          ))}
+          {["Weekly adoption report", "Connector auth failures", "Matter access changes", "New guest invites"].map((t) => {
+            const on = notifications[t] ?? true;
+            return (
+              <div key={t} className="flex items-center gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0">
+                <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">{t}</b></div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={t}
+                  onClick={() => setNotifications((prev) => ({ ...prev, [t]: !on }))}
+                  className={`w-[34px] h-[20px] rounded-full relative cursor-pointer flex-0-0-34 transition-colors ${on ? "bg-green" : "bg-[#D9D8D5]"}`}
+                >
+                  <span className={`absolute top-[2px] w-[16px] h-[16px] rounded-full bg-white shadow transition-all ${on ? "left-[16px]" : "left-[2px]"}`} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       </div>
     </main>

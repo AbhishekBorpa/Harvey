@@ -547,7 +547,11 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (fastif
   fastify.get("/models", async (request, reply) => {
     const traceId = request.id ?? crypto.randomUUID();
     await requireAdmin(request);
-    const modelRows = await db.select().from(model).orderBy(asc(model.name));
+    const modelRows = await db
+      .select()
+      .from(model)
+      .where(sql`${model.status} != 'killed'`)
+      .orderBy(asc(model.name));
     const routingRows = await db.select().from(routingRule).orderBy(asc(routingRule.task));
     const models = modelRows.map((m) => ({
       id: m.id,
