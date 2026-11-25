@@ -50,6 +50,26 @@ type FactSummary = {
   issues: string[];
 };
 
+type ClauseCategorySummary = {
+  category: string;
+  coverageCount: number;
+  totalDocuments: number;
+  outlierCount: number;
+  dominantValue: string | null;
+};
+
+type DocumentClauseMatch = {
+  documentId: string;
+  documentName: string;
+  category: string;
+  found: boolean;
+  page: number | null;
+  excerpt: string | null;
+  normalizedValue: string | null;
+  isOutlier: boolean;
+  outlierReason: string | null;
+};
+
 const mtile = (
   <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
     <path d="M1.9 4.9a1.5 1.5 0 0 1 1.5-1.5h2.4l1.5 1.7h4.9a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5H3.4a1.5 1.5 0 0 1-1.5-1.5z" />
@@ -169,6 +189,9 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
   const [factsExtracting, setFactsExtracting] = React.useState(false);
   const [factFilter, setFactFilter] = React.useState<"all" | "conflicts">("all");
   const [selectedEntity, setSelectedEntity] = React.useState<string | null>(null);
+  const [clauseCategories, setClauseCategories] = React.useState<ClauseCategorySummary[]>([]);
+  const [clauseMatches, setClauseMatches] = React.useState<DocumentClauseMatch[]>([]);
+  const [clausesLoading, setClausesLoading] = React.useState(false);
 
   const loadData = React.useCallback(() => {
     Promise.all([
@@ -229,6 +252,20 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
       await loadFacts();
     }
   };
+
+  const loadClauses = React.useCallback(async () => {
+    setClausesLoading(true);
+    try {
+      const res = await fetch(`/api/matters/${matterId}/clauses`, { credentials: "include", cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setClauseCategories((data.categories ?? []) as ClauseCategorySummary[]);
+        setClauseMatches((data.matches ?? []) as DocumentClauseMatch[]);
+      }
+    } finally {
+      setClausesLoading(false);
+    }
+  }, [matterId]);
 
   React.useEffect(() => {
     loadData();
@@ -437,6 +474,19 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
           {factSummary && factSummary.total > 0 && (
             <span className="n text-[11px] text-faint ml-5">{factSummary.total}</span>
           )}
+        </button>
+        <button
+          className={`tab h-[34px] px-12 text-[12.5px] border-b-[1.5px] mb-[-1px] transition-colors cursor-pointer ${
+            activeTab === "Clause Matrix"
+              ? "text-ink font-medium border-b-ink"
+              : "border-transparent text-meta hover:text-ink"
+          }`}
+          onClick={() => {
+            setActiveTab("Clause Matrix");
+            if (clauseCategories.length === 0 && !clausesLoading) void loadClauses();
+          }}
+        >
+          Clause Matrix
         </button>
       </div>
 
@@ -864,6 +914,104 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                         )}
                       </div>
                     ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "Clause Matrix" && (
+            <div className="flex flex-col gap-12">
+              <div className="border border-line rounded-10 p-16 bg-white flex flex-wrap items-center justify-between gap-12">
+                <div>
+                  <h3 className="text-[13px] font-semibold text-ink m-0">Clause-Level Portfolio Benchmarking</h3>
+                  <p className="text-[12px] text-meta m-0 mt-2">
+                    Compare key contract clauses across {matter.name} and spot deviations from portfolio norms.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadClauses()}
+                  disabled={clausesLoading}
+                  className="h-[30px] px-12 rounded-6 border border-line bg-white text-[12px] font-medium text-ink hover:bg-card cursor-pointer"
+                >
+                  {clausesLoading ? "Scanning…" : "Refresh matrix"}
+                </button>
+              </div>
+
+              {clauseCategories.length > 0 && (
+                <div className="grid grid-cols-3 gap-8">
+                  {clauseCategories.map((c) => (
+                    <div key={c.category} className="border border-line rounded-10 bg-white p-12 flex flex-col gap-4">
+                      <div className="flex items-center justify-between gap-6">
+                        <span className="text-[12px] font-semibold text-ink">{c.category}</span>
+                        {c.outlierCount > 0 && (
+                          <span className="px-6 py-0.5 rounded-full bg-[#FDF2F2] text-red text-[10px] font-semibold">
+                            {c.outlierCount} outlier{c.outlierCount > 1 ? "s" : ""}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11.5px] text-meta">
+                        Coverage: {c.coverageCount} / {c.totalDocuments} docs
+                        {c.dominantValue ? ` · Norm: ${c.dominantValue}` : ""}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {clausesLoading ? (
+                <div className="border border-line rounded-10 p-20 bg-white text-[12px] text-meta">
+                  Scanning matter documents for clause benchmarks…
+                </div>
+              ) : clauseMatches.filter((m) => m.found).length === 0 ? (
+                <div className="border border-line rounded-10 p-24 bg-white text-center text-[12px] text-meta">
+                  No indexed contract clauses found across this matter&apos;s documents yet.
+                </div>
+              ) : (
+                <div className="border border-line rounded-10 bg-white overflow-hidden">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="h-[38px] border-b border-line bg-card text-[11.5px] font-semibold text-meta">
+                        <th className="px-12">Document</th>
+                        <th className="px-12">Clause</th>
+                        <th className="px-12">Position</th>
+                        <th className="px-12">Excerpt</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line text-[12px]">
+                      {clauseMatches
+                        .filter((m) => m.found)
+                        .map((m) => (
+                          <tr key={`${m.documentId}-${m.category}`} className="align-top">
+                            <td className="px-12 py-10 font-medium text-ink whitespace-nowrap">
+                              <Link
+                                href={`/documents/${m.documentId}${m.page ? `?page=${m.page}` : ""}`}
+                                className="hover:underline text-ink"
+                              >
+                                {m.documentName}
+                              </Link>
+                              {m.page && <div className="text-[11px] text-meta font-normal">p. {m.page}</div>}
+                            </td>
+                            <td className="px-12 py-10 text-ink2 whitespace-nowrap">{m.category}</td>
+                            <td className="px-12 py-10 whitespace-nowrap">
+                              <span
+                                className={`px-6 py-1 rounded-full text-[10.5px] font-medium ${
+                                  m.isOutlier ? "bg-[#FDF2F2] text-red" : "bg-[#EBF3EF] text-green"
+                                }`}
+                              >
+                                {m.normalizedValue ?? "Found"}
+                              </span>
+                              {m.outlierReason && (
+                                <div className="text-[10.5px] text-red mt-3">{m.outlierReason}</div>
+                              )}
+                            </td>
+                            <td className="px-12 py-10 text-meta leading-[1.4] max-w-[360px]">
+                              {m.excerpt}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
