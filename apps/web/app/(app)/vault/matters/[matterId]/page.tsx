@@ -709,6 +709,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
       <ManageAccessModal
         open={manageAccessOpen}
         onClose={() => setManageAccessOpen(false)}
+        matterId={matter.id}
         matterName={matter.name}
       />
     </main>

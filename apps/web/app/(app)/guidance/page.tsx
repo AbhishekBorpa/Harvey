@@ -172,6 +172,30 @@ export default function GuidancePage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Load rules from API on mount
+  React.useEffect(() => {
+    fetch("/api/guidance", { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const apiRules = data?.rules ?? data?.guidance;
+        if (Array.isArray(apiRules) && apiRules.length > 0) {
+          setRules(
+            apiRules.map((r: any) => ({
+              id: r.id,
+              category: r.category ?? "General",
+              title: r.title,
+              scope: r.scope ?? "Everyone",
+              desc: r.body ?? r.desc ?? "",
+              owner: "WS",
+              updated: r.updatedAt ? new Date(r.updatedAt).toLocaleDateString() : "Active",
+              enabled: Boolean(r.enabled ?? true),
+            })),
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Save rules to localStorage
   const updateRules = React.useCallback((next: GuideRule[] | ((prev: GuideRule[]) => GuideRule[])) => {
     setRules((prev) => {
@@ -190,9 +214,17 @@ export default function GuidancePage() {
   // Toggle single rule switch
   const handleToggle = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
+    const current = rules.find((r) => r.id === id);
+    const nextEnabled = current ? !current.enabled : true;
     updateRules((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled, updated: "Just now" } : r))
+      prev.map((r) => (r.id === id ? { ...r, enabled: nextEnabled, updated: "Just now" } : r))
     );
+    void fetch(`/api/guidance/${id}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: nextEnabled }),
+    }).catch(() => {});
   };
 
   // Open edit modal
@@ -210,9 +242,10 @@ export default function GuidancePage() {
     e.preventDefault();
     if (!editRule || !editTitle.trim() || !editDesc.trim()) return;
 
+    const targetId = editRule.id;
     updateRules((prev) =>
       prev.map((r) =>
-        r.id === editRule.id
+        r.id === targetId
           ? {
               ...r,
               title: editTitle.trim(),
@@ -225,22 +258,54 @@ export default function GuidancePage() {
           : r
       )
     );
+    void fetch(`/api/guidance/${targetId}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: editTitle.trim(),
+        body: editDesc.trim(),
+        enabled: editEnabled,
+      }),
+    }).catch(() => {});
     setEditRule(null);
   };
 
   // Delete rule
   const handleDeleteRule = (id: string) => {
     updateRules((prev) => prev.filter((r) => r.id !== id));
+    void fetch(`/api/guidance/${id}`, {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => {});
     setEditRule(null);
   };
 
   // Create new rule
-  const handleCreateRule = (e: React.FormEvent) => {
+  const handleCreateRule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newDesc.trim()) return;
 
+    let createdId = `g-${Date.now()}`;
+    try {
+      const res = await fetch("/api/guidance", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newTitle.trim(),
+          body: newDesc.trim(),
+          enabled: newEnabled,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        createdId = data.rule?.id ?? data.guidance?.id ?? createdId;
+      }
+    } catch {}
+
     const rule: GuideRule = {
-      id: `g-${Date.now()}`,
+      id: createdId,
       title: newTitle.trim(),
       category: newCategory,
       scope: newScope,
