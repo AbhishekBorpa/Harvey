@@ -85,9 +85,33 @@ export default function TableNewPage() {
     }
   };
 
+  const addColumn = () => {
+    setColumns((current) => [
+      ...current,
+      { name: "New Column", type: "Text", required: false },
+    ]);
+  };
+
+  const updateColumn = (index: number, patch: Partial<ColumnDef>) => {
+    setColumns((current) =>
+      current.map((col, i) => (i === index ? { ...col, ...patch } : col)),
+    );
+  };
+
+  const removeColumn = (index: number) => {
+    setColumns((current) => current.filter((_, i) => i !== index));
+  };
+
   const createTable = async () => {
     if (!title.trim()) {
       setStatus("Table title is required.");
+      return;
+    }
+    const validColumns = columns
+      .map((col) => ({ ...col, name: col.name.trim() }))
+      .filter((col) => col.name.length > 0);
+    if (validColumns.length === 0) {
+      setStatus("Add at least one column.");
       return;
     }
     setStatus("Creating…");
@@ -98,7 +122,7 @@ export default function TableNewPage() {
       body: JSON.stringify({
         name: title.trim(),
         matterId: matterId || undefined,
-        columns,
+        columns: validColumns,
         rows: selectedDocuments.map((documentId) => ({ documentId })),
       }),
     });
@@ -123,7 +147,7 @@ export default function TableNewPage() {
         {status && <p className="mt-16 text-[12.5px] text-meta">{status}</p>}
         <div className="hacts ml-auto flex items-center gap-8">
           <Link href="/tables">
-            <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
+            <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-hover-ghost-bg hover:border-hover-ghost-border">
               Back to tables
             </Button>
           </Link>
@@ -161,14 +185,14 @@ export default function TableNewPage() {
             id="title"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
+            className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none"
             placeholder="e.g. Credit agreements — key terms"
           />
         </div>
 
         <div className="field mb-18">
           <label htmlFor="matter" className="block text-[12px] font-medium text-ink2 mb-6">Matter</label>
-          <select id="matter" value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
+          <select id="matter" value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
             <option value="">Select a matter</option>
             {matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.name}</option>)}
           </select>
@@ -176,16 +200,16 @@ export default function TableNewPage() {
 
         <div className="field mb-18">
           <label htmlFor="documents" className="block text-[12px] font-medium text-ink2 mb-6">Documents</label>
-          <div className="border border-[#E3E2DF] rounded-8 bg-white p-10 min-h-[120px]">
+          <div className="border border-line rounded-8 bg-white p-10 min-h-[120px]">
             <p className="text-[11.5px] text-meta">Select the documents to include in this review table.</p>
             <div className="mt-6 flex flex-wrap gap-4">
               {documents.map((doc) => (
-                <span key={doc.id} className="flex items-center gap-6 h-[30px] px-10 rounded-8 border border-[#E3E2DF] bg-white font-sans text-[12.5px] whitespace-nowrap">
+                <span key={doc.id} className="flex items-center gap-6 h-[30px] px-10 rounded-8 border border-line bg-white font-sans text-[12.5px] whitespace-nowrap">
                   <input
                     type="checkbox"
                     checked={selectedDocuments.includes(doc.id)}
                     onChange={(event) => setSelectedDocuments((current) => event.target.checked ? [...current, doc.id] : current.filter((id) => id !== doc.id))}
-                    className="w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 text-ink focus:ring-0"
+                    className="w-[14px] h-[14px] border border-border-active rounded-4 text-ink focus:ring-0"
                   />
                   {doc.name}
                 </span>
@@ -195,14 +219,57 @@ export default function TableNewPage() {
         </div>
 
         <div className="field mb-18">
-          <label className="block text-[12px] font-medium text-ink2 mb-6">Columns to extract</label>
-          <div className="space-y-4">
-            {columns.map((col) => (
-              <div key={col.name} className="flex items-center gap-8">
-                <input type="checkbox" defaultChecked={col.required} className="w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 text-ink focus:ring-0" />
-                <span className="text-[12.5px] font-medium text-ink">{col.name}</span>
-                <span className="ml-auto text-[11px] text-meta">{col.type}</span>
-                {col.required && <span className="ml-2 text-[10px] font-medium text-[#4E7D68]">required</span>}
+          <div className="flex items-center justify-between mb-6">
+            <label className="block text-[12px] font-medium text-ink2">Columns to extract</label>
+            <button
+              type="button"
+              onClick={addColumn}
+              className="text-[12px] font-medium text-ink hover:underline cursor-pointer"
+            >
+              + Add column
+            </button>
+          </div>
+          <div className="space-y-6">
+            {columns.map((col, idx) => (
+              <div key={idx} className="flex items-center gap-8 border border-line rounded-8 bg-white px-10 py-6">
+                <input
+                  type="text"
+                  aria-label={`Column ${idx + 1} name`}
+                  value={col.name}
+                  onChange={(e) => updateColumn(idx, { name: e.target.value })}
+                  placeholder="Column name"
+                  className="flex-1 min-w-0 h-[28px] px-8 border border-line rounded-6 bg-white font-sans text-[12.5px] text-ink outline-none"
+                />
+                <select
+                  aria-label={`Column ${idx + 1} type`}
+                  value={col.type}
+                  onChange={(e) => updateColumn(idx, { type: e.target.value })}
+                  className="h-[28px] px-8 border border-line rounded-6 bg-white font-sans text-[12px] text-ink2 outline-none"
+                >
+                  <option value="Text">Text</option>
+                  <option value="Date">Date</option>
+                  <option value="Number">Number</option>
+                  <option value="Currency">Currency</option>
+                  <option value="Boolean">Boolean</option>
+                </select>
+                <label className="flex items-center gap-4 text-[11.5px] text-meta cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={col.required}
+                    onChange={(e) => updateColumn(idx, { required: e.target.checked })}
+                    className="w-[13px] h-[13px] border border-border-active rounded-4 text-ink focus:ring-0"
+                  />
+                  <span className={col.required ? "text-green font-medium" : ""}>Required</span>
+                </label>
+                <button
+                  type="button"
+                  aria-label={`Remove column ${col.name || idx + 1}`}
+                  onClick={() => removeColumn(idx)}
+                  disabled={columns.length <= 1}
+                  className="h-[24px] w-[24px] flex items-center justify-center rounded-4 text-meta hover:text-red hover:bg-chip-pdf disabled:opacity-30 cursor-pointer"
+                >
+                  ×
+                </button>
               </div>
             ))}
           </div>
