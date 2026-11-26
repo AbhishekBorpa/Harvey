@@ -118,4 +118,42 @@ describe("Review Table Auto-Sync on Vault Upload", () => {
       .where(eq(auditEvent.action, "review_table.auto_synced"));
     expect(audits).toHaveLength(1);
   });
+
+  it("suggests structured review table columns from a natural-language goal", async () => {
+    const [ws] = await db
+      .insert(workspace)
+      .values({ name: "Suggest Columns Workspace", region: "eu-central-1" })
+      .returning();
+
+    await db.insert(user).values({
+      workspaceId: ws.id,
+      email: "alice@firm.com",
+      name: "Alice Partner",
+      idpSubject: "stub|alice@firm.com",
+    });
+
+    const loginRes = await built.app.inject({
+      method: "POST",
+      url: "/auth/session",
+      payload: { email: "alice@firm.com" },
+    });
+    const raw = loginRes.headers["set-cookie"];
+    const cookie = (Array.isArray(raw) ? raw[0] : raw)?.split(";")[0] ?? "";
+
+    const res = await built.app.inject({
+      method: "POST",
+      url: "/review-tables/suggest-columns",
+      headers: { cookie, "idempotency-key": "suggest-cols-1" },
+      payload: {
+        goal: "Review vendor MSAs for governing law, liability cap, termination notice, and auto-renewal.",
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    const names = body.columns.map((c: { name: string }) => c.name);
+    expect(names).toContain("Governing Law");
+    expect(names).toContain("Limitation of Liability");
+    expect(names).toContain("Termination & Notice");
+    expect(names).toContain("Term & Auto-Renewal");
+  });
 });

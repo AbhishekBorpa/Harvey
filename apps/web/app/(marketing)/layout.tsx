@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { MARKETING_NAV, MARKETING_PLAIN_LINKS, FOOTER_COLUMNS } from "@/lib/marketing";
 
 // Real-site order: Products, Solutions, Customers, Security, Resources, Company.
@@ -10,9 +11,9 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <header className="fixed inset-x-0 top-0 z-50 h-[72px] bg-white/90 backdrop-blur">
         <div className="max-w-[1920px] mx-auto px-28 md:px-32 lg:px-36 xl:px-40">
           <div className="relative flex items-center justify-between h-[72px]">
-            <a href="/" className="flex items-center shrink-0 z-10" aria-label="Home">
+            <Link href="/" className="flex items-center shrink-0 z-10" aria-label="Home">
               <span className="font-serif text-[28px] font-normal leading-[39.2px] text-ink">Harvey</span>
-            </a>
+            </Link>
             <nav className="hidden lg:flex items-center absolute left-1/2 -translate-x-1/2 text-[14px] font-medium text-ink">
               {NAV_ORDER.map((key) =>
                 key === "__plain__" ? (

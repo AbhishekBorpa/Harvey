@@ -152,7 +152,7 @@ function renderInlineWithCitations(
                 key={nIdx}
                 type="button"
                 onClick={() => onCitationClick?.(matchedCitation)}
-                className="cite inline-flex items-center justify-center min-w-[15px] h-[15px] px-[3px] ml-[3px] rounded-[4px] bg-[#F1F0ED] text-meta text-[9.5px] font-semibold hover:bg-[#E7E5E1] hover:text-ink cursor-pointer align-[1px] transition-colors"
+                className="cite inline-flex items-center justify-center min-w-[15px] h-[15px] px-[3px] ml-[3px] rounded-[4px] bg-chip-plain-bg text-meta text-[9.5px] font-semibold hover:bg-skeleton-h hover:text-ink cursor-pointer align-[1px] transition-colors"
                 title={`Citation [${n}]: ${matchedCitation.document_name} p. ${matchedCitation.page}`}
               >
                 {n}
@@ -193,7 +193,7 @@ function FormattedMessage({
           {currentList.map((item, idx) => (
             <li
               key={idx}
-              className="relative pl-[16px] text-[14px] leading-[1.62] text-[#22201D] before:content-[''] before:absolute before:left-[2px] before:top-[9px] before:w-[4px] before:h-[4px] before:rounded-full before:bg-[#C4C2BD]"
+              className="relative pl-[16px] text-[14px] leading-[1.62] text-ink-body before:content-[''] before:absolute before:left-[2px] before:top-[9px] before:w-[4px] before:h-[4px] before:rounded-full before:bg-faint"
             >
               {renderInlineWithCitations(item, citations, onCitationClick)}
             </li>
@@ -233,11 +233,11 @@ function FormattedMessage({
               </thead>
               <tbody>
                 {dataRows.map((row, rIdx) => (
-                  <tr key={rIdx} className="border-b border-[#F3F2F0] last:border-b-0">
+                  <tr key={rIdx} className="border-b border-divider-kv last:border-b-0">
                     {row.map((cell, cIdx) => (
                       <td
                         key={cIdx}
-                        className={`p-[9px_12px] text-[#22201D] border-b border-[#F3F2F0] last:border-b-0 ${
+                        className={`p-[9px_12px] text-ink-body border-b border-divider-kv last:border-b-0 ${
                           cIdx === 0 ? "w-[34%] text-meta font-medium" : ""
                         }`}
                       >
@@ -308,7 +308,7 @@ function FormattedMessage({
 
     if (trimmed.length > 0) {
       blocks.push(
-        <p key={`p-${i}`} className="mb-[12px] text-[14px] leading-[1.62] text-[#22201D]">
+        <p key={`p-${i}`} className="mb-[12px] text-[14px] leading-[1.62] text-ink-body">
           {renderInlineWithCitations(trimmed, citations, onCitationClick)}
         </p>
       );
@@ -337,7 +337,7 @@ function ArtifactCard({
   return (
     <div className="gen done my-[16px] border border-line rounded-12 p-[14px_15px] bg-white max-w-[460px] shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
       <div className="ghead flex items-center gap-11">
-        <span className="doc-ico w-[34px] h-[34px] shrink-0 rounded-8 bg-[#EEF4FB] flex items-center justify-center text-[#2B5FA8]">
+        <span className="doc-ico w-[34px] h-[34px] shrink-0 rounded-8 bg-chip-doc flex items-center justify-center text-blue">
           <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round">
             <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z"/>
             <path d="M9.2 2.4v3.6h3.6"/>
@@ -351,19 +351,19 @@ function ArtifactCard({
       </div>
 
       <div className="thumb my-[13px] border border-line rounded-8 bg-white p-[14px_16px] relative overflow-hidden" aria-hidden="true">
-        <div className="ln w1 h-[7px] w-[52%] bg-[#E7E5E1] rounded-[3px] mb-[10px]" />
-        <div className="ln w2 h-[5px] w-full bg-[#F0EFED] rounded-[3px] mb-[7px]" />
-        <div className="ln w3 h-[5px] w-[96%] bg-[#F0EFED] rounded-[3px] mb-[7px]" />
-        <div className="ln w4 h-[5px] w-[88%] bg-[#F0EFED] rounded-[3px] mb-[7px]" />
-        <div className="ln w5 h-[5px] w-[94%] bg-[#F0EFED] rounded-[3px] mb-[7px]" />
-        <div className="ln w6 h-[5px] w-[64%] bg-[#F0EFED] rounded-[3px]" />
+        <div className="ln w1 h-[7px] w-[52%] bg-skeleton-h rounded-[3px] mb-[10px]" />
+        <div className="ln w2 h-[5px] w-full bg-skeleton-l rounded-[3px] mb-[7px]" />
+        <div className="ln w3 h-[5px] w-[96%] bg-skeleton-l rounded-[3px] mb-[7px]" />
+        <div className="ln w4 h-[5px] w-[88%] bg-skeleton-l rounded-[3px] mb-[7px]" />
+        <div className="ln w5 h-[5px] w-[94%] bg-skeleton-l rounded-[3px] mb-[7px]" />
+        <div className="ln w6 h-[5px] w-[64%] bg-skeleton-l rounded-[3px]" />
         <div className="absolute inset-x-0 bottom-0 h-[26px] bg-gradient-to-t from-white to-transparent" />
       </div>
 
-      <div className="gacts flex items-center gap-8 mt-12 pt-12 border-t border-[#F4F3F1]">
+      <div className="gacts flex items-center gap-8 mt-12 pt-12 border-t border-hover-card">
         <Link
           href={href}
-          className="gbtn dark h-[28px] px-11 rounded-6 bg-ink text-white text-[12px] font-medium flex items-center justify-center hover:bg-[#26241F] no-underline"
+          className="gbtn dark h-[28px] px-11 rounded-6 bg-ink text-white text-[12px] font-medium flex items-center justify-center hover:bg-hover-dark no-underline"
         >
           Open in editor
         </Link>
@@ -950,7 +950,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                         <div className="avatar w-[24px] h-[24px] shrink-0 rounded-7 bg-ink flex items-center justify-center mt-1">
                           {assistantAvatar}
                         </div>
-                        <div className="answer flex-1 min-w-0 text-[14px] leading-[1.62] tracking-[-0.004em] text-[#22201D]">
+                        <div className="answer flex-1 min-w-0 text-[14px] leading-[1.62] tracking-[-0.004em] text-ink-body">
                           <FormattedMessage
                             content={m.content}
                             citations={m.citations}
@@ -1005,13 +1005,13 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                               }}
                               className="src w-full text-left flex items-center gap-9 rounded-8 py-[7px] px-[9px] text-[12.5px] text-ink2 hover:bg-card no-underline transition-colors"
                             >
-                              <span className="pdf w-[20px] h-[20px] shrink-0 rounded-5 bg-[#FDF1F2] flex items-center justify-center">
+                              <span className="pdf w-[20px] h-[20px] shrink-0 rounded-5 bg-chip-pdf flex items-center justify-center">
                                 {pdfIcon}
                               </span>
                               <div className="flex items-center gap-6 min-w-0 flex-1">
                                 <span className="truncate">{source.documentName}</span>
                                 {source.connector && (
-                                  <span className="shrink-0 px-5 py-0.5 rounded-full bg-[#EBF3EF] text-[#2D5A43] text-[9.5px] font-semibold tracking-wide uppercase">
+                                  <span className="shrink-0 px-5 py-0.5 rounded-full bg-chip-green text-chip-green-text text-[9.5px] font-semibold tracking-wide uppercase">
                                     {source.connector}
                                   </span>
                                 )}
@@ -1034,7 +1034,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                         <button
                           onClick={() => handleFeedback(i, "good")}
                           className={`w-[26px] h-[26px] rounded-6 flex items-center justify-center transition-colors ${
-                            feedback[i] === "good" ? "text-[#4E7D68] bg-[#EBF3EF]" : "text-meta hover:bg-fill hover:text-ink"
+                            feedback[i] === "good" ? "text-green bg-chip-green" : "text-meta hover:bg-fill hover:text-ink"
                           }`}
                           aria-label="Good"
                           title={feedback[i] === "good" ? "Helpful response recorded" : "Mark as helpful"}
@@ -1044,7 +1044,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                         <button
                           onClick={() => handleFeedback(i, "bad")}
                           className={`w-[26px] h-[26px] rounded-6 flex items-center justify-center transition-colors ${
-                            feedback[i] === "bad" ? "text-[#B23B3B] bg-[#FDF1F2]" : "text-meta hover:bg-fill hover:text-ink"
+                            feedback[i] === "bad" ? "text-red bg-chip-pdf" : "text-meta hover:bg-fill hover:text-ink"
                           }`}
                           aria-label="Bad"
                           title={feedback[i] === "bad" ? "Feedback recorded" : "Mark as unhelpful"}
@@ -1067,7 +1067,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                           disabled={savingDraftIndex === i}
                           className={`inline-flex items-center gap-5 h-[26px] px-8 rounded-6 text-[11.5px] font-medium border transition-colors ${
                             savedDrafts[i]
-                              ? "bg-[#EBF3EF] border-[#C3DEC0] text-[#2D5A43]"
+                              ? "bg-chip-green border-green-pill-border text-chip-green-text"
                               : "bg-white border-line text-meta hover:text-ink hover:bg-fill"
                           }`}
                           title="Save this draft directly to the Matter Vault"
@@ -1097,21 +1097,21 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                         <button
                           type="button"
                           onClick={() => sendFollowup("Draft a formal termination notice based on these provisions.")}
-                          className="inline-flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12px] text-ink2 whitespace-nowrap hover:bg-[#FCFCFB] hover:border-[#E2E1DE] transition-colors"
+                          className="inline-flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12px] text-ink2 whitespace-nowrap hover:bg-hover-ghost-bg hover:border-hover-ghost-border transition-colors"
                         >
                           Draft a termination notice
                         </button>
                         <button
                           type="button"
                           onClick={() => sendFollowup("Compare with the Delta Supply side letter terms.")}
-                          className="inline-flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12px] text-ink2 whitespace-nowrap hover:bg-[#FCFCFB] hover:border-[#E2E1DE] transition-colors"
+                          className="inline-flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12px] text-ink2 whitespace-nowrap hover:bg-hover-ghost-bg hover:border-hover-ghost-border transition-colors"
                         >
                           Compare with the Delta Supply side letter
                         </button>
                         <button
                           type="button"
                           onClick={() => sendFollowup("What exact advance notice must we give to avoid automatic renewal?")}
-                          className="inline-flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12px] text-ink2 whitespace-nowrap hover:bg-[#FCFCFB] hover:border-[#E2E1DE] transition-colors"
+                          className="inline-flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12px] text-ink2 whitespace-nowrap hover:bg-hover-ghost-bg hover:border-hover-ghost-border transition-colors"
                         >
                           What notice must we give to avoid renewal?
                         </button>
@@ -1146,9 +1146,9 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                     agentRun.status === "completed"
                       ? "bg-green-pill-bg border-green-pill-border text-green"
                       : agentRun.status === "awaiting_approval"
-                      ? "bg-[#FDF8EE] border-[#E8D5B0] text-[#A5762A]"
+                      ? "bg-[var(--amber)]/10 border-[var(--amber)]/40 text-amber"
                       : agentRun.status === "failed" || agentRun.status === "cancelled"
-                      ? "bg-[#FDF1F2] border-[#F5C2C7] text-red"
+                      ? "bg-chip-pdf border-[var(--red)]/40 text-red"
                       : "bg-white border-line text-meta"
                   }`}
                 >
@@ -1204,9 +1204,9 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
               )}
 
               {agentRun.pendingNudge && (
-                <div className="mb-10 rounded-8 border border-[#E8D5B0] bg-[#FDF8EE] p-12 text-[12px] space-y-8">
+                <div className="mb-10 rounded-8 border border-[var(--amber)]/40 bg-[var(--amber)]/10 p-12 text-[12px] space-y-8">
                   <div className="flex items-center justify-between gap-8">
-                    <span className="font-semibold text-[#A5762A]">
+                    <span className="font-semibold text-amber">
                       Judgment needed{agentRun.pendingNudge.stepName ? ` · ${agentRun.pendingNudge.stepName}` : ""}
                     </span>
                   </div>
@@ -1270,7 +1270,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                   <div className="avatar w-[24px] h-[24px] shrink-0 rounded-7 bg-ink flex items-center justify-center mt-1">
                     {assistantAvatar}
                   </div>
-                  <div className="answer flex-1 min-w-0 text-[14px] leading-[1.62] tracking-[-0.004em] text-[#22201D]">
+                  <div className="answer flex-1 min-w-0 text-[14px] leading-[1.62] tracking-[-0.004em] text-ink-body">
                     {current ? (
                       <FormattedMessage
                         content={current}
@@ -1291,13 +1291,13 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                     <div className="lbl text-[11px] font-semibold tracking-[0.04em] uppercase text-faint mb-[9px]">Sources</div>
                     {groupSources(currentCitations).map((source) => (
                       <div key={source.documentId} className="src flex items-center gap-9 rounded-8 py-[7px] px-[9px] text-[12.5px] text-ink2">
-                        <span className="pdf w-[20px] h-[20px] shrink-0 rounded-5 bg-[#FDF1F2] flex items-center justify-center">
+                        <span className="pdf w-[20px] h-[20px] shrink-0 rounded-5 bg-chip-pdf flex items-center justify-center">
                           {pdfIcon}
                         </span>
                         <div className="flex items-center gap-6 min-w-0 flex-1">
                           <span className="truncate">{source.documentName}</span>
                           {source.connector && (
-                            <span className="shrink-0 px-5 py-0.5 rounded-full bg-[#EBF3EF] text-[#2D5A43] text-[9.5px] font-semibold tracking-wide uppercase">
+                            <span className="shrink-0 px-5 py-0.5 rounded-full bg-chip-green text-chip-green-text text-[9.5px] font-semibold tracking-wide uppercase">
                               {source.connector}
                             </span>
                           )}
@@ -1312,7 +1312,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
           )}
 
           {error && (
-            <div className="ml-[36px] p-12 rounded-8 bg-[#FEF2F2] border border-[#FCA5A5] text-[13px] text-red">
+            <div className="ml-[36px] p-12 rounded-8 bg-chip-pdf border border-[var(--red)]/30 text-[13px] text-red">
               {error}
             </div>
           )}
@@ -1323,7 +1323,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
 
       <div className="chatfoot flex-shrink-0 p-[0_24px_24px]">
         <div className="max-w-[760px] mx-auto">
-          <div className="prompt bg-fill rounded-12 p-[10px_10px_8px] border border-transparent focus-within:border-[#D5D3CD] transition-colors">
+          <div className="prompt bg-fill rounded-12 p-[10px_10px_8px] border border-transparent focus-within:border-border-active transition-colors">
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -1336,7 +1336,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
               disabled={streaming}
               placeholder="Ask a follow-up…"
               rows={2}
-              className="w-full border-0 bg-transparent resize-none outline-none font-sans text-[14px] leading-[1.45] text-ink p-[2px_6px_0] placeholder:text-[#9A9891] disabled:opacity-60"
+              className="w-full border-0 bg-transparent resize-none outline-none font-sans text-[14px] leading-[1.45] text-ink p-[2px_6px_0] placeholder:text-faint disabled:opacity-60"
             />
             <div className="prompt-bar relative flex items-center h-[30px] mt-4">
               <div className="relative" ref={filesMenuRef}>
@@ -1344,7 +1344,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                   type="button"
                   onClick={() => setShowFilesMenu((v) => !v)}
                   className={`tb flex items-center gap-6 h-[26px] px-[7px] pl-[5px] rounded-6 text-[12px] tracking-[-0.005em] transition-colors ${
-                    showFilesMenu ? "bg-[#EFEEEB] text-ink font-medium" : "text-ink2 hover:bg-[#EFEEEB]"
+                    showFilesMenu ? "bg-hover-tb text-ink font-medium" : "text-ink2 hover:bg-hover-tb"
                   }`}
                 >
                   {filesIcon}
@@ -1360,7 +1360,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                       {matterDocs.length > 0 ? (
                         matterDocs.map((doc: any) => (
                           <div key={doc.id} className="flex items-center gap-8 p-6 rounded-6 hover:bg-fill transition-colors">
-                            <span className="w-20 h-20 rounded-4 bg-[#FDF1F2] flex items-center justify-center shrink-0">
+                            <span className="w-20 h-20 rounded-4 bg-chip-pdf flex items-center justify-center shrink-0">
                               {pdfIcon}
                             </span>
                             <div className="flex-1 min-w-0">
@@ -1374,7 +1374,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                       ) : (
                         <>
                           <div className="flex items-center gap-8 p-6 rounded-6 hover:bg-fill transition-colors">
-                            <span className="w-20 h-20 rounded-4 bg-[#FDF1F2] flex items-center justify-center shrink-0">
+                            <span className="w-20 h-20 rounded-4 bg-chip-pdf flex items-center justify-center shrink-0">
                               {pdfIcon}
                             </span>
                             <div className="flex-1 min-w-0">
@@ -1383,7 +1383,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                             </div>
                           </div>
                           <div className="flex items-center gap-8 p-6 rounded-6 hover:bg-fill transition-colors">
-                            <span className="w-20 h-20 rounded-4 bg-[#FDF1F2] flex items-center justify-center shrink-0">
+                            <span className="w-20 h-20 rounded-4 bg-chip-pdf flex items-center justify-center shrink-0">
                               {pdfIcon}
                             </span>
                             <div className="flex-1 min-w-0">
@@ -1392,7 +1392,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                             </div>
                           </div>
                           <div className="flex items-center gap-8 p-6 rounded-6 hover:bg-fill transition-colors">
-                            <span className="w-20 h-20 rounded-4 bg-[#FDF1F2] flex items-center justify-center shrink-0">
+                            <span className="w-20 h-20 rounded-4 bg-chip-pdf flex items-center justify-center shrink-0">
                               {pdfIcon}
                             </span>
                             <div className="flex-1 min-w-0">
@@ -1423,7 +1423,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                   type="button"
                   onClick={() => setShowPromptsMenu((v) => !v)}
                   className={`tb opt flex items-center gap-6 h-[26px] px-7 rounded-6 text-[12px] tracking-[-0.005em] transition-colors ${
-                    showPromptsMenu ? "bg-[#EFEEEB] text-ink font-medium" : "text-ink2 hover:bg-[#EFEEEB]"
+                    showPromptsMenu ? "bg-hover-tb text-ink font-medium" : "text-ink2 hover:bg-hover-tb"
                   }`}
                 >
                   {promptsIcon}
@@ -1454,12 +1454,12 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                 )}
               </div>
 
-              <span className="tb-sep opt w-[1px] h-[13px] bg-[#DFDEDA] mx-6" />
+              <span className="tb-sep opt w-[1px] h-[13px] bg-sep mx-6" />
 
               <button
                 type="button"
                 onClick={() => setShowCustomizeModal(true)}
-                className="tb opt flex items-center gap-6 h-[26px] px-7 rounded-6 text-[12px] tracking-[-0.005em] text-ink2 whitespace-nowrap hover:bg-[#EFEEEB] transition-colors"
+                className="tb opt flex items-center gap-6 h-[26px] px-7 rounded-6 text-[12px] tracking-[-0.005em] text-ink2 whitespace-nowrap hover:bg-hover-tb transition-colors"
               >
                 {customizeIcon}
                 Customize
@@ -1467,7 +1467,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
 
               <button
                 type="button"
-                className="ask ml-auto h-[28px] px-12 rounded-7 bg-ink text-white text-[12.5px] tracking-[-0.005em] flex items-center gap-6 hover:bg-[#26241F] disabled:opacity-40 transition-colors"
+                className="ask ml-auto h-[28px] px-12 rounded-7 bg-ink text-white text-[12.5px] tracking-[-0.005em] flex items-center gap-6 hover:bg-hover-dark disabled:opacity-40 transition-colors"
                 onClick={send}
                 disabled={streaming || !input.trim()}
               >
@@ -1505,8 +1505,8 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
           </div>
           <div className="flex items-center justify-between py-6 border-b border-line">
             <span className="text-meta">Grounded Retrieval</span>
-            <span className="text-[#4E7D68] font-medium flex items-center gap-4">
-              <span className="w-6 h-6 rounded-full bg-[#4E7D68]" />
+            <span className="text-green font-medium flex items-center gap-4">
+              <span className="w-6 h-6 rounded-full bg-green" />
               Active (Permissions-scoped)
             </span>
           </div>
@@ -1525,7 +1525,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
             <button
               type="button"
               onClick={() => setShowCustomizeModal(false)}
-              className="h-[30px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-[#26241F]"
+              className="h-[30px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-hover-dark"
             >
               Done
             </button>
@@ -1542,7 +1542,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
         {selectedCitation && (
           <div className="flex flex-col gap-12">
             <div className="flex items-center gap-10 p-10 rounded-8 bg-fill">
-              <span className="pdf w-[24px] h-[24px] shrink-0 rounded-5 bg-[#FDF1F2] flex items-center justify-center">
+              <span className="pdf w-[24px] h-[24px] shrink-0 rounded-5 bg-chip-pdf flex items-center justify-center">
                 {pdfIcon}
               </span>
               <div className="flex-1 min-w-0">
@@ -1565,8 +1565,8 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
             </div>
 
             <div className="text-[11.5px] text-meta border-t border-line pt-8 flex items-center justify-between">
-              <span className="flex items-center gap-4 text-[#4E7D68] font-medium">
-                <span className="w-5 h-5 rounded-full bg-[#4E7D68]" />
+              <span className="flex items-center gap-4 text-green font-medium">
+                <span className="w-5 h-5 rounded-full bg-green" />
                 Permission Scoped
               </span>
               <span>Postgres RLS Verified</span>

@@ -31,6 +31,14 @@ function needsIdempotency(method: string, url: string): boolean {
   if (/^\/(workflows|agents)\/runs\/[^/]+\/(approve|reject|cancel|nudge|nudge\/respond)$/.test(path)) {
     return false;
   }
+  // These are idempotent-by-nature scan/classify/suggest operations — no Idempotency-Key required.
+  if (
+    path === "/horizon/scan" ||
+    /^\/matters\/[^/]+\/documents\/classify$/.test(path) ||
+    path === "/review-tables/suggest-columns"
+  ) {
+    return false;
+  }
   const createsSpaceResource =
     path === "/spaces" ||
     path === "/spaces/" ||

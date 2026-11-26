@@ -144,7 +144,7 @@ function formatRelative(iso?: string) {
 
 function docIcon(mime: string, name: string) {
   if (mime === "application/pdf" || name.endsWith(".pdf")) {
-    return <span className="di pdf w-[20px] h-[20px] shrink-0 rounded-5 bg-[#FDF1F2] flex items-center justify-center">{pdfIconSmall}</span>;
+    return <span className="di pdf w-[20px] h-[20px] shrink-0 rounded-5 bg-chip-pdf flex items-center justify-center">{pdfIconSmall}</span>;
   }
   if (
     mime === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
@@ -152,9 +152,9 @@ function docIcon(mime: string, name: string) {
     name.endsWith(".xlsx") ||
     name.endsWith(".xls")
   ) {
-    return <span className="di xls w-[20px] h-[20px] shrink-0 rounded-5 bg-[#EFF7F1] flex items-center justify-center">{xlsIconSmall}</span>;
+    return <span className="di xls w-[20px] h-[20px] shrink-0 rounded-5 bg-chip-xls flex items-center justify-center">{xlsIconSmall}</span>;
   }
-  return <span className="di doc w-[20px] h-[20px] shrink-0 rounded-5 bg-[#EEF4FB] flex items-center justify-center">{docIconSmall}</span>;
+  return <span className="di doc w-[20px] h-[20px] shrink-0 rounded-5 bg-chip-doc flex items-center justify-center">{docIconSmall}</span>;
 }
 
 function getDocType(mime: string, name: string) {
@@ -388,7 +388,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
 
   return (
     <main className="main flex-1 min-w-0 flex flex-col overflow-y-auto p-[22px_40px_40px_32px]">
-      <div style={{ display: "flex", alignItems: "center" }}>
+      <div className="flex items-center">
         <div className="crumb flex items-center gap-7 text-[12.5px] text-faint">
           <Link href="/vault" className="hover:text-ink"><span>Vault</span></Link>
           <span>/</span>
@@ -397,14 +397,14 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
         <div className="hacts ml-auto flex items-center gap-8">
           <button
             onClick={() => setUploadDocOpen(true)}
-            className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 border border-line bg-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#FCFCFB] hover:border-[#E2E1DE] transition-colors cursor-pointer"
+            className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 border border-line bg-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-ghost-bg hover:border-hover-ghost-border transition-colors cursor-pointer"
           >
             {addIcon}
             Add documents
           </button>
           <Link
             href={`/assistant?matterId=${matter.id}`}
-            className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 bg-ink text-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#26241F] transition-colors cursor-pointer"
+            className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 bg-ink text-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-dark transition-colors cursor-pointer"
           >
             {askIcon}
             Ask about this matter
@@ -419,8 +419,8 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
         <div>
           <h1 className="m-0 text-[22px] font-semibold tracking-[-0.018em] text-ink flex items-center gap-10">
             {matter.name}
-            <span className="pill inline-flex items-center gap-5 h-[20px] px-[7px] rounded-5 bg-[#F2F7F3] border border-[#E1EDE5] text-[11px] font-medium text-[#4E7D68]">
-              <span className="i w-[5px] h-[5px] rounded-full bg-[#4E7D68]" />
+            <span className="pill inline-flex items-center gap-5 h-[20px] px-[7px] rounded-5 bg-green-pill-bg border border-green-pill-border text-[11px] font-medium text-green">
+              <span className="i w-[5px] h-[5px] rounded-full bg-green" />
               Active
             </span>
           </h1>
@@ -434,7 +434,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
               {owners.map((o, i) => (
                 <span
                   key={i}
-                  className={`av w-[19px] h-[19px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white ${
+                  className={`av w-[19px] h-[19px] rounded-[50%] bg-avatar-bg text-avatar-text text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white ${
                     i === 0 ? "ml-0" : "-ml-[5px]"
                   }`}
                 >
@@ -523,7 +523,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
             <>
               {/* Toolbar */}
               <div className="toolbar flex items-center gap-8 mb-12">
-                <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta w-[240px] focus-within:ring-1 focus-within:ring-ink">
+                <label className="search flex items-center gap-8 h-[30px] px-10 bg-fill rounded-8 text-meta w-[240px] focus-within:ring-1 focus-within:ring-ink">
                   {searchIcon()}
                   <input
                     type="text"
@@ -531,7 +531,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                     aria-label="Search this matter"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-[#8F8C85]"
+                    className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-faint"
                   />
                 </label>
 
@@ -543,7 +543,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                       setTypeMenuOpen(!typeMenuOpen);
                       setStatusMenuOpen(false);
                     }}
-                    className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 font-sans text-[12.5px] text-ink hover:bg-[#FCFCFB] cursor-pointer"
+                    className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 font-sans text-[12.5px] text-ink hover:bg-hover-ghost-bg cursor-pointer"
                   >
                     Type {typeFilter !== "all" ? `(${typeFilter.toUpperCase()})` : ""}
                     {filterIcon}
@@ -582,7 +582,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                       setStatusMenuOpen(!statusMenuOpen);
                       setTypeMenuOpen(false);
                     }}
-                    className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 font-sans text-[12.5px] text-ink hover:bg-[#FCFCFB] cursor-pointer"
+                    className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 font-sans text-[12.5px] text-ink hover:bg-hover-ghost-bg cursor-pointer"
                   >
                     Status {statusFilter !== "all" ? `(${statusFilter})` : ""}
                     {filterIcon}
@@ -666,7 +666,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                     className={`chk w-[14px] h-[14px] border rounded-4 cursor-pointer flex items-center justify-center ${
                       selectedDocs.size > 0 && selectedDocs.size === filteredDocs.length
                         ? "bg-ink border-ink text-white"
-                        : "border-[#D9D8D5]"
+                        : "border-border-active"
                     }`}
                   >
                     {selectedDocs.size > 0 && selectedDocs.size === filteredDocs.length ? "✓" : ""}
@@ -693,12 +693,12 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                     return (
                       <div
                         key={d.id}
-                        className="drow grid grid-cols-[26px_2.6fr_0.55fr_0.6fr_0.5fr_0.7fr_0.9fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] last:border-b-0 text-[12.5px] text-ink2 cursor-pointer hover:bg-[#FCFCFB] relative"
+                        className="drow grid grid-cols-[26px_2.6fr_0.55fr_0.6fr_0.5fr_0.7fr_0.9fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-hover-card last:border-b-0 text-[12.5px] text-ink2 cursor-pointer hover:bg-hover-ghost-bg relative"
                       >
                         <span
                           onClick={(e) => toggleSelectDoc(d.id, e)}
                           className={`chk w-[14px] h-[14px] border rounded-4 cursor-pointer flex items-center justify-center ${
-                            isSelected ? "bg-ink border-ink text-white" : "border-[#D9D8D5]"
+                            isSelected ? "bg-ink border-ink text-white" : "border-border-active"
                           }`}
                         >
                           {isSelected ? "✓" : ""}
@@ -716,7 +716,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                         <span className="ds text-meta text-[12px]">{formatSize(d.size)}</span>
 
                         <span className="dby text-meta text-[12px]">
-                          <span className="av w-[19px] h-[19px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
+                          <span className="av w-[19px] h-[19px] rounded-[50%] bg-avatar-bg text-avatar-text text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
                             {d.name.charAt(0).toUpperCase()}
                           </span>
                         </span>
@@ -725,9 +725,9 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
 
                         <span className="dst">
                           {d.status === "Reviewed" || d.status === "active" ? (
-                            <span className="st done text-[11px] font-medium text-[#4E7D68]">Reviewed</span>
+                            <span className="st done text-[11px] font-medium text-green">Reviewed</span>
                           ) : d.status === "In review" ? (
-                            <span className="st prog text-[11px] font-medium text-[#A5762A]">In review</span>
+                            <span className="st prog text-[11px] font-medium text-amber">In review</span>
                           ) : (
                             <span className="dash text-[11px] text-faint">—</span>
                           )}
@@ -764,7 +764,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                               </Link>
                               <button
                                 onClick={(e) => handleDeleteDoc(d.id, e)}
-                                className="w-full text-left px-8 py-5 rounded-4 text-[#B0303F] hover:bg-[#FDF1F2]"
+                                className="w-full text-left px-8 py-5 rounded-4 text-red hover:bg-chip-pdf"
                               >
                                 Delete document
                               </button>
@@ -787,7 +787,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
               </p>
               <Link
                 href={`/tables/new?matterId=${matter.id}`}
-                className="inline-flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12px] font-medium hover:bg-[#26241F]"
+                className="inline-flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12px] font-medium hover:bg-hover-dark"
               >
                 + Create review table
               </Link>
@@ -802,7 +802,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
               </p>
               <Link
                 href={`/assistant?matterId=${matter.id}`}
-                className="inline-flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12px] font-medium hover:bg-[#26241F]"
+                className="inline-flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12px] font-medium hover:bg-hover-dark"
               >
                 Start chat in this matter
               </Link>
@@ -815,7 +815,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
               {docs.length === 0 ? (
                 <p className="text-[12px] text-meta m-0">No recorded activity on this matter yet.</p>
               ) : (
-                <div className="divide-y divide-[#F4F3F1] text-[12px] text-meta">
+                <div className="divide-y divide-hover-card text-[12px] text-meta">
                   {docs.slice(0, 10).map((d) => (
                     <div key={d.id} className="py-8 flex justify-between">
                       <span>Document uploaded: <b>{d.name}</b></span>
@@ -840,7 +840,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                   type="button"
                   onClick={() => void extractFacts()}
                   disabled={factsExtracting}
-                  className="h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12px] font-medium hover:bg-[#26241F] disabled:opacity-60 cursor-pointer"
+                  className="h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12px] font-medium hover:bg-hover-dark disabled:opacity-60 cursor-pointer"
                 >
                   {factsExtracting ? "Extracting…" : facts.length > 0 ? "Re-extract facts" : "Extract facts"}
                 </button>
@@ -890,7 +890,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                     onClick={() => setFactFilter(factFilter === "conflicts" ? "all" : "conflicts")}
                     className={`h-[26px] px-10 rounded-6 text-[11.5px] border cursor-pointer ${
                       factFilter === "conflicts"
-                        ? "bg-[#FDF2F2] text-red border-[#E5B8B8]"
+                        ? "bg-[var(--chip-pdf)] text-red border-[var(--red)]/40"
                         : "bg-white text-ink2 border-line hover:bg-card"
                     }`}
                   >
@@ -935,12 +935,12 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                               {f.factType}
                             </span>
                             {f.conflictStatus === "conflict" && (
-                              <span className="px-6 py-2 rounded-full bg-[#FDF2F2] text-red text-[10.5px] font-semibold">
+                              <span className="px-6 py-2 rounded-full bg-[var(--chip-pdf)] text-red text-[10.5px] font-semibold">
                                 Conflict flagged
                               </span>
                             )}
                             {f.conflictStatus === "resolved" && (
-                              <span className="px-6 py-2 rounded-full bg-[#EBF3EF] text-green text-[10.5px] font-semibold">
+                              <span className="px-6 py-2 rounded-full bg-chip-green text-green text-[10.5px] font-semibold">
                                 Resolved
                               </span>
                             )}
@@ -963,7 +963,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                               </span>
                             ))}
                             {f.issues.map((iss) => (
-                              <span key={iss} className="px-6 py-1 rounded-4 bg-[#EEF4FB] text-[#2B5FA8] text-[10.5px] font-medium">
+                              <span key={iss} className="px-6 py-1 rounded-4 bg-chip-doc text-blue text-[10.5px] font-medium">
                                 {iss}
                               </span>
                             ))}
@@ -971,7 +971,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                         )}
 
                         {f.conflictStatus === "conflict" && f.conflictNote && (
-                          <div className="rounded-8 border border-[#E5B8B8] bg-[#FDF2F2] p-8 flex items-center justify-between gap-10">
+                          <div className="rounded-8 border border-[var(--red)]/40 bg-[var(--chip-pdf)] p-8 flex items-center justify-between gap-10">
                             <span className="text-[11.5px] text-red">{f.conflictNote}</span>
                             <button
                               type="button"
@@ -1015,7 +1015,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                       <div className="flex items-center justify-between gap-6">
                         <span className="text-[12px] font-semibold text-ink">{c.category}</span>
                         {c.outlierCount > 0 && (
-                          <span className="px-6 py-0.5 rounded-full bg-[#FDF2F2] text-red text-[10px] font-semibold">
+                          <span className="px-6 py-0.5 rounded-full bg-[var(--chip-pdf)] text-red text-[10px] font-semibold">
                             {c.outlierCount} outlier{c.outlierCount > 1 ? "s" : ""}
                           </span>
                         )}
@@ -1066,7 +1066,7 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
                             <td className="px-12 py-10 whitespace-nowrap">
                               <span
                                 className={`px-6 py-1 rounded-full text-[10.5px] font-medium ${
-                                  m.isOutlier ? "bg-[#FDF2F2] text-red" : "bg-[#EBF3EF] text-green"
+                                  m.isOutlier ? "bg-[var(--chip-pdf)] text-red" : "bg-chip-green text-green"
                                 }`}
                               >
                                 {m.normalizedValue ?? "Found"}
@@ -1096,21 +1096,21 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
               <span>Client</span>
               <b className="font-medium text-ink text-right">{matter.client}</b>
             </div>
-            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6">
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-divider-kv py-6">
               <span>Matter number</span>
               <b className="font-medium text-ink text-right">{matter.number}</b>
             </div>
-            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6">
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-divider-kv py-6">
               <span>Status</span>
               <b className="font-medium text-ink text-right">{matter.status}</b>
             </div>
-            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6">
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-divider-kv py-6">
               <span>Opened</span>
               <b className="font-medium text-ink text-right">
                 {new Date(matter.created_at).toLocaleDateString("en-GB")}
               </b>
             </div>
-            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] py-6 items-center">
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-divider-kv py-6 items-center">
               <span>Access</span>
               <button
                 onClick={() => setManageAccessOpen(true)}
@@ -1129,9 +1129,9 @@ export default function MatterDetailPage({ params }: { params: Promise<{ matterI
               docs.slice(0, 4).map((d, idx) => (
                 <div
                   key={d.id}
-                  className={`act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45] ${idx > 0 ? "border-t border-[#F3F2F0]" : ""}`}
+                  className={`act flex gap-9 py-8 text-[11.5px] text-meta leading-[1.45] ${idx > 0 ? "border-t border-divider-kv" : ""}`}
                 >
-                  <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
+                  <span className="av w-[19px] h-[19px] shrink-0 mt-1 rounded-[50%] bg-avatar-bg text-avatar-text text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
                     {d.name.charAt(0).toUpperCase()}
                   </span>
                   <span className="min-w-0 truncate">

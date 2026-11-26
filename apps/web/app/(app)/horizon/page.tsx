@@ -136,9 +136,9 @@ export default function HorizonScanningPage() {
                   <span
                     className={`px-8 py-2 rounded-full text-[11px] font-semibold shrink-0 ${
                       a.significanceScore >= 90
-                        ? "bg-[#FDF2F2] text-red"
+                        ? "bg-chip-pdf text-red"
                         : a.significanceScore >= 80
-                          ? "bg-[#FDF6E9] text-amber"
+                          ? "bg-[var(--amber)]/10 text-amber"
                           : "bg-fill text-ink"
                     }`}
                   >

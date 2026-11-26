@@ -101,8 +101,8 @@ export default function IntakeTriagePage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-20 items-start">
-        <form onSubmit={(e) => void submitIntake(e)} className="border border-line rounded-10 bg-white p-16 flex flex-col gap-10">
+      <div className="cols flex gap-20 items-start">
+        <form onSubmit={(e) => void submitIntake(e)} className="left w-[360px] shrink-0 border border-line rounded-10 bg-white p-16 flex flex-col gap-10">
           <h2 className="text-[13.5px] font-semibold text-ink m-0">New legal request</h2>
           <input
             type="text"
@@ -177,7 +177,7 @@ export default function IntakeTriagePage() {
           </button>
         </form>
 
-        <div className="flex flex-col gap-10">
+        <div className="right flex-1 min-w-0 flex flex-col gap-10">
           {loading ? (
             <div className="border border-line rounded-10 bg-white p-20 text-[13px] text-meta">Loading intake queue…</div>
           ) : requests.length === 0 ? (
@@ -193,7 +193,7 @@ export default function IntakeTriagePage() {
                     <span
                       className={`px-7 py-1 rounded-full text-[10.5px] font-semibold uppercase ${
                         r.urgency === "critical" || r.urgency === "high"
-                          ? "bg-[#FDF2F2] text-red"
+                          ? "bg-chip-pdf text-red"
                           : "bg-fill text-ink2"
                       }`}
                     >

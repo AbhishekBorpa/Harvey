@@ -13,6 +13,7 @@ import {
 } from "./review-tables.schemas";
 import crypto from "node:crypto";
 import { can, filter } from "@harvey/permissions";
+import { suggestReviewTableColumns } from "./suggest-columns";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
 
@@ -70,6 +71,30 @@ export const reviewTablesRoutes: FastifyPluginAsync<ReviewTablesRoutesOptions> =
     const [row] = await db.insert(reviewTable).values({ workspaceId: session.workspaceId, name: body.name, matterId: body.matterId, columns: body.columns ?? [], rows: body.rows ?? [], createdBy: session.userId }).returning();
     await audit({ db, logger, event: { workspaceId: session.workspaceId, actorId: session.userId, action: AuditAction.REVIEW_TABLE_CREATED, resourceType: "review_table", resourceId: row.id, traceId } });
     return reply.status(201).send({ table: row, trace_id: traceId });
+  });
+
+  fastify.post("/suggest-columns", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const body = z.object({ goal: z.string().trim().min(1).max(1000) }).parse(request.body ?? {});
+
+    const suggestion = suggestReviewTableColumns(body.goal);
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "review_table.columns_suggested",
+        resourceType: "workspace",
+        resourceId: session.workspaceId,
+        traceId,
+        payload: { goal: body.goal, column_count: suggestion.columns.length },
+      },
+    });
+
+    return reply.send({ ...suggestion, trace_id: traceId });
   });
 
   fastify.get<{ Params: { id: string } }>("/:id", async (request, reply) => {

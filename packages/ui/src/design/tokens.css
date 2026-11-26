@@ -39,6 +39,24 @@
   --green-pill-bg: #F2F7F3;
   --green-pill-border: #E1EDE5;
 
+  /* Skeleton / shimmer lines — from chat and vault reference files */
+  --skeleton-h: #E7E5E1;
+  --skeleton-l: #F0EFED;
+
+  /* Blue tinted chip (message nudge, reasoning blocks) */
+  --chip-blue: #DCE9F7;
+  --chip-blue-text: #2B5FA8;
+
+  /* Green tinted chip */
+  --chip-green: #EBF3EF;
+  --chip-green-text: #2D5A43;
+
+  /* Active border (selected row, checked checkbox) */
+  --border-active: #D9D8D5;
+
+  /* Ink near-black used for paragraph text */
+  --ink-body: #22201D;
+
   /* spacing scale (px) — from brief §7 */
   --space-4: 4px;
   --space-8: 8px;
@@ -143,5 +161,14 @@ html[data-theme="connector-rail"],
     --color-avatar-text: var(--avatar-text);
     --color-green-pill-bg: var(--green-pill-bg);
     --color-green-pill-border: var(--green-pill-border);
-  }
 
+    /* New tokens */
+    --color-skeleton-h: var(--skeleton-h);
+    --color-skeleton-l: var(--skeleton-l);
+    --color-chip-blue: var(--chip-blue);
+    --color-chip-blue-text: var(--chip-blue-text);
+    --color-chip-green: var(--chip-green);
+    --color-chip-green-text: var(--chip-green-text);
+    --color-border-active: var(--border-active);
+    --color-ink-body: var(--ink-body);
+  }

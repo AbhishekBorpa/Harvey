@@ -1,5 +1,6 @@
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { LOGO_WALL } from "@/lib/marketing";
 
 const productCards = [
@@ -383,24 +384,24 @@ export default function LandingPage() {
             <div>
               <div className="text-[12px] font-semibold text-ink mb-[12px]">Products</div>
               <ul className="space-y-[8px]">
-                <li><a href="/platform/overview" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Overview</a></li>
-                <li><a href="/platform/agents" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Agents</a></li>
-                <li><a href="/platform/vault" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Vault</a></li>
-                <li><a href="/platform/knowledge" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Knowledge</a></li>
-                <li><a href="/platform/spaces" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Spaces</a></li>
-                <li><a href="/platform/command-center" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Command Center</a></li>
-                <li><a href="/platform/memory" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Memory</a></li>
-                <li><a href="/platform/review-tables" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Review Tables</a></li>
-                <li><a href="/platform/legal-work-orchestration" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Legal Work Orchestration</a></li>
+                <li><Link href="/platform/overview" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Overview</Link></li>
+                <li><Link href="/platform/agents" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Agents</Link></li>
+                <li><Link href="/platform/vault" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Vault</Link></li>
+                <li><Link href="/platform/knowledge" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Knowledge</Link></li>
+                <li><Link href="/platform/spaces" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Spaces</Link></li>
+                <li><Link href="/platform/command-center" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Command Center</Link></li>
+                <li><Link href="/platform/memory" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Memory</Link></li>
+                <li><Link href="/platform/review-tables" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Review Tables</Link></li>
+                <li><Link href="/platform/legal-work-orchestration" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Legal Work Orchestration</Link></li>
               </ul>
             </div>
             <div>
               <div className="text-[12px] font-semibold text-ink mb-[12px]">Apps</div>
               <ul className="space-y-[8px]">
-                <li><a href="/apps/contract-intelligence" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Contract Intelligence</a></li>
-                <li><a href="/apps/horizon-scanning" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Horizon Scanning</a></li>
-                <li><a href="/apps/intake" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Intake</a></li>
-                <li><a href="/apps/facts-chronologies" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Facts & Chronologies</a></li>
+                <li><Link href="/apps/contract-intelligence" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Contract Intelligence</Link></li>
+                <li><Link href="/apps/horizon-scanning" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Horizon Scanning</Link></li>
+                <li><Link href="/apps/intake" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Intake</Link></li>
+                <li><Link href="/apps/facts-chronologies" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Facts &amp; Chronologies</Link></li>
               </ul>
             </div>
             <div>
@@ -414,7 +415,7 @@ export default function LandingPage() {
             <div>
               <div className="text-[12px] font-semibold text-ink mb-[12px]">Resources</div>
               <ul className="space-y-[8px]">
-                <li><a href="/resources" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Resources Hub</a></li>
+                <li><Link href="/resources" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Resources Hub</Link></li>
                 <li><a href="/security" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Security</a></li>
                 <li><a href="/legal" className="text-[12px] text-meta hover:text-ink leading-[1.5] block">Legal</a></li>
               </ul>

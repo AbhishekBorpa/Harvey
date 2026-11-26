@@ -1,10 +1,19 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@harvey/ui";
 import Link from "next/link";
 
-const columns = [
+type ColumnDef = {
+  key?: string;
+  name: string;
+  type: string;
+  prompt?: string;
+  required: boolean;
+};
+
+const DEFAULT_COLUMNS: ColumnDef[] = [
   { name: "Agreement Parties", type: "Text", required: true },
   { name: "Force Majeure Clause", type: "Text", required: true },
   { name: "Concise Summary", type: "Text", required: true },
@@ -12,7 +21,11 @@ const columns = [
 ];
 
 export default function TableNewPage() {
+  const router = useRouter();
   const [title, setTitle] = React.useState("");
+  const [goalPrompt, setGoalPrompt] = React.useState("");
+  const [generatingCols, setGeneratingCols] = React.useState(false);
+  const [columns, setColumns] = React.useState<ColumnDef[]>(DEFAULT_COLUMNS);
   const [matterId, setMatterId] = React.useState("");
   const [matters, setMatters] = React.useState<Array<{ id: string; name: string }>>([]);
   const [selectedDocuments, setSelectedDocuments] = React.useState<string[]>([]);
@@ -45,6 +58,33 @@ export default function TableNewPage() {
       .catch(() => {});
   }, [matterId]);
 
+  const generateColumnsFromGoal = async () => {
+    if (!goalPrompt.trim()) return;
+    setGeneratingCols(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/review-tables/suggest-columns", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ goal: goalPrompt.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message ?? "Could not generate columns.");
+      if (Array.isArray(data.columns) && data.columns.length > 0) {
+        setColumns(data.columns as ColumnDef[]);
+        if (!title.trim() && data.suggestedName) {
+          setTitle(data.suggestedName as string);
+        }
+        setStatus(`Generated ${data.columns.length} columns from your review goal.`);
+      }
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Could not generate columns.");
+    } finally {
+      setGeneratingCols(false);
+    }
+  };
+
   const createTable = async () => {
     if (!title.trim()) {
       setStatus("Table title is required.");
@@ -63,6 +103,10 @@ export default function TableNewPage() {
       }),
     });
     const data = await response.json();
+    if (response.ok && data.table?.id) {
+      router.push(`/tables/${data.table.id}`);
+      return;
+    }
     setStatus(response.ok ? "Review table created" : data.error?.message ?? "Create failed");
   };
   return (
@@ -87,6 +131,30 @@ export default function TableNewPage() {
       </div>
 
       <div className="mt-34 max-w-[620px]">
+        <div className="field mb-18 rounded-10 border border-line bg-card p-14">
+          <label htmlFor="goal" className="block text-[12px] font-semibold text-ink mb-4">
+            Agent-assisted setup (describe your review goal)
+          </label>
+          <div className="flex gap-8">
+            <input
+              id="goal"
+              value={goalPrompt}
+              onChange={(e) => setGoalPrompt(e.target.value)}
+              placeholder="e.g. Check vendor MSAs for governing law, liability caps, termination notice, and auto-renewal"
+              className="flex-1 h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[12.5px] outline-none"
+            />
+            <Button
+              variant="ghost"
+              size="md"
+              onClick={() => void generateColumnsFromGoal()}
+              disabled={generatingCols || !goalPrompt.trim()}
+              className="h-[34px] px-12 border border-line bg-white text-[12px] font-medium shrink-0"
+            >
+              {generatingCols ? "Generating…" : "Generate columns"}
+            </Button>
+          </div>
+        </div>
+
         <div className="field mb-18">
           <label htmlFor="title" className="block text-[12px] font-medium text-ink2 mb-6">Table title</label>
           <input
