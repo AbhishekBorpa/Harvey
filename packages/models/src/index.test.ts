@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SarvamProvider, StubProvider, embedText, getProvider } from "./index";
+import { AnthropicProvider, OpenAIProvider, SarvamProvider, StubProvider, embedText, getProvider } from "./index";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  delete process.env["ANTHROPIC_API_KEY"];
+  delete process.env["OPENAI_API_KEY"];
   delete process.env["SARVAM_API_KEY"];
 });
 
@@ -90,5 +92,42 @@ describe("model providers", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     const request = fetchMock.mock.calls[0]?.[1];
     expect(JSON.parse(String(request?.body)).model).toBe("text-embedding-test");
+  });
+
+  it("selects AnthropicProvider when ANTHROPIC_API_KEY is set and streams Claude SSE tokens", async () => {
+    process.env["ANTHROPIC_API_KEY"] = "test-anthropic-key";
+    expect(getProvider()).toBeInstanceOf(AnthropicProvider);
+
+    const sseChunks = [
+      'data: {"type":"message_start","message":{"model":"claude-sonnet-4-6","usage":{"input_tokens":14}}}\n\n',
+      'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Grounded "}}\n\n',
+      'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"clause [1]."}}\n\n',
+      'data: {"type":"message_delta","usage":{"output_tokens":6}}\n\n',
+    ];
+    const stream = new ReadableStream({
+      start(controller) {
+        for (const chunk of sseChunks) controller.enqueue(new TextEncoder().encode(chunk));
+        controller.close();
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(stream, {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream" },
+    }));
+
+    const provider = new AnthropicProvider("test-anthropic-key");
+    const tokens: string[] = [];
+    const result = await provider.stream(
+      { model: "stub", messages: [{ role: "system", content: "Cite sources." }, { role: "user", content: "Check clause" }] },
+      (t) => tokens.push(t),
+    );
+    expect(tokens.join("")).toBe("Grounded clause [1].");
+    expect(result.tokensIn).toBe(14);
+    expect(result.tokensOut).toBe(6);
+  });
+
+  it("selects OpenAIProvider when OPENAI_API_KEY is set", async () => {
+    process.env["OPENAI_API_KEY"] = "test-openai-key";
+    expect(getProvider()).toBeInstanceOf(OpenAIProvider);
   });
 });
