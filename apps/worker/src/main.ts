@@ -10,6 +10,7 @@ import { embedChunks } from "./handlers/embed-chunks";
 import { runWorkflow } from "./handlers/run-workflow";
 import { runAgent } from "./handlers/run-agent";
 import { extractReviewTable } from "./handlers/extract-review-table";
+import { handleSyncDmsJob, type SyncDmsJobData } from "./handlers/sync-dms";
 import {
   dispatchTrigger,
   syncActiveTriggers,
@@ -77,6 +78,15 @@ const triggerWorker = new Worker(
   { connection },
 );
 
+const syncDmsWorker = new Worker(
+  QUEUE_NAMES.syncDms,
+  async (job) => {
+    logger.info({ jobId: job.id }, "sync-dms job started");
+    await handleSyncDmsJob(db, job as unknown as import("bullmq").Job<SyncDmsJobData>);
+  },
+  { connection },
+);
+
 ingestWorker.on("completed", (job) => logger.info({ jobId: job.id }, "ingest job completed"));
 ingestWorker.on("failed", (job, err) => logger.error({ jobId: job?.id, err }, "ingest job failed"));
 embedWorker.on("completed", (job) => logger.info({ jobId: job.id }, "embed job completed"));
@@ -113,6 +123,7 @@ async function shutdown() {
   await agentWorker.close();
   await reviewTableExtractionWorker.close();
   await triggerWorker.close();
+  await syncDmsWorker.close();
   await triggerQueue.close();
   await connection.quit();
   process.exit(0);

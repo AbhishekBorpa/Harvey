@@ -10,7 +10,9 @@ import {
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { audit, AuditAction } from "@harvey/audit";
+import { can } from "@harvey/permissions";
 import { answerAnalyticsQuestion, computeRoi, type AnalyticsSnapshot } from "./analytics";
+import { syncDmsConnectorToMatter } from "./dms-sync";
 import {
   inviteUserSchema,
   updateUserSchema,
@@ -534,6 +536,65 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (fastif
     }).where(eq(workspaceConnector.id, request.params.id)).returning();
     await audit({ db, logger, event: { workspaceId: session.workspaceId, actorId: session.userId, action: AuditAction.CONNECTOR_UPDATED, resourceType: "connector", resourceId: request.params.id, traceId, payload: body } });
     return reply.send({ connector: updated, trace_id: traceId });
+  });
+
+  // POST /admin/connectors/:id/sync — trigger DMS sync into a permitted matter
+  fastify.post<{ Params: { id: string } }>("/connectors/:id/sync", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const body = z
+      .object({
+        matterId: z.string().uuid(),
+        items: z
+          .array(
+            z.object({
+              externalId: z.string().min(1),
+              name: z.string().min(1).max(255),
+              mime: z.string().optional(),
+              content: z.string().min(1).max(200000),
+            }),
+          )
+          .max(25)
+          .optional(),
+      })
+      .parse(request.body ?? {});
+
+    const [existing] = await db
+      .select()
+      .from(workspaceConnector)
+      .where(and(eq(workspaceConnector.id, request.params.id), eq(workspaceConnector.workspaceId, session.workspaceId)));
+    if (!existing) throw new AppError(ErrorCode.NOT_FOUND, "Connector not found", 404, traceId);
+    if (!existing.enabled) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, "Enable the connector before syncing.", 409, traceId);
+    }
+
+    const [m] = await db
+      .select()
+      .from(matter)
+      .where(and(eq(matter.id, body.matterId), eq(matter.workspaceId, session.workspaceId), isNull(matter.deletedAt)));
+    if (!m) throw new AppError(ErrorCode.NOT_FOUND, "Matter not found", 404, traceId);
+
+    const allowed = await can({
+      db,
+      logger,
+      user: { id: session.userId, workspaceId: session.workspaceId },
+      action: "write",
+      resource: { type: "matter", id: m.id, workspaceId: session.workspaceId },
+    });
+    if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Matter not found", 404, traceId);
+
+    const result = await syncDmsConnectorToMatter({
+      db,
+      workspaceId: session.workspaceId,
+      connectorId: existing.id,
+      connectorName: existing.name,
+      matterId: m.id,
+      actorId: session.userId,
+      traceId,
+      overrideItems: body.items,
+    });
+
+    return reply.send({ ...result, trace_id: traceId });
   });
 
   // GET /admin/matters — list matters for admin overview

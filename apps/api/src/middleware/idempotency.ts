@@ -38,7 +38,8 @@ function needsIdempotency(method: string, url: string): boolean {
     /^\/matters\/[^/]+\/documents\/classify$/.test(path) ||
     path === "/review-tables/suggest-columns" ||
     path === "/outlook/summarize" ||
-    path === "/outlook/meeting-prep"
+    path === "/outlook/meeting-prep" ||
+    /^\/admin\/connectors\/[^/]+\/sync$/.test(path)
   ) {
     return false;
   }

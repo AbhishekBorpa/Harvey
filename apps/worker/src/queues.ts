@@ -7,4 +7,5 @@ export const QUEUE_NAMES = {
   executeTool: "execute-tool",
   exportTable: "export-table",
   extractReviewTable: "extract-review-table",
+  syncDms: "sync-dms",
 } as const;

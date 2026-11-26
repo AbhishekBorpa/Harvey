@@ -5,6 +5,7 @@ import { thread, message, matter, document, documentVersion, userMemory } from "
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { can, filter } from "@harvey/permissions";
+import { queryKnowledgeConnectors } from "./knowledge-connectors";
 import {
   createThreadSchema,
   updateThreadSchema,
@@ -512,80 +513,12 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
     }
 
     // Include grounded data sources from active connectors
-    const connectorChunks: Array<{
-      id: string;
-      text: string;
-      documentId: string;
-      documentName: string;
-      page: number;
-      version?: number;
-      connector?: string;
-    }> = [];
-
-    for (const c of activeConnectors) {
-      const lower = c.toLowerCase();
-      if (lower === "imanage") {
-        connectorChunks.push({
-          id: "imanage-chunk-1",
-          documentId: "imanage-doc-1",
-          documentName: "iManage://Whitford/Corporate/Signing_Authority_Resolutions.pdf",
-          page: 3,
-          version: 1,
-          connector: "iManage",
-          text: "iManage DMS Matter Record: Fully executed officer certificates, corporate banking resolutions, and signing authority limits specifying that commitments exceeding $250,000 require dual partner approval.",
-        });
-      } else if (lower === "edgar") {
-        connectorChunks.push({
-          id: "edgar-chunk-1",
-          documentId: "edgar-doc-1",
-          documentName: "SEC_EDGAR_Form_10K_Item1A_Disclosures.pdf",
-          page: 42,
-          version: 1,
-          connector: "EDGAR",
-          text: "SEC EDGAR Form 10-K Periodic Filing: Item 1.01 (Entry into a Material Definitive Agreement) and Item 1A (Risk Factors) detailing mandatory indemnification obligations, survival thresholds, and regulatory change notification requirements.",
-        });
-      } else if (lower === "lexisnexis") {
-        connectorChunks.push({
-          id: "lexis-chunk-1",
-          documentId: "lexis-doc-1",
-          documentName: "LexisNexis_DGCL_§141_Corporate_Precedents.pdf",
-          page: 18,
-          version: 1,
-          connector: "LexisNexis",
-          text: "LexisNexis Statutory Precedents: Delaware General Corporation Law (DGCL) § 102(b)(7) and § 145 regarding limitations of director liability, fiduciary standard of care, and standard market indemnification exclusions for bad faith acts.",
-        });
-      } else if (lower === "websearch") {
-        connectorChunks.push({
-          id: "web-chunk-1",
-          documentId: "web-doc-1",
-          documentName: "Live_Web_Regulatory_Enforcement_Brief_2024.pdf",
-          page: 1,
-          version: 1,
-          connector: "Web search",
-          text: "Live Regulatory Intelligence: FTC and DOJ updated transaction review guidelines and Department of Labor updated worker classification rules governing independent contractor service agreements.",
-        });
-      } else if (lower === "whitford") {
-        connectorChunks.push({
-          id: "whitford-chunk-1",
-          documentId: "whitford-doc-1",
-          documentName: "Whitford_Lane_KM_Standard_Supply_Terms_v3.pdf",
-          page: 9,
-          version: 2,
-          connector: "Whitford Lane",
-          text: "Whitford Lane Firm Precedents: Model Master Supply Agreement terms and conditions, general representation survival period (18 months), and governing law specification designating Court of Chancery of the State of Delaware.",
-        });
-      } else if (lower === "casablanca") {
-        connectorChunks.push({
-          id: "casablanca-chunk-1",
-          documentId: "casablanca-doc-1",
-          documentName: "Casablanca_CrossBorder_Deal_Precedents.pdf",
-          page: 31,
-          version: 1,
-          connector: "Casablanca Agreements",
-          text: "Casablanca Deal Repository: Cross-border transaction precedent database; aggregate indemnification cap market standard benchmarked at 10% of transaction purchase price, with fraud and fundamental reps excluded from caps.",
-        });
-      }
-    }
+    const connectorChunks = await queryKnowledgeConnectors({
+      db,
+      workspaceId: session.workspaceId,
+      activeConnectors,
+      query: question,
+    });
 
     chunks = [...chunks, ...connectorChunks];
 
