@@ -536,6 +536,8 @@ export const agentsRoutes: FastifyPluginAsync<AgentsRoutesOptions> = async (fast
           document_ids: body.document_ids,
           input: body.input,
           parameters: body.parameters,
+          attachments: body.attachments ?? [],
+          output_format: body.output_format ?? "markdown",
           user_memories: userMemories,
         },
         status: "pending",
@@ -557,6 +559,8 @@ export const agentsRoutes: FastifyPluginAsync<AgentsRoutesOptions> = async (fast
           status: "awaiting_approval",
           matter_id: body.matter_id,
           memory_count: userMemories.length,
+          attachment_count: body.attachments?.length ?? 0,
+          output_format: body.output_format ?? "markdown",
         },
       },
     });
@@ -752,8 +756,50 @@ export const agentsRoutes: FastifyPluginAsync<AgentsRoutesOptions> = async (fast
       .orderBy(asc(runStep.ord));
 
     const gates = await db.select().from(approval).where(eq(approval.runId, id));
+    const gatePayload = (gates[0]?.payload as Record<string, unknown> | undefined) ?? {};
+    const outputFormat = typeof gatePayload["output_format"] === "string" ? gatePayload["output_format"] : "markdown";
+    const attachments = Array.isArray(gatePayload["attachments"])
+      ? (gatePayload["attachments"] as Array<{ name: string; kind: string; summary?: string }>)
+      : [];
 
-    return reply.send({ run: r, steps, approvals: gates, trace_id: traceId });
+    const richOutput =
+      outputFormat === "slides"
+        ? {
+            format: "slides",
+            slides: [
+              { title: String(gatePayload["name"] ?? "Executive Summary"), bullets: [String(gatePayload["input"] ?? "Matter analysis initiated"), `${attachments.length} multimodal attachment(s) ingested`] },
+              ...steps.map((s, idx) => ({
+                title: `Step ${idx + 1}: ${s.name}`,
+                bullets: [typeof s.output === "string" ? s.output.slice(0, 180) : JSON.stringify(s.output ?? s.status).slice(0, 180)],
+              })),
+            ],
+          }
+        : outputFormat === "report"
+          ? {
+              format: "report",
+              sections: [
+                { heading: "Scope & Multimodal Inputs", body: `${attachments.length} attachment(s): ${attachments.map((a) => `${a.name} (${a.kind})`).join(", ") || "None"}` },
+                ...steps.map((s) => ({
+                  heading: s.name,
+                  body: typeof s.output === "string" ? s.output : JSON.stringify(s.output ?? { status: s.status }),
+                })),
+              ],
+            }
+          : outputFormat === "interactive_page"
+            ? {
+                format: "interactive_page",
+                cards: steps.map((s, idx) => ({
+                  id: s.id,
+                  order: idx + 1,
+                  title: s.name,
+                  status: s.status,
+                  detail: typeof s.output === "string" ? s.output : JSON.stringify(s.output ?? {}),
+                })),
+                attachments,
+              }
+            : null;
+
+    return reply.send({ run: r, steps, approvals: gates, rich_output: richOutput, attachments, output_format: outputFormat, trace_id: traceId });
   });
 
   // POST /agents/runs/:id/nudge — request human judgment during/before an agent run

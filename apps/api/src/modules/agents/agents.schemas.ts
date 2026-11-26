@@ -13,11 +13,28 @@ export const updateAgentSchema = z.object({
   status: z.enum(["draft", "published", "archived"]).optional(),
 });
 
+export const agentAttachmentSchema = z.object({
+  name: z.string().min(1).max(255),
+  kind: z.enum(["image", "audio", "video", "document"]),
+  mime: z.string().max(120).optional(),
+  summary: z.string().max(4000).optional(),
+  transcript: z.string().max(20000).optional(),
+});
+
+export const agentOutputFormatSchema = z.enum([
+  "markdown",
+  "report",
+  "slides",
+  "interactive_page",
+]);
+
 export const createAgentRunSchema = z.object({
   matter_id: z.string().uuid().optional(),
   document_ids: z.array(z.string().uuid()).optional(),
   input: z.string().min(1).optional(),
   parameters: z.record(z.any()).optional(),
+  attachments: z.array(agentAttachmentSchema).max(10).optional(),
+  output_format: agentOutputFormatSchema.optional(),
 });
 
 export const rejectAgentRunSchema = z.object({

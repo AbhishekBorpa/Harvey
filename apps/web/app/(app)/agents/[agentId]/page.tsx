@@ -17,6 +17,14 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
   const [triggers, setTriggers] = React.useState<Array<{ kind: string; schedule: string | null; enabled: boolean }>>([]);
   const [trace, setTrace] = React.useState<Array<{ name: string; status: string }>>([]);
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
+  const [outputFormat, setOutputFormat] = React.useState<"markdown" | "report" | "slides" | "interactive_page">("markdown");
+  const [attachments, setAttachments] = React.useState<Array<{ name: string; kind: "image" | "audio" | "video" | "document"; mime?: string }>>([]);
+  const [richOutput, setRichOutput] = React.useState<{
+    format: string;
+    slides?: Array<{ title: string; bullets: string[] }>;
+    sections?: Array<{ heading: string; body: string }>;
+    cards?: Array<{ id: string; order: number; title: string; status: string; detail: string }>;
+  } | null>(null);
 
   const loadRuns = React.useCallback(() => {
     fetch(`/api/agents/${agentId}`, { credentials: "include" })
@@ -48,7 +56,11 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
       const response = await fetch(`/api/agents/${agentId}/runs`, {
         method: "POST",
         credentials: "include",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({
+          output_format: outputFormat,
+          attachments: attachments.length > 0 ? attachments : undefined,
+        }),
       });
       const data = await response.json();
       if (response.status === 202) {
@@ -128,6 +140,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
       const data = await res.json();
       if (res.ok) {
         setTrace(data.steps ?? []);
+        if (data.rich_output) setRichOutput(data.rich_output);
         const status = data.run?.status;
         if (status === "completed" || status === "failed" || status === "cancelled") {
           setRunState(`Run ${status}`);
@@ -262,6 +275,45 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
               ))}
             </div>
           )}
+          {richOutput && (
+            <div className="mt-10 rounded-10 border border-line bg-card p-12 w-full">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-meta mb-8">
+                Rich Output ({richOutput.format.replace("_", " ")})
+              </div>
+              {richOutput.slides && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                  {richOutput.slides.map((sl, i) => (
+                    <div key={i} className="rounded-8 border border-line bg-white p-10">
+                      <div className="text-[12px] font-semibold text-ink mb-4">Slide {i + 1}: {sl.title}</div>
+                      <ul className="m-0 pl-14 space-y-2 text-[11.5px] text-ink2">
+                        {sl.bullets.map((b, bi) => <li key={bi}>{b}</li>)}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {richOutput.sections && (
+                <div className="space-y-8">
+                  {richOutput.sections.map((sec, i) => (
+                    <div key={i} className="rounded-8 border border-line bg-white p-10">
+                      <div className="text-[12px] font-semibold text-ink mb-3">{sec.heading}</div>
+                      <p className="m-0 text-[11.5px] text-ink2">{sec.body}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {richOutput.cards && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                  {richOutput.cards.map((c) => (
+                    <div key={c.id} className="rounded-8 border border-line bg-white p-10">
+                      <div className="text-[12px] font-semibold text-ink">#{c.order} {c.title}</div>
+                      <div className="text-[11px] text-meta mt-2">{c.detail}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="stats grid grid-cols-4 gap-14 mt-24">
@@ -345,6 +397,60 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
           </div>
 
           <div className="right w-[296px] shrink-0">
+            <div className="card border border-line rounded-10 p-[16px_17px] mb-16">
+              <h2 className="m-0 mb-10 text-[12.5px] font-semibold tracking-[-0.006em]">Multimodal Inputs &amp; Output</h2>
+              <label className="block text-[11px] text-meta mb-4">Output format</label>
+              <select
+                aria-label="Output format"
+                value={outputFormat}
+                onChange={(e) => setOutputFormat(e.target.value as "markdown" | "report" | "slides" | "interactive_page")}
+                className="w-full h-[30px] px-8 mb-10 rounded-6 border border-line bg-white text-[12px] text-ink outline-none"
+              >
+                <option value="markdown">Standard Markdown</option>
+                <option value="report">Executive Report</option>
+                <option value="slides">Slide Deck</option>
+                <option value="interactive_page">Interactive Page</option>
+              </select>
+              <label className="block text-[11px] text-meta mb-4">Attach image, audio, video, or PDF</label>
+              <input
+                type="file"
+                multiple
+                accept="image/*,audio/*,video/*,.pdf,.docx"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  const mapped = files.map((f) => ({
+                    name: f.name,
+                    mime: f.type || undefined,
+                    kind: (f.type.startsWith("image/")
+                      ? "image"
+                      : f.type.startsWith("audio/")
+                        ? "audio"
+                        : f.type.startsWith("video/")
+                          ? "video"
+                          : "document") as "image" | "audio" | "video" | "document",
+                  }));
+                  setAttachments((prev) => [...prev, ...mapped].slice(0, 10));
+                }}
+                className="w-full text-[11.5px] text-meta"
+              />
+              {attachments.length > 0 && (
+                <div className="mt-8 flex flex-wrap gap-4">
+                  {attachments.map((a, idx) => (
+                    <span key={idx} className="inline-flex items-center gap-4 px-6 py-2 rounded-4 bg-fill border border-line text-[11px] text-ink">
+                      {a.kind}: {a.name}
+                      <button
+                        type="button"
+                        onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-meta hover:text-red cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="card border border-line rounded-10 p-[16px_17px] mb-16">
               <h2 className="m-0 mb-12 text-[12.5px] font-semibold tracking-[-0.006em]">Configuration</h2>
               {[

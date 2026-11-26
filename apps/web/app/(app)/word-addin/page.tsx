@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { detectOfficeHost } from "@/lib/office-bridge";
 
 const FALLBACK_CLAUSE =
   "12.4 Notwithstanding clause 12.1, the Supplier may terminate this Agreement on thirty (30) days’ written notice, and the Customer shall have no claim against the Supplier in respect of any loss arising from such termination, whether direct or indirect, and including any loss of profit, loss of revenue or loss of anticipated savings.";
@@ -182,10 +183,24 @@ export default function WordAddInPage() {
       <div className="page flex-1 min-w-0 flex justify-center p-[26px]_[24px] overflow-y-auto bg-fill">
         <div className="sheet w-[min(620px,100%)] bg-white border border-line p-[32px]_[38px] text-ink">
           <div className="flex items-center justify-between gap-8 mb-14 pb-10 border-b border-line">
-            <h1 className="m-0 text-[14px] font-semibold text-ink">Word Companion · Document Surface</h1>
-            {selectedDraftId && (
-              <span className="text-[11px] text-meta">Vault v{currentVersion}</span>
-            )}
+            <div className="flex items-center gap-8">
+              <h1 className="m-0 text-[14px] font-semibold text-ink">Word Companion · Document Surface</h1>
+              <span className="px-6 py-1 rounded-4 bg-fill border border-line text-[10.5px] text-meta">
+                Host: {detectOfficeHost().host}
+              </span>
+            </div>
+            <div className="flex items-center gap-8">
+              <a
+                href="/office/word-addin-manifest.xml"
+                download="harvey-word-addin-manifest.xml"
+                className="text-[11px] font-medium text-blue hover:underline"
+              >
+                Manifest XML
+              </a>
+              {selectedDraftId && (
+                <span className="text-[11px] text-meta">Vault v{currentVersion}</span>
+              )}
+            </div>
           </div>
           <textarea
             aria-label="Document body"

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { agent, auditEvent, user, workspace } from "@harvey/db";
@@ -135,5 +136,39 @@ describe("Agent Judgment Nudges (/agents/runs/:id/nudge)", () => {
       .where(eq(auditEvent.action, "agent.judgment_recorded"));
     expect(requestedAudit).toHaveLength(1);
     expect(recordedAudit).toHaveLength(1);
+  });
+
+  it("persists multimodal attachments and renders rich slides output on agent run detail", async () => {
+    const { cookie: aliceCookie } = await login("alice@firm.com");
+    const [ag] = await db.select().from(agent);
+    expect(ag).toBeDefined();
+
+    const runRes = await built.app.inject({
+      method: "POST",
+      url: `/agents/${ag.id}/runs`,
+      headers: { cookie: aliceCookie, "idempotency-key": crypto.randomUUID() },
+      payload: {
+        input: "Prepare board deck from deposition audio and site photo.",
+        output_format: "slides",
+        attachments: [
+          { name: "deposition-clip.mp3", kind: "audio", mime: "audio/mpeg" },
+          { name: "site-inspection.png", kind: "image", mime: "image/png" },
+        ],
+      },
+    });
+    expect(runRes.statusCode).toBe(202);
+    const runId = runRes.json().run.id;
+
+    const detailRes = await built.app.inject({
+      method: "GET",
+      url: `/agents/runs/${runId}`,
+      headers: { cookie: aliceCookie },
+    });
+    expect(detailRes.statusCode).toBe(200);
+    const detail = detailRes.json();
+    expect(detail.output_format).toBe("slides");
+    expect(detail.attachments).toHaveLength(2);
+    expect(detail.rich_output.format).toBe("slides");
+    expect(detail.rich_output.slides[0].bullets.join(" ")).toContain("2 multimodal attachment(s) ingested");
   });
 });

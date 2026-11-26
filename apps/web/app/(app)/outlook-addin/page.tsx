@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Button } from "@harvey/ui";
+import { detectOfficeHost } from "@/lib/office-bridge";
 
 type MatterOption = { id: string; name: string; client: string };
 
@@ -207,6 +208,16 @@ export default function OutlookAddInPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-6">
+          <span className="h-[30px] px-10 rounded-6 border border-line bg-fill text-[11.5px] text-meta inline-flex items-center">
+            Host: {detectOfficeHost().host}
+          </span>
+          <a
+            href="/office/outlook-addin-manifest.xml"
+            download="harvey-outlook-addin-manifest.xml"
+            className="h-[30px] px-10 rounded-6 border border-line bg-white text-[12px] font-medium text-blue hover:bg-hover-ghost-bg inline-flex items-center"
+          >
+            Manifest XML
+          </a>
           {SAMPLE_THREADS.map((s, idx) => (
             <button
               key={s.label}
