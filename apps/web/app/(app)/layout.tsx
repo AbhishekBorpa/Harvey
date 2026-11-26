@@ -18,6 +18,7 @@ const NAV_ITEMS: SidebarProps["nav"] = [
   { label: "Agents", href: "/agents" },
   { label: "Horizon", href: "/horizon" },
   { label: "Intake", href: "/intake" },
+  { label: "Outlook", href: "/outlook-addin" },
   { label: "History", href: "/threads" },
   { label: "Library", href: "/library" },
   { label: "Guidance", href: "/guidance" },

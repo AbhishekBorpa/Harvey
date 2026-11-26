@@ -21,3 +21,4 @@ export * from "./approvals";
 export * from "./memory";
 export * from "./horizon";
 export * from "./intake";
+export * from "./outlook";

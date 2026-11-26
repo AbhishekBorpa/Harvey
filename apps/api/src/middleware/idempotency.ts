@@ -22,6 +22,7 @@ const mutationPrefixes = [
   "/guidance",
   "/memory",
   "/intake",
+  "/outlook",
   "/admin/users/invite",
 ];
 
@@ -35,7 +36,9 @@ function needsIdempotency(method: string, url: string): boolean {
   if (
     path === "/horizon/scan" ||
     /^\/matters\/[^/]+\/documents\/classify$/.test(path) ||
-    path === "/review-tables/suggest-columns"
+    path === "/review-tables/suggest-columns" ||
+    path === "/outlook/summarize" ||
+    path === "/outlook/meeting-prep"
   ) {
     return false;
   }

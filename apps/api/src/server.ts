@@ -29,6 +29,7 @@ import {
   guidanceRoutes,
   horizonRoutes,
   intakeRoutes,
+  outlookRoutes,
   libraryRoutes,
   mattersRoutes,
   memoryRoutes,
@@ -136,6 +137,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   await app.register(memoryRoutes, { prefix: "/memory", db });
   await app.register(horizonRoutes, { prefix: "/horizon", db });
   await app.register(intakeRoutes, { prefix: "/intake", db });
+  await app.register(outlookRoutes, { prefix: "/outlook", db });
   await app.register(onboardingRoutes, { prefix: "/onboarding", db, identity });
   await app.register(toolsRoutes, { prefix: "/tools", db });
   await app.register(approvalsRoutes, { prefix: "/approvals", db });
