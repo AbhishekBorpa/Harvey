@@ -96,7 +96,7 @@ export default function AdminOverviewPage() {
               {decisionItems.length === 0 ? (
                 <p className="px-16 py-12 text-[12.5px] text-meta">Nothing needs your decision right now.</p>
               ) : decisionItems.map((item) => (
-                <Link key={item.title} href={item.href} className="flex items-start gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0 no-underline hover:bg-card">
+                <Link key={item.title} href={item.href} className="flex items-start gap-12 px-16 py-[13px] border-b border-hover-card last:border-b-0 no-underline hover:bg-card">
                   <div className="flex-1 min-w-0">
                     <b className="block text-[12.5px] font-medium text-ink">{item.title}</b>
                     <p className="m-[3px_0_0] text-[11.5px] text-meta leading-[1.45]">{item.detail}</p>
@@ -125,7 +125,7 @@ export default function AdminOverviewPage() {
             <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Workspace</h2>
             <div className="p-[15px_16px]">
               {[["Name", o?.workspace_name ?? "—"], ["Region", o?.region ?? "—"], ["Seats", String(o?.seats_total ?? "—")], ["Active", String(o?.seats_active ?? "—")]].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-[#F3F2F0] first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
+                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-divider-kv first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
               ))}
             </div>
           </div>
@@ -133,7 +133,7 @@ export default function AdminOverviewPage() {
             <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Workspace content</h2>
             <div className="p-[15px_16px]">
               {[["Matters", String(o?.matters ?? "—")], ["Documents", String(o?.documents ?? "—")], ["Guidance rules", String(o?.guidance_rules ?? "—")], ["Library items", String(o?.library_items ?? "—")]].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-[#F3F2F0] first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
+                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-divider-kv first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
               ))}
             </div>
           </div>
@@ -141,7 +141,7 @@ export default function AdminOverviewPage() {
             <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Shortcuts</h2>
             <div className="p-0">
               {["Invite someone", "Fix a connector", "Audit an action"].map((s) => (
-                <div key={s} className="flex items-center gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0 cursor-pointer hover:bg-card">
+                <div key={s} className="flex items-center gap-12 px-16 py-[13px] border-b border-hover-card last:border-b-0 cursor-pointer hover:bg-card">
                   <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">{s}</b></div>
                   <span className="text-faint">→</span>
                 </div>

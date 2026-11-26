@@ -46,7 +46,7 @@ export default function AdminLibraryPage() {
               {loading && <p className="px-16 py-12 text-[12.5px] text-meta">Loading…</p>}
               {!loading && rules.length === 0 && <p className="px-16 py-12 text-[12.5px] text-meta">No guidance rules yet.</p>}
               {rules.map((r) => (
-                <div key={r.id} className="flex items-center gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0">
+                <div key={r.id} className="flex items-center gap-12 px-16 py-[13px] border-b border-hover-card last:border-b-0">
                   <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">{r.title}</b><p className="m-[3px_0_0] text-[11.5px] text-meta">{r.body}</p></div>
                   <span className={`w-[34px] h-[20px] rounded-full relative flex-0-0-34 ${r.enabled ? "bg-green" : "bg-[#DDDBD7]"}`}>
                     <span className={`absolute top-[2px] w-[16px] h-[16px] rounded-full bg-white shadow ${r.enabled ? "left-[16px]" : "left-[2px]"}`} />
@@ -62,7 +62,7 @@ export default function AdminLibraryPage() {
               {loading && <p className="px-16 py-12 text-[12.5px] text-meta">Loading…</p>}
               {!loading && items.length === 0 && <p className="px-16 py-12 text-[12.5px] text-meta">No library items yet.</p>}
               {items.map((item) => (
-                <div key={item.id} className="flex items-center gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0">
+                <div key={item.id} className="flex items-center gap-12 px-16 py-[13px] border-b border-hover-card last:border-b-0">
                   <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">{item.title}</b><p className="m-[3px_0_0] text-[11.5px] text-meta">{item.kind} · {item.body}</p></div>
                 </div>
               ))}
@@ -75,7 +75,7 @@ export default function AdminLibraryPage() {
             <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Published library</h2>
             <div className="p-[15px_16px]">
               {(Object.keys(counts).length ? Object.entries(counts) : [["Prompts", 0], ["Playbooks", 0], ["Templates", 0], ["Workflows", 0], ["Agents", 0]]).map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-[#F3F2F0] first:border-t-0"><span className="capitalize">{k}s</span><b className="text-ink font-medium text-right">{v}</b></div>
+                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-divider-kv first:border-t-0"><span className="capitalize">{k}s</span><b className="text-ink font-medium text-right">{v}</b></div>
               ))}
             </div>
           </div>

@@ -312,7 +312,7 @@ export default function WorkflowsPage() {
         <button
           type="button"
           onClick={() => setCreateModalOpen(true)}
-          className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium tracking-[-0.006em] whitespace-nowrap hover:bg-[#26241F] max-[900px]:ml-0 min-[901px]:ml-auto"
+          className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium tracking-[-0.006em] whitespace-nowrap hover:bg-hover-dark max-[900px]:ml-0 min-[901px]:ml-auto"
         >
           {createIcon}
           Create workflow
@@ -328,7 +328,7 @@ export default function WorkflowsPage() {
               setOutputMenuOpen(!outputMenuOpen);
               setPracticeMenuOpen(false);
             }}
-            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
           >
             {outputFilter === "all" ? "Output" : `Output: ${outputFilter}`}
             {filterIcon}
@@ -362,7 +362,7 @@ export default function WorkflowsPage() {
               setPracticeMenuOpen(!practiceMenuOpen);
               setOutputMenuOpen(false);
             }}
-            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
           >
             {practiceFilter === "all" ? "Practice area" : `Area: ${practiceFilter}`}
             {filterIcon}
@@ -403,7 +403,7 @@ export default function WorkflowsPage() {
         )}
 
         {/* Search Input */}
-        <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta max-[900px]:w-full max-[900px]:ml-0 min-[901px]:w-[337px] min-[901px]:max-w-full min-[901px]:ml-auto">
+        <label className="search flex items-center gap-8 h-[30px] px-10 bg-fill rounded-8 text-meta max-[900px]:w-full max-[900px]:ml-0 min-[901px]:w-[337px] min-[901px]:max-w-full min-[901px]:ml-auto">
           {searchIcon}
           <input
             type="text"
@@ -579,7 +579,7 @@ export default function WorkflowsPage() {
             <button
               type="submit"
               disabled={creating || !newTitle.trim()}
-              className="h-[30px] px-12 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-[#26241F]"
+              className="h-[30px] px-12 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-hover-dark"
             >
               {creating ? "Creating…" : "Create workflow"}
             </button>

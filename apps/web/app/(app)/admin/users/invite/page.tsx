@@ -62,7 +62,7 @@ export default function AdminUsersInvitePage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@firm.com"
-            className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
+            className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none"
           />
         </div>
 
@@ -72,7 +72,7 @@ export default function AdminUsersInvitePage() {
             id="role"
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none"
+            className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none appearance-none"
           >
             <option value="partner">Partner</option>
             <option value="associate">Associate</option>
@@ -91,12 +91,12 @@ export default function AdminUsersInvitePage() {
                 onClick={() => setGroups(groups.includes(g) ? groups.filter((x) => x !== g) : [...groups, g])}
                 className={`flex items-center gap-6 h-[30px] px-10 rounded-8 border font-sans text-[12.5px] whitespace-nowrap transition-colors duration-120 ${
                   groups.includes(g)
-                    ? "bg-[#FCFCFB] border-[#4E7D68] text-ink"
-                    : "border-[#E3E2DF] bg-white text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                    ? "bg-hover-ghost-bg border-[#4E7D68] text-ink"
+                    : "border-line bg-white text-ink2 hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
                 }`}
               >
                 <span className={`w-[14px] h-[14px] rounded-4 shrink-0 border ${
-                  groups.includes(g) ? "bg-[#4E7D68] border-[#4E7D68]" : "border-[#D9D8D5] bg-white"
+                  groups.includes(g) ? "bg-green border-[#4E7D68]" : "border-border-active bg-white"
                 }`} />
                 {g}
               </button>

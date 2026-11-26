@@ -83,12 +83,12 @@ export default function WorkflowBuilderPage() {
                 className={`step flex items-center gap-10 w-full h-[32px] px-10 rounded-6 font-sans text-[12.5px] whitespace-nowrap hover:bg-fill transition-colors duration-120 ${
                   active
                     ? "bg-fill font-medium text-ink"
-                    : done ? "bg-[#F2F7F3] text-[#4E7D68]" : disabled ? "text-[#ADABA5]" : "text-ink2"
+                    : done ? "bg-green-pill-bg text-green" : disabled ? "text-[#ADABA5]" : "text-ink2"
                 } ${disabled ? "cursor-not-allowed" : ""}`}
                 disabled={disabled}
               >
-                <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border border-[#E3E2DF] flex items-center justify-center text-[10px] text-faint bg-white ${
-                  active ? "bg-ink border-ink text-white" : done ? "border-[#CFE3D6] bg-[#F2F7F3] text-[#4E7D68]" : disabled ? "border-[#E3E2DF] text-[#ADABA5]" : ""
+                <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border border-line flex items-center justify-center text-[10px] text-faint bg-white ${
+                  active ? "bg-ink border-ink text-white" : done ? "border-green-pill-border bg-green-pill-bg text-green" : disabled ? "border-line text-[#ADABA5]" : ""
                 }`}>
                   {done ? "✓" : disabled ? "—" : s.num}
                 </span>
@@ -107,20 +107,20 @@ export default function WorkflowBuilderPage() {
 
           <div className="space-y-10">
             {terms.map((term) => (
-              <div key={term.name} className="border border-line rounded-10 p-[12px_14px] hover:bg-[#FCFCFB] transition-colors duration-120">
+              <div key={term.name} className="border border-line rounded-10 p-[12px_14px] hover:bg-hover-ghost-bg transition-colors duration-120">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-8">
-                    <input type="checkbox" defaultChecked={term.required} className="w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 text-ink focus:ring-0" />
+                    <input type="checkbox" defaultChecked={term.required} className="w-[14px] h-[14px] border border-border-active rounded-4 text-ink focus:ring-0" />
                     <div>
                       <span className="text-[12.5px] font-medium text-ink">{term.name}</span>
-                      {term.required && <span className="text-[10px] font-medium text-[#4E7D68] ml-2">required</span>}
+                      {term.required && <span className="text-[10px] font-medium text-green ml-2">required</span>}
                     </div>
                   </div>
                   <span className="text-[11px] text-meta">Column</span>
                 </div>
                 <p className="text-[11.5px] leading-[1.5] text-meta mb-4">{term.desc}</p>
                 <div className="flex items-center gap-6">
-                  <input type="text" defaultValue={term.name} className="w-[200px] h-[30px] px-10 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[12px] outline-none" />
+                  <input type="text" defaultValue={term.name} className="w-[200px] h-[30px] px-10 border border-line rounded-8 bg-white font-sans text-[12px] outline-none" />
                   <Button variant="ghost" size="sm" className="h-[30px] px-8 text-[11px] text-ink2">
                     Test extraction
                   </Button>
@@ -129,10 +129,10 @@ export default function WorkflowBuilderPage() {
             ))}
           </div>
 
-          <div className="mt-24 border-t border-[#F3F2F0] pt-16">
+          <div className="mt-24 border-t border-divider-kv pt-16">
             <div className="flex items-center justify-between">
               <span className="text-[12.5px] text-meta">Output format</span>
-              <span className="text-[11px] font-medium text-[#4E7D68]">Review table</span>
+              <span className="text-[11px] font-medium text-green">Review table</span>
             </div>
           </div>
         </div>

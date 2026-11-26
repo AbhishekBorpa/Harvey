@@ -230,7 +230,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
               setEditDesc(desc);
               setCustomiseOpen(true);
             }}
-            className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 border border-line bg-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+            className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 border border-line bg-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
           >
             {customiseIcon}
             Customise
@@ -239,7 +239,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
             type="button"
             onClick={handleRunWorkflow}
             disabled={isRunning}
-            className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 bg-ink text-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#26241F]"
+            className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 bg-ink text-white font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-dark"
           >
             {runIcon}
             {isRunning ? "Running…" : "Run workflow"}
@@ -265,7 +265,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
               <button
                 type="button"
                 onClick={handleDelete}
-                className="w-full text-left px-12 py-6 text-[12.5px] text-[#B23B3B] hover:bg-fill"
+                className="w-full text-left px-12 py-6 text-[12.5px] text-red hover:bg-fill"
               >
                 Delete workflow
               </button>
@@ -275,7 +275,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
       </div>
 
       {runMessage && (
-        <div className="mt-14 p-[10px_14px] rounded-8 bg-[#F2F7F3] border border-[#CFE3D6] text-[#4E7D68] text-[12.5px]">
+        <div className="mt-14 p-[10px_14px] rounded-8 bg-green-pill-bg border border-green-pill-border text-green text-[12.5px]">
           {runMessage}
         </div>
       )}
@@ -338,7 +338,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
                 <div className="sb min-w-0 flex-1">
                   <div className="st flex items-baseline gap-10">
                     <h3 className="m-0 text-[12.5px] font-semibold">{s.name}</h3>
-                    {isStepActive && <span className="text-[11px] text-[#A5762A] font-medium">Running…</span>}
+                    {isStepActive && <span className="text-[11px] text-amber font-medium">Running…</span>}
                     <span className="dur ml-auto text-[11px] text-faint whitespace-nowrap">{s.dur}</span>
                   </div>
                   <p className="mt-5 text-[12px] leading-[1.5] text-meta">
@@ -370,34 +370,34 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
             <table className="tbl w-full border-collapse text-[11.5px]">
               <thead>
                 <tr>
-                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-[#F4F3F1] whitespace-nowrap">Agreement</th>
-                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-[#F4F3F1] whitespace-nowrap">Facility</th>
-                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-[#F4F3F1] whitespace-nowrap">Maturity</th>
-                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-[#F4F3F1] whitespace-nowrap">Pricing</th>
-                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-[#F4F3F1] whitespace-nowrap">Governing law</th>
+                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-hover-card whitespace-nowrap">Agreement</th>
+                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-hover-card whitespace-nowrap">Facility</th>
+                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-hover-card whitespace-nowrap">Maturity</th>
+                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-hover-card whitespace-nowrap">Pricing</th>
+                  <th className="text-left font-medium text-faint p-[8px_12px] border-b border-hover-card whitespace-nowrap">Governing law</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td className="p-[8px_12px] text-ink font-medium border-b border-[#F7F6F4] whitespace-nowrap">Delta Supply</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">£120m</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">12 Aug 2029</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">SONIA + 225bp</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">England &amp; Wales</td>
+                  <td className="p-[8px_12px] text-ink font-medium border-b border-line whitespace-nowrap">Delta Supply</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">£120m</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">12 Aug 2029</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">SONIA + 225bp</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">England &amp; Wales</td>
                 </tr>
                 <tr>
-                  <td className="p-[8px_12px] text-ink font-medium border-b border-[#F7F6F4] whitespace-nowrap">Greenfield</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">£85m</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">30 Jun 2028</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">SONIA + 250bp</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">England &amp; Wales</td>
+                  <td className="p-[8px_12px] text-ink font-medium border-b border-line whitespace-nowrap">Greenfield</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">£85m</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">30 Jun 2028</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">SONIA + 250bp</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">England &amp; Wales</td>
                 </tr>
                 <tr>
-                  <td className="p-[8px_12px] text-ink font-medium border-b border-[#F7F6F4] whitespace-nowrap">Northwind</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">€140m</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">14 Mar 2030</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">EURIBOR + 210bp</td>
-                  <td className="p-[8px_12px] text-ink2 border-b border-[#F7F6F4] whitespace-nowrap">Ireland</td>
+                  <td className="p-[8px_12px] text-ink font-medium border-b border-line whitespace-nowrap">Northwind</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">€140m</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">14 Mar 2030</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">EURIBOR + 210bp</td>
+                  <td className="p-[8px_12px] text-ink2 border-b border-line whitespace-nowrap">Ireland</td>
                 </tr>
                 <tr>
                   <td className="p-[8px_12px] text-ink font-medium border-b-0 whitespace-nowrap">Casablanca</td>
@@ -423,7 +423,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
               <select
                 value={selectedMatter}
                 onChange={(e) => setSelectedMatter(e.target.value)}
-                className="w-full h-[32px] pr-28 pl-10 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[12.5px] outline-none text-ink appearance-none"
+                className="w-full h-[32px] pr-28 pl-10 border border-line rounded-8 bg-white font-sans text-[12.5px] outline-none text-ink appearance-none"
               >
                 {matters.length === 0 ? (
                   <option value="">No matters available</option>
@@ -437,7 +437,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
             </div>
 
             <p className="lbl m-0 mb-6 text-[11px] font-medium text-ink2">Documents</p>
-            <div className="drop border border-dashed border-[#E3E2DF] rounded-8 p-14 text-center text-meta text-[11.5px] mb-14 hover:border-ink cursor-pointer">
+            <div className="drop border border-dashed border-line rounded-8 p-14 text-center text-meta text-[11.5px] mb-14 hover:border-ink cursor-pointer">
               <b className="block text-ink2 font-medium text-[12px] mb-2">Add agreements</b>
               Drag files here or browse
             </div>
@@ -446,7 +446,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
               type="button"
               onClick={handleRunWorkflow}
               disabled={isRunning}
-              className="runbtn w-full h-[34px] rounded-8 bg-ink text-white text-[12.5px] font-medium flex items-center justify-center gap-7 hover:bg-[#26241F]"
+              className="runbtn w-full h-[34px] rounded-8 bg-ink text-white text-[12.5px] font-medium flex items-center justify-center gap-7 hover:bg-hover-dark"
             >
               {runIcon}
               {isRunning ? "Running workflow…" : "Run workflow"}
@@ -462,11 +462,11 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
               <span>Output</span>
               <b className="font-medium text-ink text-right">{kind}</b>
             </div>
-            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] pt-6">
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-divider-kv pt-6">
               <span>Model</span>
               <b className="font-medium text-ink text-right">Harvey default</b>
             </div>
-            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-[#F3F2F0] pt-6">
+            <div className="kv flex justify-between gap-12 text-[12px] text-meta border-t border-divider-kv pt-6">
               <span>Created by</span>
               <b className="font-medium text-ink text-right">Harvey</b>
             </div>
@@ -513,7 +513,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
             </button>
             <button
               type="submit"
-              className="h-[30px] px-12 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-[#26241F]"
+              className="h-[30px] px-12 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-hover-dark"
             >
               Save changes
             </button>

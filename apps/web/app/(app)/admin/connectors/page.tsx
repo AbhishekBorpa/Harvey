@@ -51,15 +51,15 @@ export default function AdminConnectorsPage() {
             </thead>
             <tbody>
               {conns.map((c) => (
-                <tr key={c.id} className="hover:bg-[#FCFCFB]">
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><b className="text-ink font-medium">{c.name}</b></td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{c.kind}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]">
-                    <button onClick={() => toggle(c)} className={`inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border ${c.enabled ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-white border-line2 text-meta"}`}><i className={`w-[5px] h-[5px] rounded-full ${c.enabled ? "bg-green" : "bg-[#B7B5B0]"}`} />{c.enabled ? "On" : "Off"}</button>
+                <tr key={c.id} className="hover:bg-hover-ghost-bg">
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px]"><b className="text-ink font-medium">{c.name}</b></td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{c.kind}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px]">
+                    <button onClick={() => toggle(c)} className={`inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border ${c.enabled ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-white border-line2 text-meta"}`}><i className={`w-[5px] h-[5px] rounded-full ${c.enabled ? "bg-green" : "bg-faint"}`} />{c.enabled ? "On" : "Off"}</button>
                   </td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{c.authorisedUsers ?? "—"}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{c.health}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]">
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{c.authorisedUsers ?? "—"}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{c.health}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px]">
                     <button type="button" onClick={() => setManaging(c)} className="text-[11.5px] text-meta hover:text-ink hover:underline">Manage</button>
                   </td>
                 </tr>

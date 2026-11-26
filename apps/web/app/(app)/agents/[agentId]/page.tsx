@@ -157,14 +157,14 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
           <span>/</span>
           <b className="font-medium text-[13.5px] tracking-[-0.006em] text-ink">{agentName}</b>
         </div>
-        <span className="pill inline-flex items-center gap-5 h-[20px] px-7 rounded-5 bg-[#F2F7F3] border-[#E1EDE5] font-sans text-[11px] font-medium text-[#4E7D68]">
-          <span className="i w-[5px] h-[5px] rounded-full bg-[#4E7D68]" />
+        <span className="pill inline-flex items-center gap-5 h-[20px] px-7 rounded-5 bg-green-pill-bg border-green-pill-border font-sans text-[11px] font-medium text-green">
+          <span className="i w-[5px] h-[5px] rounded-full bg-green" />
           Published
         </span>
         <div className="topright ml-auto flex items-center gap-8 relative">
           <button
             onClick={() => router.push(`/agents/${agentId}/edit`)}
-            className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+            className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
           >
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M11.6 2.6 13.4 4.4 6.6 11.2l-2.4.6.6-2.4z" />
@@ -173,7 +173,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
           </button>
           <button
             onClick={runAgent}
-            className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap bg-ink text-white hover:bg-[#26241F]"
+            className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap bg-ink text-white hover:bg-hover-dark"
           >
             <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <path d="M4.6 2.6 13 8l-8.4 5.4z" />
@@ -204,7 +204,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
                 <button
                   type="button"
                   onClick={deleteAgent}
-                  className="w-full text-left px-12 py-6 text-[12.5px] text-[#B23B3B] hover:bg-fill"
+                  className="w-full text-left px-12 py-6 text-[12.5px] text-red hover:bg-fill"
                 >
                   Delete agent
                 </button>
@@ -216,7 +216,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
 
       <div className="scroll flex-1 min-h-0 overflow-y-auto p-[26px_32px_44px]">
         <div className="hd flex gap-14 items-start">
-          <span className="tile w-[42px] h-[42px] shrink-0 rounded-11 bg-white border border-[#E3E2DF] flex items-center justify-center text-ink">
+          <span className="tile w-[42px] h-[42px] shrink-0 rounded-11 bg-white border border-line flex items-center justify-center text-ink">
             <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z" />
               <path d="M9.2 2.4v3.6h3.6" />
@@ -289,10 +289,10 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
                 </button>
               </h2>
               {runs.length === 0 ? (
-                <div className="runrow grid grid-cols-[1.15fr_.95fr_.6fr_.7fr_1.6fr_14px] items-center gap-10 px-0 py-[10px] border-t border-[#F3F2F0] text-[12px] text-meta">
+                <div className="runrow grid grid-cols-[1.15fr_.95fr_.6fr_.7fr_1.6fr_14px] items-center gap-10 px-0 py-[10px] border-t border-divider-kv text-[12px] text-meta">
                   <span className="rt text-ink2">Today, 2:15 PM</span>
-                  <span className="st flex items-center gap-5 text-[11.5px] font-medium text-[#4E7D68]">
-                    <span className="i w-[5px] h-[5px] rounded-full bg-[#4E7D68]" />
+                  <span className="st flex items-center gap-5 text-[11.5px] font-medium text-green">
+                    <span className="i w-[5px] h-[5px] rounded-full bg-green" />
                     Succeeded
                   </span>
                   <span className="rd whitespace-nowrap">4.2s</span>
@@ -309,11 +309,11 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
                   return (
                     <div
                       key={r.id}
-                      className="runrow grid grid-cols-[1.15fr_.95fr_.6fr_.7fr_1.6fr_14px] items-center gap-10 px-0 py-[10px] border-t border-[#F3F2F0] text-[12px] text-meta first:border-0"
+                      className="runrow grid grid-cols-[1.15fr_.95fr_.6fr_.7fr_1.6fr_14px] items-center gap-10 px-0 py-[10px] border-t border-divider-kv text-[12px] text-meta first:border-0"
                     >
                       <span className="rt text-ink2">{new Date(r.startedAt).toLocaleString()}</span>
-                      <span className={`st flex items-center gap-5 text-[11.5px] font-medium ${ok ? "text-[#4E7D68]" : failed ? "text-[#B23B3B]" : "text-[#A5762A]"}`}>
-                        <span className={`i w-[5px] h-[5px] rounded-full ${ok ? "bg-[#4E7D68]" : failed ? "bg-[#B23B3B]" : "bg-[#A5762A]"}`} />
+                      <span className={`st flex items-center gap-5 text-[11.5px] font-medium ${ok ? "text-green" : failed ? "text-red" : "text-amber"}`}>
+                        <span className={`i w-[5px] h-[5px] rounded-full ${ok ? "bg-green" : failed ? "bg-red" : "bg-amber"}`} />
                         {ok ? "Succeeded" : failed ? "Failed" : r.status}
                       </span>
                       <span className="rd whitespace-nowrap">{r.finishedAt ? `${Math.round((new Date(r.finishedAt).getTime() - new Date(r.startedAt).getTime()) / 1000)}s` : "—"}</span>
@@ -336,7 +336,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
                 ["Returns", "Summary document with citations"],
                 ["Stops and asks", "Before creating or exporting documents"],
               ].map(([label, value]) => (
-                <div key={label} className="kv flex justify-between gap-12 text-[12px] text-meta py-6 border-t border-[#F3F2F0]">
+                <div key={label} className="kv flex justify-between gap-12 text-[12px] text-meta py-6 border-t border-divider-kv">
                   <span>{label}</span>
                   <b className="font-medium text-ink text-right">{value}</b>
                 </div>
@@ -353,7 +353,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
                 ["Triggers", triggers.length ? `${triggers.length} configured` : "Manual"],
                 ["Schedule", triggers.find((t) => t.kind === "schedule")?.schedule ?? "Daily 9:00 AM"],
               ].map(([label, value]) => (
-                <div key={label} className="kv flex justify-between gap-12 text-[12px] text-meta py-6 border-t border-[#F3F2F0]">
+                <div key={label} className="kv flex justify-between gap-12 text-[12px] text-meta py-6 border-t border-divider-kv">
                   <span>{label}</span>
                   <b className="font-medium text-ink text-right">{value}</b>
                 </div>
@@ -362,11 +362,11 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
 
             <div className="card border border-line rounded-10 p-[16px_17px] mb-16">
               <h2 className="m-0 mb-12 text-[12.5px] font-semibold tracking-[-0.006em]">Access & Permissions</h2>
-              <div className="kv flex justify-between gap-12 text-[12px] text-meta py-6 border-t border-[#F3F2F0]">
+              <div className="kv flex justify-between gap-12 text-[12px] text-meta py-6 border-t border-divider-kv">
                 <span>Owner</span>
                 <b className="font-medium text-ink text-right">You (Demo Partner)</b>
               </div>
-              <div className="kv mt-10 pt-10 border-t border-[#F3F2F0] flex justify-between gap-12 text-[12px] text-meta">
+              <div className="kv mt-10 pt-10 border-t border-divider-kv flex justify-between gap-12 text-[12px] text-meta">
                 <span>Runs as</span>
                 <b className="font-medium text-ink text-right">Invoking user</b>
               </div>
@@ -376,7 +376,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
               <h2 className="m-0 mb-12 text-[12.5px] font-semibold tracking-[-0.006em]">Version</h2>
               <div className="ver flex items-center gap-8 text-[12px] text-meta py-7">
                 <b className="font-medium text-ink">v{agent?.version ?? "1"}</b>
-                <span className="tag text-[10px] font-semibold text-[#4E7D68] bg-[#F2F7F3] border border-[#E1EDE5] rounded-4 px-5 py-1">Current</span>
+                <span className="tag text-[10px] font-semibold text-green bg-green-pill-bg border border-green-pill-border rounded-4 px-5 py-1">Current</span>
                 <span className="ml-auto">{agent?.updatedAt ? new Date(agent.updatedAt).toLocaleDateString() : "Active"}</span>
               </div>
             </div>

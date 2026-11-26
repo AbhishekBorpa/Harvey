@@ -177,14 +177,14 @@ const DEFAULT_AGENTS: AgentItem[] = [
 ];
 
 function pillVariant(pill: AgentItem["pill"]) {
-  if (pill === "pub") return "bg-[#F2F7F3] border-[#E1EDE5] text-[#4E7D68]";
-  if (pill === "draft") return "bg-white border-[#E2E1DE] text-[#6E6C68]";
-  return "bg-[#FDF6E9] border-[#F5E3C0] text-[#A5762A]";
+  if (pill === "pub") return "bg-green-pill-bg border-green-pill-border text-green";
+  if (pill === "draft") return "bg-white border-[#E2E1DE] text-avatar-text";
+  return "bg-[var(--amber)]/10 border-[var(--amber)]/30 text-amber";
 }
 
 function pillDot(pill: AgentItem["pill"]) {
-  if (pill === "pub") return "bg-[#4E7D68]";
-  if (pill === "draft") return "bg-[#B7B5B0]";
+  if (pill === "pub") return "bg-green";
+  if (pill === "draft") return "bg-faint";
   return "bg-[#C79A45]";
 }
 
@@ -277,7 +277,7 @@ export default function AgentsPage() {
         </div>
         <Link
           href="/agents/new"
-          className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#26241F] max-[900px]:ml-0 min-[901px]:ml-auto"
+          className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-dark max-[900px]:ml-0 min-[901px]:ml-auto"
         >
           {createIcon}
           Create agent
@@ -294,7 +294,7 @@ export default function AgentsPage() {
               setPracticeMenuOpen(false);
               setOwnerMenuOpen(false);
             }}
-            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
           >
             {statusFilter === "all" ? "Status" : `Status: ${statusFilter}`}
             {filterIcon}
@@ -329,7 +329,7 @@ export default function AgentsPage() {
               setStatusMenuOpen(false);
               setOwnerMenuOpen(false);
             }}
-            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
           >
             {practiceFilter === "all" ? "Practice area" : `Area: ${practiceFilter}`}
             {filterIcon}
@@ -364,7 +364,7 @@ export default function AgentsPage() {
               setStatusMenuOpen(false);
               setPracticeMenuOpen(false);
             }}
-            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+            className="fbtn flex items-center gap-7 h-[30px] px-10 border border-line rounded-8 bg-white text-[12.5px] tracking-[-0.005em] text-ink hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
           >
             {ownerFilter === "all" ? "Owner" : `Owner: ${ownerFilter}`}
             {filterIcon}
@@ -407,7 +407,7 @@ export default function AgentsPage() {
         )}
 
         {/* Search */}
-        <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta max-[900px]:w-full max-[900px]:ml-0 min-[901px]:w-[337px] min-[901px]:max-w-full min-[901px]:ml-auto">
+        <label className="search flex items-center gap-8 h-[30px] px-10 bg-fill rounded-8 text-meta max-[900px]:w-full max-[900px]:ml-0 min-[901px]:w-[337px] min-[901px]:max-w-full min-[901px]:ml-auto">
           {searchIcon}
           <input
             type="text"
@@ -471,7 +471,7 @@ export default function AgentsPage() {
                   {a.pillLabel}
                 </span>
                 <span className="meta text-[11.5px] text-faint">{a.meta}</span>
-                <span className="owner ml-auto w-[20px] h-[20px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[9px] font-semibold flex items-center justify-center">
+                <span className="owner ml-auto w-[20px] h-[20px] rounded-[50%] bg-avatar-bg text-avatar-text text-[9px] font-semibold flex items-center justify-center">
                   {a.owner}
                 </span>
               </div>
@@ -541,7 +541,7 @@ export default function AgentsPage() {
                   {a.pillLabel}
                 </span>
                 <span className="meta text-[11.5px] text-faint">{a.meta}</span>
-                <span className="owner ml-auto w-[20px] h-[20px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[9px] font-semibold flex items-center justify-center">
+                <span className="owner ml-auto w-[20px] h-[20px] rounded-[50%] bg-avatar-bg text-avatar-text text-[9px] font-semibold flex items-center justify-center">
                   {a.owner}
                 </span>
               </div>

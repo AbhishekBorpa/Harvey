@@ -175,8 +175,8 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             {name || "Agent"}
           </b>
         </div>
-        <span className={`pill inline-flex items-center gap-5 h-[20px] px-7 rounded-5 font-sans text-[11px] font-medium border ${status === "published" ? "bg-[#F2F7F3] border-[#E1EDE5] text-[#4E7D68]" : "bg-white border-[#E3E2DF] text-[#6E6C68]"}`}>
-          <span className={`i w-[5px] h-[5px] rounded-full ${status === "published" ? "bg-[#4E7D68]" : "bg-[#B7B5B0]"}`} />
+        <span className={`pill inline-flex items-center gap-5 h-[20px] px-7 rounded-5 font-sans text-[11px] font-medium border ${status === "published" ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-white border-line text-avatar-text"}`}>
+          <span className={`i w-[5px] h-[5px] rounded-full ${status === "published" ? "bg-green" : "bg-faint"}`} />
           {status === "published" ? "Published" : "Draft"}
         </span>
         <div className="topright ml-auto flex items-center gap-8">
@@ -184,7 +184,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             type="button"
             onClick={handleTestRun}
             disabled={isRunningTest}
-            className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+            className="btn ghost flex items-center gap-6 h-[30px] px-12 rounded-6 text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
           >
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
               <path d="M4.6 2.6 13 8l-8.4 5.4z" />
@@ -195,7 +195,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 text-[12.5px] font-medium whitespace-nowrap bg-ink text-white hover:bg-[#26241F]"
+            className="btn dark flex items-center gap-6 h-[30px] px-12 rounded-6 text-[12.5px] font-medium whitespace-nowrap bg-ink text-white hover:bg-hover-dark"
           >
             {saving ? "Saving…" : "Save changes"}
           </button>
@@ -209,9 +209,9 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
           <button
             type="button"
             onClick={() => setActiveStep(1)}
-            className={`step flex items-center gap-10 w-full h-[32px] px-10 rounded-6 text-[12.5px] text-left hover:bg-fill ${activeStep === 1 ? "bg-fill font-medium text-ink" : "text-[#4E7D68]"}`}
+            className={`step flex items-center gap-10 w-full h-[32px] px-10 rounded-6 text-[12.5px] text-left hover:bg-fill ${activeStep === 1 ? "bg-fill font-medium text-ink" : "text-green"}`}
           >
-            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 1 ? "border-ink bg-ink text-white" : "border-[#CFE3D6] bg-[#F2F7F3] text-[#4E7D68]"}`}>
+            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 1 ? "border-ink bg-ink text-white" : "border-green-pill-border bg-green-pill-bg text-green"}`}>
               ✓
             </span>
             Details
@@ -222,7 +222,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             onClick={() => setActiveStep(2)}
             className={`step flex items-center gap-10 w-full h-[32px] px-10 rounded-6 text-[12.5px] text-left hover:bg-fill ${activeStep === 2 ? "bg-fill font-medium text-ink" : "text-ink2"}`}
           >
-            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 2 ? "border-ink bg-ink text-white" : "border-[#E3E2DF] bg-white text-faint"}`}>
+            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 2 ? "border-ink bg-ink text-white" : "border-line bg-white text-faint"}`}>
               2
             </span>
             Instructions
@@ -233,7 +233,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             onClick={() => setActiveStep(3)}
             className={`step flex items-center gap-10 w-full h-[32px] px-10 rounded-6 text-[12.5px] text-left hover:bg-fill ${activeStep === 3 ? "bg-fill font-medium text-ink" : "text-ink2"}`}
           >
-            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 3 ? "border-ink bg-ink text-white" : "border-[#E3E2DF] bg-white text-faint"}`}>
+            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 3 ? "border-ink bg-ink text-white" : "border-line bg-white text-faint"}`}>
               3
             </span>
             Tools
@@ -244,7 +244,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             onClick={() => setActiveStep(4)}
             className={`step flex items-center gap-10 w-full h-[32px] px-10 rounded-6 text-[12.5px] text-left hover:bg-fill ${activeStep === 4 ? "bg-fill font-medium text-ink" : "text-ink2"}`}
           >
-            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 4 ? "border-ink bg-ink text-white" : "border-[#E3E2DF] bg-white text-faint"}`}>
+            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 4 ? "border-ink bg-ink text-white" : "border-line bg-white text-faint"}`}>
               4
             </span>
             Knowledge
@@ -255,7 +255,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             onClick={() => setActiveStep(5)}
             className={`step flex items-center gap-10 w-full h-[32px] px-10 rounded-6 text-[12.5px] text-left hover:bg-fill ${activeStep === 5 ? "bg-fill font-medium text-ink" : "text-ink2"}`}
           >
-            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 5 ? "border-ink bg-ink text-white" : "border-[#E3E2DF] bg-white text-faint"}`}>
+            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 5 ? "border-ink bg-ink text-white" : "border-line bg-white text-faint"}`}>
               5
             </span>
             Triggers
@@ -266,7 +266,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             onClick={() => setActiveStep(6)}
             className={`step flex items-center gap-10 w-full h-[32px] px-10 rounded-6 text-[12.5px] text-left hover:bg-fill ${activeStep === 6 ? "bg-fill font-medium text-ink" : "text-ink2"}`}
           >
-            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 6 ? "border-ink bg-ink text-white" : "border-[#E3E2DF] bg-white text-faint"}`}>
+            <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border flex items-center justify-center text-[10px] ${activeStep === 6 ? "border-ink bg-ink text-white" : "border-line bg-white text-faint"}`}>
               6
             </span>
             Guardrails
@@ -276,7 +276,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
         {/* Center Form */}
         <div className="form flex-1 min-w-0 overflow-y-auto p-[26px_30px_40px]">
           {statusMessage && (
-            <div className={`p-10 mb-16 rounded-8 text-[12.5px] border ${statusMessage.includes("success") || statusMessage.includes("saved") ? "bg-[#F2F7F3] border-[#CFE3D6] text-[#4E7D68]" : "bg-[#FDF6E9] border-[#F5E3C0] text-[#A5762A]"}`}>
+            <div className={`p-10 mb-16 rounded-8 text-[12.5px] border ${statusMessage.includes("success") || statusMessage.includes("saved") ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-[var(--amber)]/10 border-[var(--amber)]/30 text-amber"}`}>
               {statusMessage}
             </div>
           )}
@@ -289,7 +289,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                 <label htmlFor="name-1" className="block text-[12px] font-medium text-ink2 mb-6">Agent name</label>
                 <input
                   id="name-1"
-                  className="inp w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white text-[13px] outline-none focus:border-ink"
+                  className="inp w-full h-[34px] px-11 border border-line rounded-8 bg-white text-[13px] outline-none focus:border-ink"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
@@ -298,7 +298,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                 <label htmlFor="desc-1" className="block text-[12px] font-medium text-ink2 mb-6">Description</label>
                 <input
                   id="desc-1"
-                  className="inp w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white text-[13px] outline-none focus:border-ink"
+                  className="inp w-full h-[34px] px-11 border border-line rounded-8 bg-white text-[13px] outline-none focus:border-ink"
                   value={desc}
                   onChange={(e) => setDesc(e.target.value)}
                 />
@@ -310,7 +310,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                     id="status-1"
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
-                    className="w-full h-[34px] pr-30 pl-11 border border-[#E3E2DF] rounded-8 bg-white text-[13px] appearance-none outline-none"
+                    className="w-full h-[34px] pr-30 pl-11 border border-line rounded-8 bg-white text-[13px] appearance-none outline-none"
                   >
                     <option value="published">Published</option>
                     <option value="draft">Draft</option>
@@ -338,7 +338,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                 <label htmlFor="name-2" className="block text-[12px] font-medium text-ink2 mb-6">Agent name</label>
                 <input
                   id="name-2"
-                  className="inp w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white text-[13px] outline-none focus:border-ink"
+                  className="inp w-full h-[34px] px-11 border border-line rounded-8 bg-white text-[13px] outline-none focus:border-ink"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
@@ -348,7 +348,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                 <label htmlFor="desc-2" className="block text-[12px] font-medium text-ink2 mb-6">Description</label>
                 <input
                   id="desc-2"
-                  className="inp w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white text-[13px] outline-none focus:border-ink"
+                  className="inp w-full h-[34px] px-11 border border-line rounded-8 bg-white text-[13px] outline-none focus:border-ink"
                   value={desc}
                   onChange={(e) => setDesc(e.target.value)}
                 />
@@ -358,7 +358,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                 <label htmlFor="ins" className="block text-[12px] font-medium text-ink2 mb-6">Instructions</label>
                 <textarea
                   id="ins"
-                  className="inp w-full border border-[#E3E2DF] rounded-8 bg-white text-[13px] outline-none p-[10px_11px] leading-[1.62] resize-vertical min-h-[238px] focus:border-ink"
+                  className="inp w-full border border-line rounded-8 bg-white text-[13px] outline-none p-[10px_11px] leading-[1.62] resize-vertical min-h-[238px] focus:border-ink"
                   value={instructions}
                   onChange={(e) => setInstructions(e.target.value)}
                 />
@@ -385,7 +385,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                       id="model"
                       value={model}
                       onChange={(e) => setModel(e.target.value)}
-                      className="w-full h-[34px] pr-30 pl-11 border border-[#E3E2DF] rounded-8 bg-white text-[13px] appearance-none outline-none"
+                      className="w-full h-[34px] pr-30 pl-11 border border-line rounded-8 bg-white text-[13px] appearance-none outline-none"
                     >
                       <option>Sarvam AI (sarvam-105b)</option>
                       <option>Harvey default</option>
@@ -402,7 +402,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                       id="out"
                       value={output}
                       onChange={(e) => setOutput(e.target.value)}
-                      className="w-full h-[34px] pr-30 pl-11 border border-[#E3E2DF] rounded-8 bg-white text-[13px] appearance-none outline-none"
+                      className="w-full h-[34px] pr-30 pl-11 border border-line rounded-8 bg-white text-[13px] appearance-none outline-none"
                     >
                       <option>Document</option>
                       <option>Review table</option>
@@ -426,21 +426,21 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                     <div
                       key={t.name}
                       onClick={() => toggleTool(t.name)}
-                      className={`border rounded-10 p-[12px_14px] flex items-center justify-between cursor-pointer transition-colors ${isChecked ? "border-[#D9D8D5] bg-white hover:bg-[#FCFCFB]" : "border-line bg-[#FAFAF9] opacity-75"}`}
+                      className={`border rounded-10 p-[12px_14px] flex items-center justify-between cursor-pointer transition-colors ${isChecked ? "border-border-active bg-white hover:bg-hover-ghost-bg" : "border-line bg-card opacity-75"}`}
                     >
                       <div className="flex items-center gap-10">
                         <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => {}}
-                          className="w-[14px] h-[14px] rounded-4 border-[#D9D8D5] text-ink"
+                          className="w-[14px] h-[14px] rounded-4 border-border-active text-ink"
                         />
                         <div>
                           <span className="text-[12.5px] font-medium text-ink block">{t.name}</span>
                           <span className="text-[11.5px] text-meta block">{t.desc}</span>
                         </div>
                       </div>
-                      <span className={`text-[11px] font-medium ${t.ro ? "text-[#4E7D68]" : "text-[#A5762A]"}`}>
+                      <span className={`text-[11px] font-medium ${t.ro ? "text-green" : "text-amber"}`}>
                         {t.ro ? "Read-only" : "Requires approval"}
                       </span>
                     </div>
@@ -454,13 +454,13 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             <div>
               <h2 className="m-0 text-[16px] font-semibold tracking-[-0.012em]">Knowledge & Context</h2>
               <p className="sub mt-6 mb-22 text-[12.5px] text-meta">Define the matter and data room folders this agent can access.</p>
-              <div className="border border-line rounded-10 p-16 bg-[#FAFAF9]">
+              <div className="border border-line rounded-10 p-16 bg-card">
                 <span className="text-[13px] font-medium block text-ink">Matter permission scoping</span>
                 <span className="text-[12px] text-meta block mt-4">
                   Agents inherit the caller&apos;s permissions. It can only search and read documents in matters you have access to.
                 </span>
                 <div className="mt-12 flex items-center gap-8 text-[12px] text-ink">
-                  <span className="w-8 h-8 rounded-full bg-[#4E7D68]" />
+                  <span className="w-8 h-8 rounded-full bg-green" />
                   Scoped to active matter documents
                 </div>
               </div>
@@ -476,11 +476,11 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                   <span className="text-[13px] font-medium block text-ink">Manual execution</span>
                   <span className="text-[12px] text-meta block mt-2">Run on demand from the matter detail or agent screen.</span>
                 </div>
-                <div className="border border-line rounded-10 p-[12px_14px] hover:bg-[#FCFCFB]">
+                <div className="border border-line rounded-10 p-[12px_14px] hover:bg-hover-ghost-bg">
                   <span className="text-[13px] font-medium block text-ink">Schedule (cron)</span>
                   <span className="text-[12px] text-meta block mt-2">Runs automatically on a timer (e.g. daily at 9:00 AM).</span>
                 </div>
-                <div className="border border-line rounded-10 p-[12px_14px] hover:bg-[#FCFCFB]">
+                <div className="border border-line rounded-10 p-[12px_14px] hover:bg-hover-ghost-bg">
                   <span className="text-[13px] font-medium block text-ink">Matter event</span>
                   <span className="text-[12px] text-meta block mt-2">Runs whenever a new document is uploaded to the vault.</span>
                 </div>
@@ -492,7 +492,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
             <div>
               <h2 className="m-0 text-[16px] font-semibold tracking-[-0.012em]">Guardrails</h2>
               <p className="sub mt-6 mb-22 text-[12.5px] text-meta">Set human confirmation gates before anything is written, sent or deleted.</p>
-              <div className="border border-line rounded-10 p-16 bg-[#FAFAF9]">
+              <div className="border border-line rounded-10 p-16 bg-card">
                 <label className="flex items-center gap-10 cursor-pointer">
                   <input type="checkbox" defaultChecked className="w-16 h-16 rounded-4" />
                   <div>
@@ -506,10 +506,10 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
         </div>
 
         {/* Right Preview Rail */}
-        <aside className="preview w-[326px] shrink-0 border-l border-line bg-[#FCFCFB] p-[22px_18px] overflow-y-auto max-[1180px]:hidden">
+        <aside className="preview w-[326px] shrink-0 border-l border-line bg-hover-ghost-bg p-[22px_18px] overflow-y-auto max-[1180px]:hidden">
           <div className="flex items-center justify-between mb-4">
             <h3 className="m-0 text-[12.5px] font-semibold">Test run</h3>
-            {isRunningTest && <span className="text-[11px] text-[#A5762A] font-medium">Running…</span>}
+            {isRunningTest && <span className="text-[11px] text-amber font-medium">Running…</span>}
           </div>
           <p className="p m-0 mb-14 text-[11.5px] text-meta leading-[1.5]">
             Runs the draft against a matter you have access to. Nothing is sent or written until you approve.
@@ -517,23 +517,23 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
 
           <div className="runbox bg-white border border-line rounded-10 p-[11px_12px]">
             <div className="q text-[12px] text-ink2 leading-[1.5]">Active matter · data room</div>
-            <div className="steps-mini mt-10 pt-9 border-t border-[#F3F2F0] flex flex-col gap-7">
+            <div className="steps-mini mt-10 pt-9 border-t border-divider-kv flex flex-col gap-7">
               <div className="sm ok flex items-center gap-8 text-[11.5px] text-meta">
-                <span className="i w-[5px] h-[5px] rounded-full bg-[#4E7D68]" />
+                <span className="i w-[5px] h-[5px] rounded-full bg-green" />
                 Read 42 documents
               </div>
               <div className="sm ok flex items-center gap-8 text-[11.5px] text-meta">
-                <span className="i w-[5px] h-[5px] rounded-full bg-[#4E7D68]" />
+                <span className="i w-[5px] h-[5px] rounded-full bg-green" />
                 Grouped by 6 workstreams
               </div>
               <div className="sm flex items-center gap-8 text-[11.5px] text-meta">
-                <span className={`i w-[5px] h-[5px] rounded-full ${isRunningTest ? "bg-[#A5762A]" : "bg-[#C9C7C2]"}`} />
+                <span className={`i w-[5px] h-[5px] rounded-full ${isRunningTest ? "bg-amber" : "bg-faint"}`} />
                 {isRunningTest ? "Drafting with Sarvam AI…" : "Drafting summary…"}
               </div>
             </div>
 
             {testOutput && (
-              <div className="mt-10 pt-9 border-t border-[#F3F2F0] text-[11.5px] text-ink leading-[1.5]">
+              <div className="mt-10 pt-9 border-t border-divider-kv text-[11.5px] text-ink leading-[1.5]">
                 <b className="block text-[11px] text-meta mb-2">Test Output:</b>
                 <div className="max-h-[140px] overflow-y-auto p-6 bg-fill rounded-6">
                   {testOutput}

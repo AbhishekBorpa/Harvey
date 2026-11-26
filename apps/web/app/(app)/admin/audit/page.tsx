@@ -58,12 +58,12 @@ export default function AdminAuditPage() {
             </thead>
             <tbody>
               {events.map((e) => (
-                <tr key={e.id} className="hover:bg-[#FCFCFB]">
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{new Date(e.createdAt).toLocaleString()}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink">{e.actorId}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{e.action}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{e.resourceType}{e.resourceId ? ` · ${e.resourceId.slice(0, 8)}` : ""}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-meta font-mono">{e.traceId?.slice(0, 8) ?? "—"}</td>
+                <tr key={e.id} className="hover:bg-hover-ghost-bg">
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{new Date(e.createdAt).toLocaleString()}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink">{e.actorId}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{e.action}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{e.resourceType}{e.resourceId ? ` · ${e.resourceId.slice(0, 8)}` : ""}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-meta font-mono">{e.traceId?.slice(0, 8) ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

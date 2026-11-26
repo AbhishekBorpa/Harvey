@@ -52,7 +52,7 @@ export default function AdminGroupsNewPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. M&A group"
-            className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
+            className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none"
           />
         </div>
 
@@ -60,7 +60,7 @@ export default function AdminGroupsNewPage() {
           <label className="block text-[12px] font-medium text-ink2 mb-6">Source</label>
           <div className="flex gap-12">
             <label className="flex items-center gap-6 cursor-pointer">
-              <input type="radio" name="source" checked={source === "local"} onChange={() => setSource("local")} className="w-[14px] h-[14px] text-[#4E7D68]" />
+              <input type="radio" name="source" checked={source === "local"} onChange={() => setSource("local")} className="w-[14px] h-[14px] text-green" />
               <span className="text-[12.5px] text-ink2">Local (create in Harvey)</span>
             </label>
             <label className="flex items-center gap-6 cursor-pointer">
@@ -71,7 +71,7 @@ export default function AdminGroupsNewPage() {
         </div>
         {error && <p className="mt-12 text-[12.5px] text-red">{error}</p>}
 
-        <div className="mt-24 border-t border-[#F3F2F0] pt-16">
+        <div className="mt-24 border-t border-divider-kv pt-16">
           <p className="text-[11.5px] text-faint">
             Groups control document access. Members can see all matters shared with the group.
           </p>

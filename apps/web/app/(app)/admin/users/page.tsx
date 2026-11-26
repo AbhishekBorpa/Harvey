@@ -45,12 +45,12 @@ export default function AdminUsersPage() {
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.id} className="hover:bg-[#FCFCFB]">
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><b className="text-ink font-medium">{u.name}</b></td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{u.email}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{u.role ?? "member"}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{u.status}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{new Date(u.created_at).toLocaleDateString()}</td>
+                <tr key={u.id} className="hover:bg-hover-ghost-bg">
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px]"><b className="text-ink font-medium">{u.name}</b></td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{u.email}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{u.role ?? "member"}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{u.status}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{new Date(u.created_at).toLocaleDateString()}</td>
                 </tr>
               ))}
             </tbody>

@@ -32,7 +32,7 @@ export default function ConnectorDetailPage({ params }: { params: Promise<{ conn
       <h1 className="m-0 text-[26.5px] font-semibold tracking-[-0.022em] leading-[1.2] text-ink">{conn.name}</h1>
       <p className="mt-8 text-[13.5px] text-meta">Kind: {conn.kind} · Health: {conn.health} · Authorised: {conn.authorisedUsers ?? "—"}</p>
       <div className="mt-6">
-        <span className={`inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border ${conn.enabled ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-white border-line2 text-meta"}`}><i className={`w-[5px] h-[5px] rounded-full ${conn.enabled ? "bg-green" : "bg-[#B7B5B0]"}`} />{conn.enabled ? "Enabled" : "Disabled"}</span>
+        <span className={`inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border ${conn.enabled ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-white border-line2 text-meta"}`}><i className={`w-[5px] h-[5px] rounded-full ${conn.enabled ? "bg-green" : "bg-faint"}`} />{conn.enabled ? "Enabled" : "Disabled"}</span>
       </div>
     </main>
   );

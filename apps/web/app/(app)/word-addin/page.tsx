@@ -197,7 +197,7 @@ export default function WordAddInPage() {
             }`}
           />
           {insertedClause && (
-            <p className="m-0 mt-10 text-[12px] leading-[1.65] text-ink bg-[#F2F7F3] px-8 py-6 rounded-6 border border-line">
+            <p className="m-0 mt-10 text-[12px] leading-[1.65] text-ink bg-green-pill-bg px-8 py-6 rounded-6 border border-line">
               {insertedClause}
             </p>
           )}
@@ -277,10 +277,10 @@ export default function WordAddInPage() {
                 <span
                   className={`px-6 py-0.5 rounded-full text-[10px] font-semibold ${
                     f.status === "compliant"
-                      ? "bg-[#EBF3EF] text-green"
+                      ? "bg-chip-green text-green"
                       : f.status === "deviation"
-                        ? "bg-[#FDF6E9] text-amber"
-                        : "bg-[#FDF2F2] text-red"
+                        ? "bg-[var(--amber)]/10 text-amber"
+                        : "bg-chip-pdf text-red"
                   }`}
                 >
                   {f.status}
@@ -306,10 +306,10 @@ export default function WordAddInPage() {
                 <span
                   className={`px-6 py-0.5 rounded-full text-[10px] font-semibold ${
                     c.status === "verified"
-                      ? "bg-[#EBF3EF] text-green"
+                      ? "bg-chip-green text-green"
                       : c.status === "needs_review"
-                        ? "bg-[#FDF6E9] text-amber"
-                        : "bg-[#FDF2F2] text-red"
+                        ? "bg-[var(--amber)]/10 text-amber"
+                        : "bg-chip-pdf text-red"
                   }`}
                 >
                   {c.status.replace("_", " ")}

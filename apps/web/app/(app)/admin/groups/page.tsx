@@ -28,7 +28,7 @@ export default function AdminGroupsPage() {
           </p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta w-[260px] max-w-full">
+          <label className="search flex items-center gap-8 h-[30px] px-10 bg-fill rounded-8 text-meta w-[260px] max-w-full">
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
               <circle cx="7.1" cy="7.1" r="4.4" />
               <path d="M10.4 10.4 13.2 13.2" />
@@ -57,8 +57,8 @@ export default function AdminGroupsPage() {
             <span></span>
           </div>
           {groups.map((g) => (
-            <div key={g.id} className="drow grid grid-cols-[26px_2fr_1fr_1.5fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">
-              <span className="chk w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 block" />
+            <div key={g.id} className="drow grid grid-cols-[26px_2fr_1fr_1.5fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-hover-card text-[12.5px] text-ink2">
+              <span className="chk w-[14px] h-[14px] border border-border-active rounded-4 block" />
               <span className="dname flex items-center gap-9 text-ink whitespace-nowrap overflow-hidden text-overflow-ellipsis">{g.name}{g.leader_user_id ? " — Lead" : ""}</span>
               <span className="mm text-meta text-[12px]">{g.member_count}</span>
               <span className="src text-meta text-[12px]">{g.source}</span>

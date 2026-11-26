@@ -73,7 +73,7 @@ export default function AdminModelsPage() {
             <div className="p-0">
               {loading && <div className="px-16 py-[13px] text-[12.5px] text-meta">Loading…</div>}
               {routing.map((r) => (
-                <div key={r.task} className="flex items-center gap-12 px-16 py-[13px] border-b border-[#F4F3F1] last:border-b-0">
+                <div key={r.task} className="flex items-center gap-12 px-16 py-[13px] border-b border-hover-card last:border-b-0">
                   <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">{r.task}</b><p className="m-[3px_0_0] text-[11.5px] text-meta">{r.description}</p></div>
                   <span className="inline-flex items-center h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border bg-white border-line2 text-meta">{r.model}</span>
                 </div>
@@ -89,12 +89,12 @@ export default function AdminModelsPage() {
                 <tbody>
                   {loading && <tr><td colSpan={5} className="px-16 py-[10px] text-[12.5px] text-meta">Loading…</td></tr>}
                   {models.map((m) => (
-                    <tr key={m.name} className="hover:bg-[#FCFCFB]">
-                      <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><b className="text-ink font-medium">{m.name}</b></td>
-                      <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{m.tier}</td>
-                      <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 tabular-nums">{m.context}</td>
-                      <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{m.cost}</td>
-                      <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]">
+                    <tr key={m.name} className="hover:bg-hover-ghost-bg">
+                      <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px]"><b className="text-ink font-medium">{m.name}</b></td>
+                      <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{m.tier}</td>
+                      <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2 tabular-nums">{m.context}</td>
+                      <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{m.cost}</td>
+                      <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px]">
                         <span className={`inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border ${pill(m.status) === "g" ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-amber-bg border-amber-line text-amber"}`}><i className={`w-[5px] h-[5px] rounded-full ${pill(m.status) === "g" ? "bg-green" : "bg-amber"}`} />{m.status}</span>
                       </td>
                     </tr>
@@ -115,7 +115,7 @@ export default function AdminModelsPage() {
                 ["Hard stop at cap", hardStop ? "Yes" : "No"],
                 ["Inference region", "EU only"],
               ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-[#F3F2F0] first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
+                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-divider-kv first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
               ))}
               {editingAccess && (
                 <div className="mt-10 pt-10 border-t border-line flex flex-col gap-8 text-[12px] text-ink">

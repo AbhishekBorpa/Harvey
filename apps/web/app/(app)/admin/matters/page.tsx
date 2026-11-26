@@ -54,7 +54,7 @@ export default function AdminMattersPage() {
       <div className="border border-line rounded-10 overflow-hidden mt-22">
         <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card flex items-center gap-8">
           All matters
-          <label className="ml-auto flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta w-[260px] max-w-full">
+          <label className="ml-auto flex items-center gap-8 h-[30px] px-10 bg-fill rounded-8 text-meta w-[260px] max-w-full">
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="7.1" cy="7.1" r="4.4" /><path d="M10.4 10.4 13.2 13.2" /></svg>
             <input type="text" placeholder="Search matters" className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink" />
           </label>
@@ -73,16 +73,16 @@ export default function AdminMattersPage() {
               {error && <tr><td colSpan={7} className="px-16 py-[10px] text-[12.5px] text-red">{error}</td></tr>}
               {!loading && !error && matters.length === 0 && <tr><td colSpan={7} className="px-16 py-[10px] text-[12.5px] text-meta">No matters yet.</td></tr>}
               {matters.map((m) => (
-                <tr key={m.id} className="hover:bg-[#FCFCFB]">
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><b className="text-ink font-medium">{m.name}</b></td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{m.client}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{m.leadUserId ?? "—"}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 tabular-nums">—</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 tabular-nums">—</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]">
-                    <span className={`inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border ${m.status === "active" ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-white border-line2 text-meta"}`}><i className={`w-[5px] h-[5px] rounded-full ${m.status === "active" ? "bg-green" : "bg-[#B7B5B0]"}`} />{m.status}</span>
+                <tr key={m.id} className="hover:bg-hover-ghost-bg">
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px]"><b className="text-ink font-medium">{m.name}</b></td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{m.client}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2">{m.leadUserId ?? "—"}</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2 tabular-nums">—</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px] text-ink2 tabular-nums">—</td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px]">
+                    <span className={`inline-flex items-center gap-5 h-[19px] px-[6px] rounded-4 text-[10.5px] font-medium border ${m.status === "active" ? "bg-green-pill-bg border-green-pill-border text-green" : "bg-white border-line2 text-meta"}`}><i className={`w-[5px] h-[5px] rounded-full ${m.status === "active" ? "bg-green" : "bg-faint"}`} />{m.status}</span>
                   </td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><button className="text-[11.5px] text-meta hover:text-ink hover:underline">Manage ACL</button></td>
+                  <td className="px-16 py-[10px] border-b border-hover-card text-[12.5px]"><button className="text-[11.5px] text-meta hover:text-ink hover:underline">Manage ACL</button></td>
                 </tr>
               ))}
             </tbody>
@@ -104,7 +104,7 @@ export default function AdminMattersPage() {
             <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">Matter defaults</h2>
             <div className="p-[15px_16px]">
               {[["Default access", "Lead + invited"], ["Guest allowed", "Yes, with reason"], ["Retention", "7 years"], ["Archive after", "Manual"]].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-[#F3F2F0] first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
+                <div key={k} className="flex justify-between gap-12 text-[12px] text-meta py-[6px] border-t border-divider-kv first:border-t-0"><span>{k}</span><b className="text-ink font-medium text-right">{v}</b></div>
               ))}
             </div>
           </div>
