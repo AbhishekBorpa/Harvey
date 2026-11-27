@@ -12,7 +12,7 @@ import { eq } from "drizzle-orm";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { createIdentity } from "@harvey/identity";
 import { createDbClient, user, workspace } from "@harvey/db";
-import { loadApiConfig } from "./config";
+import { loadApiConfig, MAX_UPLOAD_BYTES } from "./config";
 import { errorHandlerPlugin } from "./plugins";
 import { sessionMiddleware } from "./middleware/session";
 import { ipAllowlistMiddleware } from "./middleware/ip-allowlist";
@@ -85,7 +85,14 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   });
 
   await app.register(multipart, {
-    limits: { fieldSize: 50 * 1024 * 1024 },
+    limits: {
+      fieldSize: MAX_UPLOAD_BYTES,
+      // Uploads are buffered in memory by the handlers (`filePart.toBuffer()`),
+      // so a hard per-file ceiling is what keeps a single request from
+      // exhausting the process heap.
+      fileSize: MAX_UPLOAD_BYTES,
+      files: 1,
+    },
   });
 
   // Global plugins & middleware — order matters: trace → session → policy → idempotency → errors
