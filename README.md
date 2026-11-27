@@ -1,4 +1,4 @@
-# Harvey
+# Harvey AI
 
 A workspace for a law firm: ask questions over the firm's documents with page-level
 citations, produce work product, and delegate repeatable work to agents — all inside
