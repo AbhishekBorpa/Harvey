@@ -180,17 +180,20 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
     const traceId = request.id ?? crypto.randomUUID();
     const start = Date.now();
 
+    // The stub IdP issues a session for any email it is given, so it must never
+    // be reachable outside development. Production authenticates through OIDC
+    // (/auth/sso/start → /auth/sso/callback); there is no fallback path.
+    if (process.env["NODE_ENV"] === "production") {
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        "Stub authentication is disabled in production; use OIDC sign-in",
+        403,
+        traceId,
+      );
+    }
+
     try {
       const body = sessionCreateSchema.parse(request.body);
-
-      if (process.env["NODE_ENV"] === "production") {
-        const issuer = process.env["OIDC_ISSUER"];
-        const clientId = process.env["OIDC_CLIENT_ID"];
-        const clientSecret = process.env["OIDC_CLIENT_SECRET"];
-        if (!issuer || !clientId || !clientSecret) {
-          throw new AppError(ErrorCode.INTERNAL_ERROR, "OIDC is not configured", 503, traceId);
-        }
-      }
 
       const ws = await defaultWorkspace();
       if (!ws) {
@@ -233,7 +236,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
 
       reply.setCookie("session", sessionId, {
         httpOnly: true,
-        secure: false, // true in prod
+        secure: process.env["NODE_ENV"] === "production",
         sameSite: "lax",
         path: "/",
         maxAge: 60 * 60 * 24 * 7,

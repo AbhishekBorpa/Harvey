@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { group, groupMember, user, workspace } from "@harvey/db";
 import { eq } from "drizzle-orm";
 import { createTestDb, ensureTestDatabase, testDatabaseUrl, truncateAll } from "@harvey/testing";
@@ -75,5 +75,39 @@ describe("SCIM v2", () => {
     const [persisted] = await db.select().from(user).where(eq(user.id, row.id));
     expect(persisted.status).toBe("inactive");
     expect(persisted.deletedAt).not.toBeNull();
+  });
+});
+
+describe("stub session endpoint", () => {
+  const originalNodeEnv = process.env["NODE_ENV"];
+
+  afterEach(() => {
+    if (originalNodeEnv === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = originalNodeEnv;
+  });
+
+  it("refuses to issue a session in production", async () => {
+    process.env["NODE_ENV"] = "production";
+    const res = await built.app.inject({
+      method: "POST",
+      url: "/auth/session",
+      payload: { email: "owner@firm.com" },
+    });
+
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe("forbidden");
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("still issues a session outside production", async () => {
+    process.env["NODE_ENV"] = "test";
+    const res = await built.app.inject({
+      method: "POST",
+      url: "/auth/session",
+      payload: { email: "associate@firm.com" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().sessionId).toBeTruthy();
   });
 });
