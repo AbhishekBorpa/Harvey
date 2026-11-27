@@ -25,28 +25,105 @@ export interface ModelProvider {
   stream?(opts: CompletionOptions, onToken: (token: string) => void): Promise<CompletionResult>;
 }
 
-export async function embedText(text: string): Promise<number[]> {
-  const apiKey = process.env["OPENAI_API_KEY"];
-  if (!apiKey) throw new Error("OPENAI_API_KEY is required for embeddings");
-  const response = await fetch("https://api.openai.com/v1/embeddings", {
+export interface TranslationResult {
+  text: string;
+  detectedSourceLanguage: string | null;
+  targetLanguage: string;
+  provider: "deepl" | "stub";
+}
+
+/** Translate text with DeepL when configured. Falls back to a deterministic stub
+ *  in dev/test so the translation flow is usable without a real key. */
+export async function translateText(
+  text: string,
+  targetLanguage: string,
+  sourceLanguage?: string,
+): Promise<TranslationResult> {
+  const apiKey = process.env["DEEPL_API_KEY"];
+  if (!apiKey) {
+    // Deterministic stub: keeps the workflow end-to-end testable without a key.
+    return {
+      text: `[${targetLanguage} translation] ${text}`,
+      detectedSourceLanguage: sourceLanguage ?? null,
+      targetLanguage,
+      provider: "stub",
+    };
+  }
+  const url = process.env["DEEPL_API_URL"]
+    ?? (apiKey.endsWith(":fx") ? "https://api-free.deepl.com/v2/translate" : "https://api.deepl.com/v2/translate");
+  const body: Record<string, string> = {
+    text,
+    target_lang: targetLanguage.toUpperCase(),
+    ...(sourceLanguage ? { source_lang: sourceLanguage.toUpperCase() } : {}),
+  };
+  const response = await fetch(url, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      Authorization: `DeepL-Auth-Key ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model: process.env["OPENAI_EMBEDDING_MODEL"] ?? "text-embedding-3-small",
-      input: text,
-    }),
+    body: JSON.stringify(body),
   });
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error(`Embedding request failed (${response.status}): ${detail.slice(0, 500)}`);
+    throw new Error(`DeepL translation failed (${response.status}): ${detail.slice(0, 500)}`);
   }
   const payload = await response.json() as {
-    data?: Array<{ embedding?: number[] }>;
+    translations?: Array<{ text?: string; detected_source_language?: string }>;
   };
-  const embedding = payload.data?.[0]?.embedding;
+  const translation = payload.translations?.[0];
+  if (!translation?.text) throw new Error("DeepL returned no translation");
+  return {
+    text: translation.text,
+    detectedSourceLanguage: translation.detected_source_language ?? sourceLanguage ?? null,
+    targetLanguage,
+    provider: "deepl",
+  };
+}
+
+function resolveModelName(requested: string, defaultModel: string): string {
+  return !requested || requested === "stub" || requested === "default" ? defaultModel : requested;
+}
+
+export async function embedTexts(texts: string[]): Promise<number[][]> {
+  if (texts.length === 0) return [];
+  const apiKey = process.env["OPENAI_API_KEY"];
+  if (!apiKey) throw new Error("OPENAI_API_KEY is required for embeddings");
+  const model = process.env["OPENAI_EMBEDDING_MODEL"] ?? "text-embedding-3-small";
+  const batchSize = 64;
+  const embeddings: number[][] = [];
+
+  for (let i = 0; i < texts.length; i += batchSize) {
+    const batch = texts.slice(i, i + batchSize);
+    const response = await fetch("https://api.openai.com/v1/embeddings", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ model, input: batch }),
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`Embedding request failed (${response.status}): ${detail.slice(0, 500)}`);
+    }
+    const payload = await response.json() as {
+      data?: Array<{ index?: number; embedding?: number[] }>;
+    };
+    const sorted = [...(payload.data ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    if (sorted.length !== batch.length) {
+      throw new Error("Embedding provider returned mismatched vector count");
+    }
+    for (const item of sorted) {
+      if (!item.embedding?.length) throw new Error("Embedding provider returned no vector");
+      embeddings.push(item.embedding);
+    }
+  }
+  return embeddings;
+}
+
+export async function embedText(text: string): Promise<number[]> {
+  const [embedding] = await embedTexts([text]);
   if (!embedding?.length) throw new Error("Embedding provider returned no vector");
   return embedding;
 }
@@ -87,7 +164,7 @@ export class SarvamProvider implements ModelProvider {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: opts.model === "stub" ? this.defaultModel : opts.model,
+        model: resolveModelName(opts.model, this.defaultModel),
         messages: opts.messages,
         temperature: opts.temperature,
         max_tokens: opts.maxTokens,
@@ -113,7 +190,7 @@ export class SarvamProvider implements ModelProvider {
       text: choice,
       tokensIn: json.usage?.prompt_tokens ?? 0,
       tokensOut: json.usage?.completion_tokens ?? 0,
-      model: json.model ?? (opts.model === "stub" ? this.defaultModel : opts.model),
+      model: json.model ?? resolveModelName(opts.model, this.defaultModel),
     };
   }
 
@@ -126,7 +203,7 @@ export class SarvamProvider implements ModelProvider {
     let answer = "";
     let tokensIn = 0;
     let tokensOut = 0;
-    let model = opts.model === "stub" ? this.defaultModel : opts.model;
+    let model = resolveModelName(opts.model, this.defaultModel);
 
     while (true) {
       const { done, value } = await reader.read();
@@ -184,7 +261,7 @@ export class AnthropicProvider implements ModelProvider {
       .filter((m) => m.role !== "system")
       .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
     return {
-      model: opts.model === "stub" ? this.defaultModel : opts.model,
+      model: resolveModelName(opts.model, this.defaultModel),
       max_tokens: opts.maxTokens ?? 2048,
       ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
       ...(systemText ? { system: systemText } : {}),
@@ -225,7 +302,7 @@ export class AnthropicProvider implements ModelProvider {
       text,
       tokensIn: json.usage?.input_tokens ?? 0,
       tokensOut: json.usage?.output_tokens ?? 0,
-      model: json.model ?? (opts.model === "stub" ? this.defaultModel : opts.model),
+      model: json.model ?? resolveModelName(opts.model, this.defaultModel),
     };
   }
 
@@ -238,7 +315,7 @@ export class AnthropicProvider implements ModelProvider {
     let answer = "";
     let tokensIn = 0;
     let tokensOut = 0;
-    let model = opts.model === "stub" ? this.defaultModel : opts.model;
+    let model = resolveModelName(opts.model, this.defaultModel);
 
     while (true) {
       const { done, value } = await reader.read();
@@ -295,7 +372,7 @@ export class OpenAIProvider implements ModelProvider {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: opts.model === "stub" ? this.defaultModel : opts.model,
+        model: resolveModelName(opts.model, this.defaultModel),
         messages: opts.messages,
         temperature: opts.temperature,
         max_tokens: opts.maxTokens,
@@ -320,7 +397,7 @@ export class OpenAIProvider implements ModelProvider {
       text: json.choices?.[0]?.message?.content ?? "",
       tokensIn: json.usage?.prompt_tokens ?? 0,
       tokensOut: json.usage?.completion_tokens ?? 0,
-      model: json.model ?? (opts.model === "stub" ? this.defaultModel : opts.model),
+      model: json.model ?? resolveModelName(opts.model, this.defaultModel),
     };
   }
 
@@ -333,7 +410,7 @@ export class OpenAIProvider implements ModelProvider {
     let answer = "";
     let tokensIn = 0;
     let tokensOut = 0;
-    let model = opts.model === "stub" ? this.defaultModel : opts.model;
+    let model = resolveModelName(opts.model, this.defaultModel);
 
     while (true) {
       const { done, value } = await reader.read();
@@ -384,11 +461,7 @@ export function getProvider(): ModelProvider {
   if (process.env["SARVAM_API_KEY"]) {
     return new SarvamProvider(process.env["SARVAM_API_KEY"]);
   }
-  if (process.env["NODE_ENV"] === "production") {
-    throw new Error("No LLM provider key configured (ANTHROPIC_API_KEY, OPENAI_API_KEY, or SARVAM_API_KEY)");
-  }
-  logger.warn("No LLM provider API key configured; using stub provider");
-  return new StubProvider();
+  throw new Error("No LLM provider API key configured (ANTHROPIC_API_KEY, OPENAI_API_KEY, or SARVAM_API_KEY). Set a provider key before running the API or worker.");
 }
 
 export { logger };

@@ -5,7 +5,7 @@ import type { DbClient } from "@harvey/db";
 import { audit } from "@harvey/audit";
 import { logger } from "@harvey/shared";
 
-export type DmsProvider = "imanage" | "netdocuments" | "sharepoint" | "google_drive";
+export type DmsProvider = "imanage" | "netdocuments" | "sharepoint" | "google_drive" | "ansarada";
 
 export interface DmsRemoteItem {
   externalId: string;
@@ -20,6 +20,7 @@ export function normalizeDmsProvider(connectorName: string): DmsProvider | null 
   if (key.includes("netdocuments") || key.includes("netdoc")) return "netdocuments";
   if (key.includes("sharepoint")) return "sharepoint";
   if (key.includes("googledrive") || key.includes("gdrive") || key === "drive") return "google_drive";
+  if (key.includes("ansarada")) return "ansarada";
   return null;
 }
 
@@ -93,6 +94,25 @@ async function fetchProviderItems(provider: DmsProvider): Promise<{ items: DmsRe
           name: f.name ?? `Google_Drive_File_${i + 1}.txt`,
           mime: f.mimeType ?? "text/plain",
           content: `Synced from Google Drive (${f.id ?? "file"}): ${f.name ?? "Document"}`,
+        }));
+        if (docs.length > 0) return { items: docs, mode: "live" };
+      }
+    }
+
+    if (provider === "ansarada" && process.env["ANSARADA_API_URL"] && process.env["ANSARADA_API_KEY"]) {
+      const folder = process.env["ANSARADA_DEFAULT_FOLDER"] ?? "";
+      const url = `${process.env["ANSARADA_API_URL"].replace(/\/$/, "")}/v1/rooms/${encodeURIComponent(process.env["ANSARADA_ROOM_ID"] ?? "default")}/folders/${encodeURIComponent(folder)}/documents`;
+      const res = await fetch(url, {
+        headers: { "x-api-key": process.env["ANSARADA_API_KEY"], Accept: "application/json" },
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { documents?: Array<{ id?: string; name?: string; excerpt?: string }> };
+        const docs = (json.documents ?? []).map((d, i) => ({
+          externalId: d.id ?? `ansarada-${i}`,
+          name: d.name ?? `Ansarada_Document_${i + 1}.txt`,
+          mime: "text/plain",
+          content: d.excerpt ?? `Synced from Ansarada data room: ${d.name ?? "Document"}`,
         }));
         if (docs.length > 0) return { items: docs, mode: "live" };
       }

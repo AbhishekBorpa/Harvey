@@ -48,7 +48,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="h-32 rounded-6 bg-ink text-white font-medium text-[13.5px] hover:bg-[#26241F] disabled:opacity-50"
+            className="h-32 rounded-6 bg-ink text-white font-medium text-[13.5px] hover:bg-hover-dark disabled:opacity-50"
           >
             {loading ? "Continuing…" : "Continue"}
           </button>

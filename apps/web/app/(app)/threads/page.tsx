@@ -77,6 +77,7 @@ export interface HistoryItem {
   time: string;
   createdAt: Date;
   isDb?: boolean;
+  visibility?: "private" | "shared";
 }
 
 function getIconForType(type: ConversationType) {
@@ -117,6 +118,12 @@ export default function HistoryPage() {
   const [renameTarget, setRenameTarget] = React.useState<HistoryItem | null>(null);
   const [renameTitle, setRenameTitle] = React.useState("");
   const [renameSaving, setRenameSaving] = React.useState(false);
+
+  // Share-to-Space dialog state
+  const [shareTarget, setShareTarget] = React.useState<HistoryItem | null>(null);
+  const [shareSpaces, setShareSpaces] = React.useState<Array<{ id: string; name: string }>>([]);
+  const [shareSpaceId, setShareSpaceId] = React.useState("");
+  const [shareSaving, setShareSaving] = React.useState(false);
 
   // Delete Confirmation Dialog state
   const [deleteTarget, setDeleteTarget] = React.useState<HistoryItem | null>(null);
@@ -172,6 +179,7 @@ export default function HistoryPage() {
             snippet: `Conversation in ${matterName}`,
             type: "chat",
             messages: "Active thread",
+            visibility: (t as any).visibility ?? "private",
             time: timeStr,
             createdAt,
             isDb: true,
@@ -260,6 +268,45 @@ export default function HistoryPage() {
     a.click();
     a.remove();
     setActiveMenuId(null);
+  };
+
+  // Share thread to a Space (private-until-shared)
+  const openShare = async (item: HistoryItem) => {
+    setActiveMenuId(null);
+    setShareTarget(item);
+    setShareSpaceId("");
+    try {
+      const res = await fetch("/api/spaces", { credentials: "include" });
+      const data = await res.json();
+      if (res.ok) {
+        const spaces = (data.spaces ?? []).map((s: { id: string; name: string }) => ({ id: s.id, name: s.name }));
+        setShareSpaces(spaces);
+        if (spaces[0]) setShareSpaceId(spaces[0].id);
+      }
+    } catch { /* handled by empty list */ }
+  };
+
+  const submitShare = async () => {
+    if (!shareTarget || !shareSpaceId) return;
+    setShareSaving(true);
+    try {
+      const res = await fetch(`/api/spaces/${shareSpaceId}/resources`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ resourceType: "thread", resourceId: shareTarget.id, level: "view" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message ?? "Share failed");
+      // Mark locally as shared
+      setItems((prev) => prev.map((it) => it.id === shareTarget.id ? { ...it, visibility: "shared" } : it));
+      window.alert("Thread submitted for Space approval. It is now marked Shared in History.");
+      setShareTarget(null);
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Share failed");
+    } finally {
+      setShareSaving(false);
+    }
   };
 
   // Filter items
@@ -352,7 +399,7 @@ export default function HistoryPage() {
           </p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta w-[280px] max-w-full focus-within:ring-1 focus-within:ring-ink2">
+          <label className="search flex items-center gap-8 h-[30px] px-10 bg-fill rounded-8 text-meta w-[280px] max-w-full focus-within:ring-1 focus-within:ring-ink2">
             {searchIcon}
             <input
               type="text"
@@ -360,7 +407,7 @@ export default function HistoryPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search conversations"
               aria-label="Search conversations"
-              className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-[#8F8C85]"
+              className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-input-placeholder"
             />
             {searchQuery && (
               <button
@@ -389,8 +436,8 @@ export default function HistoryPage() {
             }}
             className={`fbtn flex items-center gap-7 h-[30px] px-10 border rounded-8 text-[12.5px] transition-colors ${
               selectedMatter !== "All matters" || openMatterDropdown
-                ? "bg-fill border-[#E2E1DE] text-ink"
-                : "bg-white border-line text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                ? "bg-fill border-border-muted text-ink"
+                : "bg-white border-line text-ink hover:bg-hover-ghost-bg hover:border-line"
             }`}
           >
             {selectedMatter}
@@ -405,8 +452,8 @@ export default function HistoryPage() {
                   setSelectedMatter("All matters");
                   setOpenMatterDropdown(false);
                 }}
-                className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-[#F6F5F4] ${
-                  selectedMatter === "All matters" ? "font-semibold bg-[#F6F5F4]" : ""
+                className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-fill ${
+                  selectedMatter === "All matters" ? "font-semibold bg-fill" : ""
                 }`}
               >
                 <span>All matters</span>
@@ -422,8 +469,8 @@ export default function HistoryPage() {
                       setSelectedMatter(mName);
                       setOpenMatterDropdown(false);
                     }}
-                    className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-[#F6F5F4] ${
-                      selectedMatter === mName ? "font-semibold bg-[#F6F5F4]" : ""
+                    className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-fill ${
+                      selectedMatter === mName ? "font-semibold bg-fill" : ""
                     }`}
                   >
                     <span className="truncate">{mName}</span>
@@ -446,8 +493,8 @@ export default function HistoryPage() {
             }}
             className={`fbtn flex items-center gap-7 h-[30px] px-10 border rounded-8 text-[12.5px] transition-colors ${
               selectedTimeRange !== "All time" || openTimeDropdown
-                ? "bg-fill border-[#E2E1DE] text-ink"
-                : "bg-white border-line text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                ? "bg-fill border-border-muted text-ink"
+                : "bg-white border-line text-ink hover:bg-hover-ghost-bg hover:border-line"
             }`}
           >
             {selectedTimeRange}
@@ -464,8 +511,8 @@ export default function HistoryPage() {
                     setSelectedTimeRange(range);
                     setOpenTimeDropdown(false);
                   }}
-                  className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-[#F6F5F4] ${
-                    selectedTimeRange === range ? "font-semibold bg-[#F6F5F4]" : ""
+                  className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-fill ${
+                    selectedTimeRange === range ? "font-semibold bg-fill" : ""
                   }`}
                 >
                   <span>{range}</span>
@@ -487,8 +534,8 @@ export default function HistoryPage() {
             }}
             className={`fbtn flex items-center gap-7 h-[30px] px-10 border rounded-8 text-[12.5px] transition-colors ${
               selectedAuthor !== "Any author" || openAuthorDropdown
-                ? "bg-fill border-[#E2E1DE] text-ink"
-                : "bg-white border-line text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                ? "bg-fill border-border-muted text-ink"
+                : "bg-white border-line text-ink hover:bg-hover-ghost-bg hover:border-line"
             }`}
           >
             {selectedAuthor}
@@ -505,8 +552,8 @@ export default function HistoryPage() {
                     setSelectedAuthor(auth);
                     setOpenAuthorDropdown(false);
                   }}
-                  className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-[#F6F5F4] ${
-                    selectedAuthor === auth ? "font-semibold bg-[#F6F5F4]" : ""
+                  className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-fill ${
+                    selectedAuthor === auth ? "font-semibold bg-fill" : ""
                   }`}
                 >
                   <span>{auth}</span>
@@ -523,8 +570,8 @@ export default function HistoryPage() {
           onClick={() => setShowMoreFilters(!showMoreFilters)}
           className={`fbtn flex items-center gap-7 h-[30px] px-10 border rounded-8 text-[12.5px] transition-colors ${
             showMoreFilters || selectedType !== "All types"
-              ? "bg-fill border-[#E2E1DE] text-ink"
-              : "bg-white border-line text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+              ? "bg-fill border-border-muted text-ink"
+              : "bg-white border-line text-ink hover:bg-hover-ghost-bg hover:border-line"
           }`}
         >
           {moreFiltersIcon}
@@ -555,7 +602,7 @@ export default function HistoryPage() {
 
       {/* Expanded filters strip */}
       {showMoreFilters && (
-        <div className="mt-10 p-10 bg-[#FAF9F7] border border-line rounded-8 flex items-center gap-12 text-[12px]">
+        <div className="mt-10 p-10 bg-card border border-line rounded-8 flex items-center gap-12 text-[12px]">
           <span className="text-meta font-medium">Conversation Type:</span>
           {[
             { label: "All types", val: "All types" },
@@ -582,14 +629,14 @@ export default function HistoryPage() {
 
       {/* Loading State */}
       {loading && (
-        <div className="mt-48 flex flex-col items-center justify-center text-center p-32 border border-line rounded-10 bg-[#FAFAF9]">
+        <div className="mt-48 flex flex-col items-center justify-center text-center p-32 border border-line rounded-10 bg-card">
           <p className="text-[13.5px] text-meta m-0">Loading conversations…</p>
         </div>
       )}
 
       {/* Zero Results State */}
       {!loading && totalFilteredCount === 0 && (
-        <div className="mt-48 flex flex-col items-center justify-center text-center p-32 border border-line rounded-10 bg-[#FAFAF9]">
+        <div className="mt-48 flex flex-col items-center justify-center text-center p-32 border border-line rounded-10 bg-card">
           <p className="text-[13.5px] text-ink2 m-0">No conversations found matching your filter criteria.</p>
           <button
             type="button"
@@ -600,7 +647,7 @@ export default function HistoryPage() {
               setSelectedType("All types");
               setSearchQuery("");
             }}
-            className="mt-12 text-[12.5px] font-medium text-ink bg-white border border-line rounded-6 px-12 py-6 hover:bg-[#FCFCFB]"
+            className="mt-12 text-[12.5px] font-medium text-ink bg-white border border-line rounded-6 px-12 py-6 hover:bg-hover-ghost-bg"
           >
             Clear filters
           </button>
@@ -632,6 +679,7 @@ export default function HistoryPage() {
                   setActiveMenuId(null);
                 }}
                 onExport={handleExport}
+                onShare={openShare}
               />
             ))}
           </div>
@@ -663,6 +711,7 @@ export default function HistoryPage() {
                   setActiveMenuId(null);
                 }}
                 onExport={handleExport}
+                onShare={openShare}
               />
             ))}
           </div>
@@ -694,6 +743,7 @@ export default function HistoryPage() {
                   setActiveMenuId(null);
                 }}
                 onExport={handleExport}
+                onShare={openShare}
               />
             ))}
           </div>
@@ -725,6 +775,7 @@ export default function HistoryPage() {
                   setActiveMenuId(null);
                 }}
                 onExport={handleExport}
+                onShare={openShare}
               />
             ))}
           </div>
@@ -759,14 +810,14 @@ export default function HistoryPage() {
                 setRenameTarget(null);
                 setRenameTitle("");
               }}
-              className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink2 hover:bg-[#F6F5F4]"
+              className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink2 hover:bg-fill"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!renameTitle.trim() || renameSaving}
-              className="h-[32px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-[#26241F] disabled:opacity-50"
+              className="h-[32px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-hover-dark disabled:opacity-50"
             >
               {renameSaving ? "Saving..." : "Save"}
             </button>
@@ -789,7 +840,7 @@ export default function HistoryPage() {
             <button
               type="button"
               onClick={() => setDeleteTarget(null)}
-              className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink2 hover:bg-[#F6F5F4]"
+              className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink2 hover:bg-fill"
             >
               Cancel
             </button>
@@ -804,6 +855,29 @@ export default function HistoryPage() {
           </div>
         </div>
       </Dialog>
+
+      <Dialog open={shareTarget !== null} onClose={() => setShareTarget(null)} title="Share thread to Space" width={460}>
+        {shareTarget && (
+          <div className="flex flex-col gap-14 text-[13px]">
+            <p className="text-[12.5px] text-meta m-0 leading-[1.45]">
+              Share <b className="text-ink">{shareTarget.title}</b> to a governed Space. External access requires a Space manager's approval, and every share is audited.
+            </p>
+            <label className="flex flex-col gap-6 text-[12.5px] font-medium text-ink">
+              Space
+              <select value={shareSpaceId} onChange={(e) => setShareSpaceId(e.target.value)} className="h-[34px] rounded-6 border border-line px-10 text-[13px] text-ink outline-none bg-white">
+                {shareSpaces.length === 0 && <option value="">No spaces available</option>}
+                {shareSpaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+            <div className="flex items-center justify-end gap-8 pt-12 border-t border-line">
+              <button type="button" onClick={() => setShareTarget(null)} className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink2 hover:bg-fill">Cancel</button>
+              <button type="button" onClick={() => void submitShare()} disabled={shareSaving || !shareSpaceId} className="h-[32px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:opacity-90 disabled:opacity-50">
+                {shareSaving ? "Sharing…" : "Share"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Dialog>
     </main>
   );
 }
@@ -816,6 +890,7 @@ interface RowItemProps {
   onRename: (item: HistoryItem) => void;
   onDelete: (item: HistoryItem) => void;
   onExport: (item: HistoryItem) => void;
+  onShare: (item: HistoryItem) => void;
 }
 
 function RowItem({
@@ -826,13 +901,14 @@ function RowItem({
   onRename,
   onDelete,
   onExport,
+  onShare,
 }: RowItemProps) {
   const isMenuOpen = activeMenuId === item.id;
 
   return (
     <div
       onClick={() => onRowClick(item)}
-      className="hrow grid grid-cols-[26px_minmax(0,1fr)_92px_58px_26px] items-center gap-14 p-[12px_14px] border-b border-[#F4F3F1] last:border-b-0 cursor-pointer hover:bg-[#FCFCFB] transition-colors relative"
+      className="hrow grid grid-cols-[26px_minmax(0,1fr)_92px_58px_26px] items-center gap-14 p-[12px_14px] border-b border-line last:border-b-0 cursor-pointer hover:bg-hover-ghost-bg transition-colors relative"
     >
       <span className="hic w-[26px] h-[26px] rounded-7 bg-fill flex items-center justify-center text-ink2 shrink-0">
         {getIconForType(item.type)}
@@ -846,6 +922,11 @@ function RowItem({
           <span className="hmatter shrink-0 text-[10.5px] text-meta bg-fill rounded-4 px-6 py-[1px]">
             {item.matter}
           </span>
+          {item.isDb && (
+            <span className={`shrink-0 text-[10px] rounded-4 px-6 py-[1px] ${item.visibility === "shared" ? "bg-chip-green text-green" : "bg-fill text-meta"}`}>
+              {item.visibility === "shared" ? "Shared" : "Private"}
+            </span>
+          )}
         </div>
         <p className="hsnip mt-3 text-[12px] text-meta whitespace-nowrap truncate">{item.snippet}</p>
       </div>
@@ -877,7 +958,7 @@ function RowItem({
             <button
               type="button"
               onClick={() => onRowClick(item)}
-              className="w-full text-left px-12 py-6 text-ink hover:bg-[#F6F5F4] flex items-center gap-8"
+              className="w-full text-left px-12 py-6 text-ink hover:bg-fill flex items-center gap-8"
             >
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12.8 9.4v2.2a1.7 1.7 0 0 1-1.7 1.7H3.6a1.7 1.7 0 0 1-1.7-1.7V4.1a1.7 1.7 0 0 1 1.7-1.7h3"/>
@@ -888,17 +969,29 @@ function RowItem({
             <button
               type="button"
               onClick={() => onRename(item)}
-              className="w-full text-left px-12 py-6 text-ink hover:bg-[#F6F5F4] flex items-center gap-8"
+              className="w-full text-left px-12 py-6 text-ink hover:bg-fill flex items-center gap-8"
             >
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M11 2.5l2.5 2.5L5 13.5H2.5V11L11 2.5z"/>
               </svg>
               Rename
             </button>
+            {item.isDb && (
+              <button
+                type="button"
+                onClick={() => onShare(item)}
+                className="w-full text-left px-12 py-6 text-ink hover:bg-fill flex items-center gap-8"
+              >
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="4" r="2"/><circle cx="4" cy="8" r="2"/><circle cx="12" cy="12" r="2"/><path d="M5.7 7 10.3 4.8M5.7 9l4.6 2.2"/>
+                </svg>
+                Share to Space
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onExport(item)}
-              className="w-full text-left px-12 py-6 text-ink hover:bg-[#F6F5F4] flex items-center gap-8"
+              className="w-full text-left px-12 py-6 text-ink hover:bg-fill flex items-center gap-8"
             >
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M8 2.8v7.4M5 7.4 8 10.4l3-3M2.8 11.6v1.2a1.4 1.4 0 0 0 1.4 1.4h7.6a1.4 1.4 0 0 0 1.4-1.4v-1.2"/>
@@ -909,7 +1002,7 @@ function RowItem({
             <button
               type="button"
               onClick={() => onDelete(item)}
-              className="w-full text-left px-12 py-6 text-red hover:bg-[#FFF5F5] flex items-center gap-8"
+              className="w-full text-left px-12 py-6 text-red hover:bg-red-pill-bg flex items-center gap-8"
             >
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M2.5 4h11M5.5 4V2.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V4M6.5 7v5M9.5 7v5M4 4l.8 9.5a1.5 1.5 0 0 0 1.5 1.4h3.4a1.5 1.5 0 0 0 1.5-1.4L12 4"/>

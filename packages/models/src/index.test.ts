@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AnthropicProvider, OpenAIProvider, SarvamProvider, StubProvider, embedText, getProvider } from "./index";
+import { AnthropicProvider, OpenAIProvider, SarvamProvider, embedText, embedTexts, getProvider } from "./index";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -14,8 +14,8 @@ describe("model providers", () => {
     expect(getProvider()).toBeInstanceOf(SarvamProvider);
   });
 
-  it("fails closed to the stub only when no provider key is configured", () => {
-    expect(getProvider()).toBeInstanceOf(StubProvider);
+  it("throws when no provider key is configured", () => {
+    expect(() => getProvider()).toThrow("No LLM provider API key configured");
   });
 
   it("Sarvam provider parses a completion and usage", async () => {
@@ -126,8 +126,42 @@ describe("model providers", () => {
     expect(result.tokensOut).toBe(6);
   });
 
-  it("selects OpenAIProvider when OPENAI_API_KEY is set", async () => {
+  it("selects OpenAIProvider when OPENAI_API_KEY is set and resolves 'default' model", async () => {
     process.env["OPENAI_API_KEY"] = "test-openai-key";
-    expect(getProvider()).toBeInstanceOf(OpenAIProvider);
+    const provider = getProvider();
+    expect(provider).toBeInstanceOf(OpenAIProvider);
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(
+      JSON.stringify({
+        choices: [{ message: { content: "OpenAI legal answer [1]" } }],
+        usage: { prompt_tokens: 12, completion_tokens: 6 },
+        model: "gpt-4o",
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ));
+    await provider.complete({ model: "default", messages: [{ role: "user", content: "Check indemnity" }] });
+    const reqBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(reqBody.model).toBe("gpt-4o");
+  });
+
+  it("batches multiple texts in embedTexts()", async () => {
+    process.env["OPENAI_API_KEY"] = "test-openai-key";
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(
+      JSON.stringify({
+        data: [
+          { index: 1, embedding: [0.2, 0.3] },
+          { index: 0, embedding: [0.1, 0.4] },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ));
+
+    await expect(embedTexts(["first", "second"])).resolves.toEqual([
+      [0.1, 0.4],
+      [0.2, 0.3],
+    ]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const reqBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(reqBody.input).toEqual(["first", "second"]);
   });
 });

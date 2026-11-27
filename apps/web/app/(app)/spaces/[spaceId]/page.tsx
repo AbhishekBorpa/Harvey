@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Button } from "@harvey/ui";
+import { Button, Dialog } from "@harvey/ui";
 
 type Member = {
   id: string;
@@ -78,6 +78,10 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
   const [resourceLevel, setResourceLevel] = React.useState("view");
   const [status, setStatus] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [showTemplateDialog, setShowTemplateDialog] = React.useState(false);
+  const [templateName, setTemplateName] = React.useState("");
+  const [templateDescription, setTemplateDescription] = React.useState("");
+  const [savingTemplate, setSavingTemplate] = React.useState(false);
 
   const load = React.useCallback(() => {
     fetch(`/api/spaces/${spaceId}`, { credentials: "include" })
@@ -102,6 +106,42 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
   React.useEffect(() => {
     load();
   }, [load]);
+
+  const saveAsTemplate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!templateName.trim()) {
+      setStatus("Template name is required.");
+      return;
+    }
+    setSavingTemplate(true);
+    setStatus("Saving template…");
+    try {
+      const response = await fetch("/api/spaces/templates", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: templateName.trim(),
+          description: templateDescription.trim() || undefined,
+          kind: space?.kind ?? "matter",
+          sourceSpaceId: spaceId,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setStatus(data.error?.message ?? "Save template failed");
+        return;
+      }
+      setStatus(`Template "${data.template.name}" saved. Open any Space to start new matters from it.`);
+      setTemplateName("");
+      setTemplateDescription("");
+      setShowTemplateDialog(false);
+    } catch {
+      setStatus("Failed to save template. Check your connection.");
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
 
   const inviteMember = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -224,8 +264,8 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
         <div>
           <div className="flex items-center gap-10 mb-6">
             <h1 className="m-0 text-[26.5px] font-semibold tracking-[-0.022em] text-ink">{space.name}</h1>
-            <span className="inline-flex items-center gap-4 px-7 py-1 rounded-full bg-[#EBF3EF] text-[#2D5A43] text-[11px] font-semibold">
-              <span className="w-4 h-4 rounded-full bg-[#4E7D68]" />
+            <span className="inline-flex items-center gap-4 px-7 py-1 rounded-full bg-chip-green text-chip-green-text text-[11px] font-semibold">
+              <span className="w-4 h-4 rounded-full bg-green" />
               Active
             </span>
             <span className="px-7 py-1 rounded-full bg-fill text-meta text-[11px] font-medium uppercase tracking-wide">
@@ -236,6 +276,21 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
             Governed collaboration room. All external guest actions and document downloads require dual verification and approval.
           </p>
         </div>
+        {canManage && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setTemplateName(`${space?.name ?? "Space"} template`);
+              setTemplateDescription("");
+              setStatus(null);
+              setShowTemplateDialog(true);
+            }}
+            className="h-[32px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap"
+          >
+            Save as template
+          </Button>
+        )}
       </header>
 
       {status && (
@@ -253,7 +308,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
         <section className="rounded-10 border border-line bg-white p-[20px_22px] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
           <div className="flex items-center justify-between pb-12 border-b border-line">
             <div className="flex items-center gap-8">
-              <span className="w-24 h-24 rounded-5 bg-[#EEF4FB] text-[#2B5FA8] flex items-center justify-center">
+              <span className="w-24 h-24 rounded-5 bg-chip-doc text-blue flex items-center justify-center">
                 {userIcon}
               </span>
               <h2 className="m-0 text-[14px] font-semibold text-ink">Guests & Members ({members.length})</h2>
@@ -271,7 +326,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="colleague@firm.com or client@example.com"
-                  className="h-[32px] rounded-6 border border-line bg-white px-10 text-[12.5px] text-ink outline-none focus:border-[#C4C2BD]"
+                  className="h-[32px] rounded-6 border border-line bg-white px-10 text-[12.5px] text-ink outline-none focus:border-input-focus-border"
                 />
                 <select
                   value={memberRole}
@@ -298,8 +353,8 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
           )}
 
           {inviteUrl && canManage && (
-            <div className="mt-12 p-10 rounded-8 border border-[#BCE2CD] bg-[#F3FAF6]">
-              <p className="m-0 mb-6 text-[11.5px] font-medium text-[#1E4D36]">
+            <div className="mt-12 p-10 rounded-8 border border-callout-border bg-callout-bg">
+              <p className="m-0 mb-6 text-[11.5px] font-medium text-callout-text">
                 ✓ Invitation created. Link expires in 7 days and activates upon manager approval:
               </p>
               <div className="flex gap-8">
@@ -327,7 +382,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
             {members.map((member) => (
               <div
                 key={member.id}
-                className="flex items-center justify-between p-[10px_12px] rounded-7 border border-line bg-card hover:bg-[#FAF9F7] transition-colors text-[13px]"
+                className="flex items-center justify-between p-[10px_12px] rounded-7 border border-line bg-card hover:bg-card transition-colors text-[13px]"
               >
                 <div className="flex items-center gap-10 min-w-0">
                   <span className="w-24 h-24 rounded-full bg-ink text-white text-[10px] font-semibold flex items-center justify-center uppercase shrink-0">
@@ -345,9 +400,9 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
                   </span>
                   <span className={`px-6 py-0.5 rounded-full text-[10px] font-semibold ${
                     member.status === "active"
-                      ? "bg-[#EBF3EF] text-[#2D5A43]"
+                      ? "bg-chip-green text-chip-green-text"
                       : member.status === "invited"
-                      ? "bg-[#FEF3C7] text-[#92400E]"
+                      ? "bg-amber-badge-bg text-amber-badge-text"
                       : "bg-fill text-faint"
                   }`}>
                     {member.status}
@@ -371,7 +426,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
         <section className="rounded-10 border border-line bg-white p-[20px_22px] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
           <div className="flex items-center justify-between pb-12 border-b border-line">
             <div className="flex items-center gap-8">
-              <span className="w-24 h-24 rounded-5 bg-[#FDF1F2] text-[#B0303F] flex items-center justify-center">
+              <span className="w-24 h-24 rounded-5 bg-chip-pdf text-red flex items-center justify-center">
                 {docIcon}
               </span>
               <h2 className="m-0 text-[14px] font-semibold text-ink">Shared Matter Vault Resources ({resources.length})</h2>
@@ -443,10 +498,10 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
             {resources.map((resource) => (
               <div
                 key={resource.id}
-                className="flex items-center justify-between p-[10px_12px] rounded-7 border border-line bg-card hover:bg-[#FAF9F7] transition-colors text-[13px]"
+                className="flex items-center justify-between p-[10px_12px] rounded-7 border border-line bg-card hover:bg-card transition-colors text-[13px]"
               >
                 <div className="flex items-center gap-10 min-w-0">
-                  <span className="w-22 h-22 rounded-4 bg-[#EEF4FB] text-[#2B5FA8] flex items-center justify-center shrink-0">
+                  <span className="w-22 h-22 rounded-4 bg-chip-doc text-blue flex items-center justify-center shrink-0">
                     {docIcon}
                   </span>
                   <div className="min-w-0">
@@ -462,9 +517,9 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
                 <div className="flex items-center gap-8 shrink-0">
                   <span className={`px-6 py-0.5 rounded-full text-[10px] font-semibold ${
                     resource.status === "approved"
-                      ? "bg-[#EBF3EF] text-[#2D5A43]"
+                      ? "bg-chip-green text-chip-green-text"
                       : resource.status === "pending"
-                      ? "bg-[#FEF3C7] text-[#92400E]"
+                      ? "bg-amber-badge-bg text-amber-badge-text"
                       : "bg-fill text-faint"
                   }`}>
                     {resource.status}
@@ -495,7 +550,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
         <section className="mt-20 rounded-10 border border-line bg-white p-[20px_22px] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
           <div className="flex items-center justify-between pb-12 border-b border-line">
             <div className="flex items-center gap-8">
-              <span className="w-24 h-24 rounded-5 bg-[#FEF3C7] text-[#92400E] flex items-center justify-center">
+              <span className="w-24 h-24 rounded-5 bg-amber-badge-bg text-amber-badge-text flex items-center justify-center">
                 {shieldIcon}
               </span>
               <h2 className="m-0 text-[14px] font-semibold text-ink">
@@ -509,12 +564,12 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
             {pendingApprovals.map((approval) => (
               <div
                 key={approval.id}
-                className="flex items-center justify-between p-[12px_14px] rounded-8 border border-[#E8E6E1] bg-[#FCFCFB] text-[13px]"
+                className="flex items-center justify-between p-[12px_14px] rounded-8 border border-line bg-hover-ghost-bg text-[13px]"
               >
                 <div>
                   <div className="flex items-center gap-8 mb-4">
                     <span className="font-semibold text-ink text-[13px]">{approval.action}</span>
-                    <span className="px-6 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-[10px] font-semibold uppercase">
+                    <span className="px-6 py-0.5 rounded-full bg-amber-badge-bg text-amber-badge-text text-[10px] font-semibold uppercase">
                       Pending Manager Sign-off
                     </span>
                   </div>
@@ -527,14 +582,14 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
                   <button
                     type="button"
                     onClick={() => decide(approval.id, "approved")}
-                    className="h-[28px] px-12 rounded-5 bg-[#EBF3EF] border border-[#C3DEC0] text-[#2D5A43] text-[11.5px] font-semibold hover:bg-[#DFF0E6] transition-colors"
+                    className="h-[28px] px-12 rounded-5 bg-chip-green border border-cell-badge-border text-chip-green-text hover:bg-cell-badge-hover transition-colors"
                   >
                     Approve
                   </button>
                   <button
                     type="button"
                     onClick={() => decide(approval.id, "rejected")}
-                    className="h-[28px] px-12 rounded-5 bg-[#FEF2F2] border border-[#FCA5A5] text-red text-[11.5px] font-semibold hover:bg-[#FEE2E2] transition-colors"
+                    className="h-[28px] px-12 rounded-5 bg-cell-badge-error-bg border border-cell-badge-error-border text-red hover:bg-cell-badge-error-hover transition-colors"
                   >
                     Reject
                   </button>
@@ -550,6 +605,48 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ spaceId:
           </div>
         </section>
       )}
+
+      {/* Save as Template Dialog */}
+      <Dialog
+        open={showTemplateDialog}
+        onClose={() => setShowTemplateDialog(false)}
+        title="Save Space as Template"
+        width={480}
+      >
+        <form onSubmit={saveAsTemplate} className="flex flex-col gap-16 text-[13px]">
+          <p className="text-[12.5px] text-meta m-0 leading-[1.45]">
+            Save this Space's collaborator roles and shared resource types as a reusable template. Future matters can be started from it in one step — with guest invitations still requiring your approval.
+          </p>
+          <label className="flex flex-col gap-6 text-[12.5px] font-medium text-ink">
+            Template Name
+            <input
+              type="text"
+              required
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              className="h-[34px] rounded-6 border border-line px-10 text-[13px] text-ink outline-none focus:border-input-focus-border"
+            />
+          </label>
+          <label className="flex flex-col gap-6 text-[12.5px] font-medium text-ink">
+            Description (optional)
+            <textarea
+              value={templateDescription}
+              onChange={(e) => setTemplateDescription(e.target.value)}
+              rows={3}
+              placeholder="e.g. Buy-side acquisition — deal team, co-counsel, diligence reviewers"
+              className="rounded-6 border border-line px-10 py-[10px] text-[13px] text-ink outline-none focus:border-input-focus-border resize-vertical"
+            />
+          </label>
+          <div className="flex items-center justify-end gap-10 mt-8 pt-12 border-t border-line">
+            <Button variant="ghost" size="sm" type="button" onClick={() => setShowTemplateDialog(false)}>
+              Cancel
+            </Button>
+            <Button variant="dark" size="sm" type="submit" disabled={savingTemplate || !templateName.trim()}>
+              {savingTemplate ? "Saving…" : "Save template"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </main>
   );
 }

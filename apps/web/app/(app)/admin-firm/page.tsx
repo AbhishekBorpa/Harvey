@@ -185,7 +185,7 @@ export default function AdminFirmDashboardPage() {
 
       {loading && <p className="text-[13px] text-meta">Loading Command Center analytics…</p>}
       {error && (
-        <p className="text-[13px] text-red border border-line bg-[#FDF2F2] rounded-8 p-12" role="alert">
+        <p className="text-[13px] text-red border border-line bg-cell-badge-error-bg rounded-8 p-12" role="alert">
           {error}
         </p>
       )}
@@ -250,13 +250,13 @@ export default function AdminFirmDashboardPage() {
                   if (e.key === "Enter") void askQuestion();
                 }}
                 placeholder="Ask a question about power users, group adoption, or ROI…"
-                className="flex-1 h-[34px] px-12 rounded-8 border border-line bg-[#FAF9F7] text-[13px] text-ink outline-none focus:border-ink"
+                className="flex-1 h-[34px] px-12 rounded-8 border border-line bg-card text-[13px] text-ink outline-none focus:border-ink"
               />
               <button
                 type="button"
                 onClick={() => void askQuestion()}
                 disabled={querying || !question.trim()}
-                className="h-[34px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-[#26241F] disabled:opacity-60 cursor-pointer"
+                className="h-[34px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-hover-dark disabled:opacity-60 cursor-pointer"
               >
                 {querying ? "Querying…" : "Ask"}
               </button>

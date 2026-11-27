@@ -28,7 +28,7 @@ export default function UsersPage() {
           </thead>
           <tbody>
             {users.map((u: any) => (
-              <tr key={u.id} className="h-[46px] border-b border-line last:border-b-0 hover:bg-[#FCFCFB]">
+              <tr key={u.id} className="h-[46px] border-b border-line last:border-b-0 hover:bg-hover-ghost-bg">
                 <td className="px-12 text-ink">{u.email}</td>
                 <td className="px-12 text-ink2">{u.name}</td>
                 <td className="px-12">

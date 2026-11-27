@@ -372,7 +372,7 @@ export default function GuidancePage() {
           </p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta w-[230px] max-w-full">
+          <label className="search flex items-center gap-8 h-[30px] px-10 bg-fill rounded-8 text-meta w-[230px] max-w-full">
             {searchIcon}
             <input
               type="text"
@@ -380,7 +380,7 @@ export default function GuidancePage() {
               aria-label="Search guidance"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-[#8F8C85]"
+              className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-input-placeholder"
             />
             {search && (
               <button
@@ -396,7 +396,7 @@ export default function GuidancePage() {
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#26241F] transition-colors"
+            className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-dark transition-colors"
           >
             {createIcon}
             Add guidance
@@ -416,8 +416,8 @@ export default function GuidancePage() {
             }}
             className={`fbtn flex items-center gap-7 h-[30px] px-10 rounded-8 text-[12.5px] text-ink transition-colors ${
               selectedScope !== "All scopes"
-                ? "bg-fill border border-[#E2E1DE]"
-                : "bg-white border border-line hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                ? "bg-fill border border-border-muted"
+                : "bg-white border border-line hover:bg-hover-ghost-bg hover:border-border-muted"
             }`}
           >
             {selectedScope}
@@ -466,8 +466,8 @@ export default function GuidancePage() {
             }}
             className={`fbtn flex items-center gap-7 h-[30px] px-10 rounded-8 text-[12.5px] text-ink transition-colors ${
               selectedCategory !== "All categories"
-                ? "bg-fill border border-[#E2E1DE]"
-                : "bg-white border border-line hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                ? "bg-fill border border-border-muted"
+                : "bg-white border border-line hover:bg-hover-ghost-bg hover:border-border-muted"
             }`}
           >
             {selectedCategory}
@@ -512,8 +512,8 @@ export default function GuidancePage() {
           onClick={() => setEnabledOnly(!enabledOnly)}
           className={`fbtn flex items-center gap-7 h-[30px] px-10 rounded-8 text-[12.5px] text-ink transition-colors ${
             enabledOnly
-              ? "bg-fill border border-[#E2E1DE]"
-              : "bg-white border border-line hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+              ? "bg-fill border border-border-muted"
+              : "bg-white border border-line hover:bg-hover-ghost-bg hover:border-border-muted"
           }`}
         >
           {funnelFilterIcon}
@@ -536,7 +536,7 @@ export default function GuidancePage() {
               setSelectedCategory("All categories");
               setEnabledOnly(false);
             }}
-            className="mt-14 h-[30px] px-12 bg-white border border-line rounded-6 text-[12.5px] text-ink hover:bg-[#FCFCFB]"
+            className="mt-14 h-[30px] px-12 bg-white border border-line rounded-6 text-[12.5px] text-ink hover:bg-hover-ghost-bg"
           >
             Reset all filters
           </button>
@@ -562,7 +562,7 @@ export default function GuidancePage() {
                   <div
                     key={item.id}
                     onClick={() => handleOpenEdit(item)}
-                    className="grow flex items-start gap-14 p-[14px_16px] border-b border-[#F4F3F1] last:border-b-0 cursor-pointer hover:bg-[#FCFCFB] transition-colors"
+                    className="grow flex items-start gap-14 p-[14px_16px] border-b border-line last:border-b-0 cursor-pointer hover:bg-hover-ghost-bg transition-colors"
                   >
                     <div className="gbody flex-1 min-w-0">
                       <div className="gtitle flex items-center gap-9">
@@ -575,7 +575,7 @@ export default function GuidancePage() {
                         {item.desc}
                       </p>
                       <div className="gmeta mt-7 flex items-center gap-8 text-[11px] text-faint">
-                        <span className="av w-[18px] h-[18px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center">
+                        <span className="av w-[18px] h-[18px] rounded-[50%] bg-avatar-bg text-avatar-text text-[8px] font-semibold flex items-center justify-center">
                           {item.owner}
                         </span>
                         <span>Updated {item.updated}</span>
@@ -586,7 +586,7 @@ export default function GuidancePage() {
                       type="button"
                       onClick={(e) => handleToggle(e, item.id)}
                       className={`sw w-[34px] h-[20px] shrink-0 rounded-[20px] ${
-                        item.enabled ? "bg-[#3E6B52]" : "bg-[#DDDBD7]"
+                        item.enabled ? "bg-toggle-on" : "bg-toggle-off"
                       } relative mt-2 transition-colors duration-150 cursor-pointer`}
                       role="switch"
                       aria-checked={item.enabled}
@@ -702,7 +702,7 @@ export default function GuidancePage() {
               <span
                 onClick={() => setNewEnabled(!newEnabled)}
                 className={`sw w-[34px] h-[20px] shrink-0 rounded-[20px] ${
-                  newEnabled ? "bg-[#3E6B52]" : "bg-[#DDDBD7]"
+                  newEnabled ? "bg-toggle-on" : "bg-toggle-off"
                 } relative transition-colors duration-150 inline-block`}
               >
                 <span
@@ -795,7 +795,7 @@ export default function GuidancePage() {
 
             <div className="flex items-center justify-between text-[11.5px] text-meta bg-card p-[10px_14px] rounded-8 border border-line">
               <div className="flex items-center gap-8">
-                <span className="av w-[18px] h-[18px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center">
+                <span className="av w-[18px] h-[18px] rounded-[50%] bg-avatar-bg text-avatar-text text-[8px] font-semibold flex items-center justify-center">
                   {editRule.owner}
                 </span>
                 <span>Last updated {editRule.updated}</span>
@@ -804,7 +804,7 @@ export default function GuidancePage() {
                 <span
                   onClick={() => setEditEnabled(!editEnabled)}
                   className={`sw w-[34px] h-[20px] shrink-0 rounded-[20px] ${
-                    editEnabled ? "bg-[#3E6B52]" : "bg-[#DDDBD7]"
+                    editEnabled ? "bg-toggle-on" : "bg-toggle-off"
                   } relative transition-colors duration-150 inline-block`}
                 >
                   <span
@@ -823,7 +823,7 @@ export default function GuidancePage() {
               <button
                 type="button"
                 onClick={() => handleDeleteRule(editRule.id)}
-                className="h-[30px] px-12 rounded-6 border border-[#F2B8B8] text-red bg-white hover:bg-[#FDF2F2] font-sans text-[12.5px] font-medium transition-colors"
+                className="h-[30px] px-12 rounded-6 border border-error-btn-border text-red bg-white hover:bg-error-btn-bg font-sans text-[12.5px] font-medium transition-colors"
               >
                 Delete rule
               </button>

@@ -1,0 +1,15 @@
+FROM node:22-alpine AS base
+RUN corepack enable && corepack prepare pnpm@12.18.0 --activate
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages ./packages
+COPY apps/web ./apps/web
+
+RUN pnpm install --frozen-lockfile --filter @harvey/web...
+RUN pnpm --filter @harvey/web build
+
+ENV NODE_ENV=production
+EXPOSE 3000
+
+CMD ["pnpm", "--filter", "@harvey/web", "start"]

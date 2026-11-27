@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { approval, agent, run, runStep, auditEvent, user, workspace, matter, matterAcl, document, documentVersion, workflow } from "@harvey/db";
 import { createTestDb, ensureTestDatabase, truncateAll } from "@harvey/testing";
@@ -151,6 +151,7 @@ describe("executeRun approval gate", () => {
 
   it("writes start and completion audit events for a workflow run", async () => {
     process.env["NODE_ENV"] = "test";
+    process.env["OPENAI_API_KEY"] = "test-openai-key";
     const [ws] = await db.insert(workspace).values({ name: "Lifecycle W", region: "eu-central-1" }).returning();
     const [owner] = await db.insert(user).values({
       workspaceId: ws.id, email: "lifecycle@firm.com", name: "Owner", idpSubject: "stub|lifecycle",
@@ -179,5 +180,7 @@ describe("executeRun approval gate", () => {
     expect(actions).toContain("job.completed");
     if (previousNodeEnv === undefined) delete process.env["NODE_ENV"];
     else process.env["NODE_ENV"] = previousNodeEnv;
+    delete process.env["OPENAI_API_KEY"];
+    vi.restoreAllMocks();
   });
 });

@@ -26,7 +26,7 @@ export default function GroupsPage() {
           </thead>
           <tbody>
             {groups.map((g: any) => (
-              <tr key={g.id} className="h-[46px] border-b border-line last:border-b-0 hover:bg-[#FCFCFB]">
+              <tr key={g.id} className="h-[46px] border-b border-line last:border-b-0 hover:bg-hover-ghost-bg">
                 <td className="px-12 text-ink">{g.name}</td>
                 <td className="px-12 text-ink2">{g.source ?? "local"}</td>
                 <td className="px-12 text-faint text-[11.5px]">{g.member_count ?? "—"}</td>

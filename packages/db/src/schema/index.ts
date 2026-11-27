@@ -2,6 +2,9 @@ export { workspace } from "./workspace";
 export { workspaceConfig } from "./workspace-config";
 export { user, group, groupMember, identitySession } from "./identity";
 export { matter, matterAcl, matterWall } from "./matter";
+export { clientMatter, clientMatterWall } from "./client-matter";
+export { retentionPolicy } from "./retention";
+export { translation } from "./translation";
 export { document, documentVersion, chunk } from "./document";
 export { thread, message } from "./thread";
 export { workflow, run, runStep, approval } from "./run";
@@ -34,7 +37,7 @@ export {
   ownerMfaCredential,
   ownerMfaChallenge,
 } from "./owner";
-export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./space";
+export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval, sharedSpaceTemplate } from "./space";
 export { userMemory } from "./memory";
 export { matterFact } from "./facts";
 export { horizonAlert, intakeRequest } from "./horizon-intake";

@@ -89,21 +89,21 @@ const askIcon = (
 );
 
 const pdfIconSmall = (
-  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#B0303F" strokeWidth="1.4" strokeLinejoin="round">
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" className="text-red">
     <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z" />
     <path d="M9.2 2.4v3.6h3.6" />
   </svg>
 );
 
 const docIconSmall = (
-  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#2B5FA8" strokeWidth="1.4" strokeLinejoin="round">
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" className="text-blue">
     <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z" />
     <path d="M9.2 2.4v3.6h3.6" />
   </svg>
 );
 
 const xlsIconSmall = (
-  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#2F7A4F" strokeWidth="1.4">
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="text-green">
     <rect x="2.6" y="2.6" width="10.8" height="10.8" rx="1.6" />
     <path d="M2.6 6.4h10.8M6.6 6.4v7" />
   </svg>

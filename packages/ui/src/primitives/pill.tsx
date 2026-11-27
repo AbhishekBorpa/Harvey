@@ -9,8 +9,8 @@ export const Pill = React.forwardRef<HTMLSpanElement, PillProps>(
     const variants: Record<string, string> = {
       default: "bg-green-pill-bg border-green-pill-border text-green font-sans text-[11px] font-medium whitespace-nowrap",
       green: "bg-green-pill-bg border-green-pill-border text-green",
-      amber: "bg-[#FBF3E9] border-[#ECD9B8] text-[#A5762A]",
-      red: "bg-[#FDF3F4] border-[#F7E3E6] text-[#A8565F]",
+      amber: "bg-amber-pill-bg border-amber-pill-border text-amber",
+      red: "bg-red-pill-bg border-red-pill-border text-red",
     };
 
     return (
@@ -38,9 +38,9 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
   ({ className, status, ...props }, ref) => {
     const styles: Record<string, string> = {
-      indet: "bg-white border-[#E2E1DE] text-[#4A4746]",
-      disputed: "bg-[#FDF3F4] border-[#F7E3E6] text-[#A8565F]",
-      resolved: "bg-[#F2F7F3] border-[#E1EDE5] text-[#4E7D68]",
+      indet: "bg-white border-badge-indet-border text-badge-indet-text",
+      disputed: "bg-red-pill-bg border-red-pill-border text-badge-disputed-text",
+      resolved: "bg-green-pill-bg border-green-pill-border text-green",
     };
 
     return (

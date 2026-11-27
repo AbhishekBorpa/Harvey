@@ -28,7 +28,7 @@ export default function GuidanceNewPage() {
           </p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <Button variant="ghost" size="md" onClick={() => router.push("/guidance")} className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
+          <Button variant="ghost" size="md" onClick={() => router.push("/guidance")} className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-hover-ghost-bg hover:border-line">
             Cancel
           </Button>
         </div>
@@ -42,7 +42,7 @@ export default function GuidanceNewPage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Cite the page for every factual statement"
-            className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
+            className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none"
           />
         </div>
 
@@ -53,7 +53,7 @@ export default function GuidanceNewPage() {
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
             placeholder="Describe what Harvey should do..."
-            className="w-full border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none p-[10px_11px] leading-[1.62] resize-vertical min-h-[120px]"
+            className="w-full border border-line rounded-8 bg-white font-sans text-[13px] outline-none p-[10px_11px] leading-[1.62] resize-vertical min-h-[120px]"
           />
         </div>
 
@@ -63,7 +63,7 @@ export default function GuidanceNewPage() {
             id="scope"
             value={scope}
             onChange={(e) => setScope(e.target.value)}
-            className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none"
+            className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none appearance-none"
           >
             <option value="everyone">Everyone in the workspace</option>
             <option value="group">Specific group</option>
@@ -71,7 +71,7 @@ export default function GuidanceNewPage() {
           </select>
         </div>
 
-        <div className="mt-24 border-t border-[#F3F2F0] pt-16">
+        <div className="mt-24 border-t border-divider-kv pt-16">
           <p className="text-[11.5px] text-faint">
             Guidance is applied silently. Harvey follows these instructions without mentioning them in answers.
           </p>
@@ -96,8 +96,8 @@ export default function GuidanceNewPage() {
           <span></span>
         </div>
         {items.map((r) => (
-          <div key={r.title} className="drow grid grid-cols-[26px_3fr_1fr_1fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 hover:bg-[#FCFCFB]">
-            <span className="chk w-[14px] h-[14px] border border-[#D9D8D5] rounded-4 block" />
+          <div key={r.title} className="drow grid grid-cols-[26px_3fr_1fr_1fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-line text-[12.5px] text-ink2 hover:bg-hover-ghost-bg">
+            <span className="chk w-[14px] h-[14px] border border-border-active rounded-4 block" />
             <span className="dname flex items-center gap-9 text-ink whitespace-nowrap overflow-hidden text-overflow-ellipsis">{r.title}</span>
             <span className="sc text-meta text-[12px]">{r.scope}</span>
             <span className="up text-meta text-[12px]">{r.avatar}</span>

@@ -3,7 +3,7 @@ import type { Job } from "bullmq";
 import { and, eq } from "drizzle-orm";
 import { workspaceConnector } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
-import { syncDmsConnectorToMatter } from "../../../api/src/modules/admin/dms-sync";
+import { syncDmsConnectorToMatter, type DmsRemoteItem } from "../../../api/src/modules/admin/dms-sync";
 
 export interface SyncDmsJobData {
   workspaceId: string;
@@ -11,10 +11,11 @@ export interface SyncDmsJobData {
   matterId: string;
   actorId: string;
   traceId?: string;
+  overrideItems?: DmsRemoteItem[];
 }
 
 export async function handleSyncDmsJob(db: DbClient, job: Job<SyncDmsJobData>) {
-  const { workspaceId, connectorId, matterId, actorId } = job.data;
+  const { workspaceId, connectorId, matterId, actorId, overrideItems } = job.data;
   const [conn] = await db
     .select()
     .from(workspaceConnector)
@@ -32,5 +33,6 @@ export async function handleSyncDmsJob(db: DbClient, job: Job<SyncDmsJobData>) {
     matterId,
     actorId,
     traceId: job.data.traceId ?? crypto.randomUUID(),
+    overrideItems,
   });
 }

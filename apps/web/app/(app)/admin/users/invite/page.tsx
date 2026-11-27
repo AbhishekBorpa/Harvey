@@ -91,12 +91,12 @@ export default function AdminUsersInvitePage() {
                 onClick={() => setGroups(groups.includes(g) ? groups.filter((x) => x !== g) : [...groups, g])}
                 className={`flex items-center gap-6 h-[30px] px-10 rounded-8 border font-sans text-[12.5px] whitespace-nowrap transition-colors duration-120 ${
                   groups.includes(g)
-                    ? "bg-hover-ghost-bg border-[#4E7D68] text-ink"
+                    ? "bg-hover-ghost-bg border-green text-ink"
                     : "border-line bg-white text-ink2 hover:bg-hover-ghost-bg hover:border-hover-ghost-border"
                 }`}
               >
                 <span className={`w-[14px] h-[14px] rounded-4 shrink-0 border ${
-                  groups.includes(g) ? "bg-green border-[#4E7D68]" : "border-border-active bg-white"
+                  groups.includes(g) ? "bg-green border-green" : "border-border-active bg-white"
                 }`} />
                 {g}
               </button>

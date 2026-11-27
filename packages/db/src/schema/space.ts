@@ -65,3 +65,15 @@ export const sharedSpaceApproval = pgTable("shared_space_approval", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const sharedSpaceTemplate = pgTable("shared_space_template", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").references(() => workspace.id).notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  kind: text("kind").notNull().default("matter"), // matter | institutional | client
+  config: jsonb("config").notNull().default({}), // { memberRoles: [], resourceTypes: [], settings: {} }
+  createdBy: uuid("created_by").references(() => user.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});

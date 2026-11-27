@@ -65,7 +65,7 @@ export default function DocumentUploadPage({ params }: { params: Promise<{ matte
 
       <div className="mt-34">
         <div
-          className="border-2 border-dashed rounded-10 p-32 text-center cursor-pointer border-[#E3E2DF] bg-[#FAFAF9] text-meta hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+          className="border-2 border-dashed rounded-10 p-32 text-center cursor-pointer border-line bg-card text-meta hover:bg-hover-ghost-bg hover:border-line"
           onClick={() => fileRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
         >
@@ -88,11 +88,11 @@ export default function DocumentUploadPage({ params }: { params: Promise<{ matte
         </div>
         {docs.length === 0 && <p className="px-16 py-12 text-[12.5px] text-meta">No documents in this matter yet.</p>}
         {docs.map((doc) => (
-          <div key={doc.id} className="drow grid grid-cols-[3fr_1fr_1fr_1fr] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">
+          <div key={doc.id} className="drow grid grid-cols-[3fr_1fr_1fr_1fr] items-center gap-12 px-[14px] h-[46px] border-b border-line text-[12.5px] text-ink2">
             <span className="dname text-ink truncate">{doc.name}</span>
             <span className="dt text-meta text-[12px]">{doc.mime}</span>
             <span className="ds text-meta text-[12px]">{Math.round(doc.size / 1024)} KB</span>
-            <span className="st text-[11px] font-medium text-[#4E7D68]">{doc.status}</span>
+            <span className="st text-[11px] font-medium text-green">{doc.status}</span>
           </div>
         ))}
       </div>

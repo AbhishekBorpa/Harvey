@@ -25,7 +25,7 @@ export const acceptSpaceInviteSchema = z.object({
 });
 
 export const shareSpaceResourceSchema = z.object({
-  resourceType: z.enum(["matter", "document"]),
+  resourceType: z.enum(["matter", "document", "thread", "review_table"]),
   resourceId: z.string().uuid(),
   level: z.enum(["view", "edit"]).default("view"),
 });
@@ -47,3 +47,19 @@ export type AcceptSpaceInviteInput = z.infer<typeof acceptSpaceInviteSchema>;
 export type ShareSpaceResourceInput = z.infer<typeof shareSpaceResourceSchema>;
 export type DecideSpaceApprovalInput = z.infer<typeof decideSpaceApprovalSchema>;
 export type RevokeSpaceResourceInput = z.infer<typeof revokeSpaceResourceSchema>;
+
+export const createSpaceTemplateSchema = z.object({
+  name: z.string().min(1).max(200),
+  description: z.string().max(1000).optional(),
+  kind: z.enum(["matter", "institutional", "client"]).default("matter"),
+  config: z.record(z.any()).optional().default({}),
+  sourceSpaceId: z.string().uuid().optional(),
+});
+
+export const instantiateSpaceTemplateSchema = z.object({
+  name: z.string().min(1).max(200),
+  matterId: z.string().uuid().optional(),
+});
+
+export type CreateSpaceTemplateInput = z.infer<typeof createSpaceTemplateSchema>;
+export type InstantiateSpaceTemplateInput = z.infer<typeof instantiateSpaceTemplateSchema>;

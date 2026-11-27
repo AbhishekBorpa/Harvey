@@ -9,11 +9,11 @@ import { createDraftSchema, updateDraftSchema } from "./drafts.schemas";
 import { verifyDraftCitations } from "./cite-check";
 import { reviewDraftAgainstPlaybook } from "./playbook-review";
 import { can, filter } from "@harvey/permissions";
+import { createStorage } from "@harvey/storage";
 import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 
-const STORAGE_DIR = process.env["UPLOAD_DIR"] ?? "./uploads";
+const storage = createStorage();
 
 function computeLineDiff(textA: string, textB: string) {
   const linesA = textA.split("\n");
@@ -148,11 +148,9 @@ export const draftsRoutes: FastifyPluginAsync<DraftsRoutesOptions> = async (fast
 
     const id = crypto.randomUUID();
     const now = new Date();
-    const storageDir = path.join(STORAGE_DIR, id, "v1");
-    const storageKey = path.join(storageDir, `${id}.txt`);
+    const storageKey = path.join(id, "v1", `${id}.txt`);
     const content = Buffer.from(body.content_text, "utf8");
-    fs.mkdirSync(storageDir, { recursive: true });
-    fs.writeFileSync(storageKey, content);
+    await storage.put(storageKey, content, "text/plain");
 
     const result = await db.transaction(async (tx) => {
       const [created] = await tx.insert(document).values({
@@ -309,10 +307,8 @@ export const draftsRoutes: FastifyPluginAsync<DraftsRoutesOptions> = async (fast
         const nextVersion = expectedVersion + 1;
         const contentBuf = Buffer.from(body.content_text, "utf8");
         const bodyHash = crypto.createHash("sha256").update(contentBuf).digest("hex");
-        const storageDir = path.join(STORAGE_DIR, doc.id, `v${nextVersion}`);
-        const storageKey = path.join(storageDir, `${doc.id}.txt`);
-        fs.mkdirSync(storageDir, { recursive: true });
-        fs.writeFileSync(storageKey, contentBuf);
+        const storageKey = path.join(doc.id, `v${nextVersion}`, `${doc.id}.txt`);
+        await storage.put(storageKey, contentBuf, "text/plain");
 
         const [updatedDoc] = await tx.update(document).set({
           name: body.title ?? doc.name,

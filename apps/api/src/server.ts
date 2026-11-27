@@ -44,6 +44,13 @@ import {
   workflowsRoutes,
   workspaceOwnerRoutes,
   approvalsRoutes,
+  clientMattersRoutes,
+  retentionRoutes,
+  translationRoutes,
+  ansaradaRoutes,
+  netDocumentsRoutes,
+  nudgesRoutes,
+  vaultOrganizationRoutes,
 } from "./modules";
 
 export interface BuiltApp {
@@ -141,6 +148,13 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   await app.register(onboardingRoutes, { prefix: "/onboarding", db, identity });
   await app.register(toolsRoutes, { prefix: "/tools", db });
   await app.register(approvalsRoutes, { prefix: "/approvals", db });
+  await app.register(clientMattersRoutes, { prefix: "/client-matters", db });
+  await app.register(retentionRoutes, { prefix: "/retention", db });
+  await app.register(translationRoutes, { prefix: "/translation", db });
+  await app.register(ansaradaRoutes, { prefix: "/ansarada", db });
+  await app.register(netDocumentsRoutes, { prefix: "/netdocuments", db });
+  await app.register(nudgesRoutes, { prefix: "/nudges", db });
+  await app.register(vaultOrganizationRoutes, { prefix: "/vault-organization", db });
 
   return { app, db, identity };
 }

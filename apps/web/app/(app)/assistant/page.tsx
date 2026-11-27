@@ -110,6 +110,29 @@ const edgarIcon = (
   </svg>
 );
 
+const gmailIcon = (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" role="img" aria-label="Gmail">
+    <rect x="2.4" y="4.6" width="15.2" height="10.8" rx="1.6" />
+    <path d="M2.4 6.2 10 12l7.6-5.8" />
+  </svg>
+);
+
+const googleDriveIcon = (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" role="img" aria-label="Google Drive">
+    <path d="M7.6 3.2h4.8l4.8 8.4-2.4 4.2H5.2L2.8 11.6z" />
+    <path d="M7.6 3.2 2.8 11.6l2.4 4.2" />
+    <path d="M7.6 3.2 10 7.4l5.2 4.2" />
+  </svg>
+);
+
+const teamsIcon = (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" role="img" aria-label="Microsoft Teams">
+    <rect x="2.4" y="4.4" width="11.2" height="11.2" rx="2.2" />
+    <path d="M8 8.2h.01M11.4 8.2h.01M8 11.6h.01M11.4 11.6h.01" strokeWidth="1.6" strokeLinecap="round" />
+    <path d="M13.6 7.4h2.2a1.6 1.6 0 0 1 1.6 1.6v5.4a3.8 3.8 0 0 1-3.8 3.8" />
+  </svg>
+);
+
 const whitfordLogoIcon = (
   <svg width="22" height="22" viewBox="0 0 20 20">
     <defs>
@@ -223,6 +246,7 @@ export default function AssistantPage() {
 
   // Core composer state
   const [prompt, setPrompt] = React.useState("");
+  const [nudges, setNudges] = React.useState<Array<{ kind: string; id: string; label: string; hint: string; action: { type: string; id: string } }>>([]);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [improvedNotice, setImprovedNotice] = React.useState(false);
@@ -241,6 +265,23 @@ export default function AssistantPage() {
   const [selectedAgent, setSelectedAgent] = React.useState<{ id: string; name: string; instructions?: string } | null>(null);
   const [showAgentPicker, setShowAgentPicker] = React.useState(false);
 
+  // Nudges: suggest relevant resources as the user types
+  React.useEffect(() => {
+    if (prompt.trim().length < 4) { setNudges([]); return; }
+    const timer = window.setTimeout(() => {
+      fetch("/api/nudges/suggest", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: prompt.slice(0, 2000), ...(selectedMatter ? { matter_id: selectedMatter.id } : {}) }),
+      })
+        .then((r) => (r.ok ? r.json() : { suggestions: [] }))
+        .then((d) => setNudges(d.suggestions ?? []))
+        .catch(() => setNudges([]));
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [prompt, selectedMatter]);
+
   // Customization settings
   const [customStyle, setCustomStyle] = React.useState({
     jurisdiction: "Delaware",
@@ -256,6 +297,9 @@ export default function AssistantPage() {
   // Connectors
   const [activeConnectors, setActiveConnectors] = React.useState<Record<string, boolean>>({
     imanage: false,
+    gmail: false,
+    googledrive: false,
+    teams: false,
     lexisnexis: false,
     websearch: false,
     edgar: false,
@@ -335,6 +379,24 @@ export default function AssistantPage() {
       setSelectedMatter(matters[0]);
     }
   }, [matters, selectedMatter]);
+
+  const applyNudge = (nudge: { kind: string; id: string; label: string; action: { type: string; id: string } }) => {
+    if (nudge.action.type === "attach_matter") {
+      const m = matters.find((x) => x.id === nudge.action.id);
+      if (m) setSelectedMatter(m);
+    } else if (nudge.action.type === "run_agent") {
+      const a = availableAgents.find((x) => x.id === nudge.action.id);
+      if (a) setSelectedAgent(a);
+    } else if (nudge.action.type === "attach_connector") {
+      const key = nudge.label.toLowerCase().replace(/[^a-z0-9]/g, "");
+      setActiveConnectors((prev) => ({ ...prev, [key]: true }));
+    } else if (nudge.action.type === "attach_table") {
+      router.push(`/tables/${nudge.action.id}`);
+    } else if (nudge.action.type === "open_library") {
+      router.push(`/library`);
+    }
+    setNudges([]);
+  };
 
   // Read prompt from query param if passed from Library
   React.useEffect(() => {
@@ -771,7 +833,7 @@ export default function AssistantPage() {
           <button
             type="button"
             onClick={() => router.push("/drafts/new")}
-            className="quick-btn flex items-center gap-9 h-[39px] px-[12px] pl-[6px] border border-line rounded-8 bg-white text-[13.5px] tracking-[-0.005em] text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE] transition-colors"
+            className="quick-btn flex items-center gap-9 h-[39px] px-[12px] pl-[6px] border border-line rounded-8 bg-white text-[13.5px] tracking-[-0.005em] text-ink2 hover:bg-hover-ghost-bg hover:border-line transition-colors"
           >
             <span className="qi w-[26px] h-[26px] rounded-6 bg-fill flex items-center justify-center text-blue">
               {draftDocIcon}
@@ -781,7 +843,7 @@ export default function AssistantPage() {
           <button
             type="button"
             onClick={() => router.push("/tables/new")}
-            className="quick-btn flex items-center gap-9 h-[39px] px-[12px] pl-[6px] border border-line rounded-8 bg-white text-[13.5px] tracking-[-0.005em] text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE] transition-colors"
+            className="quick-btn flex items-center gap-9 h-[39px] px-[12px] pl-[6px] border border-line rounded-8 bg-white text-[13.5px] tracking-[-0.005em] text-ink2 hover:bg-hover-ghost-bg hover:border-line transition-colors"
           >
             <span className="qi w-[26px] h-[26px] rounded-6 bg-fill flex items-center justify-center text-blue">
               {reviewTableIcon}
@@ -791,9 +853,9 @@ export default function AssistantPage() {
           <button
             type="button"
             onClick={() => openAgentModal("create")}
-            className="quick-btn flex items-center gap-9 h-[39px] px-[12px] pl-[6px] border border-line rounded-8 bg-white text-[13.5px] tracking-[-0.005em] text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE] transition-colors"
+            className="quick-btn flex items-center gap-9 h-[39px] px-[12px] pl-[6px] border border-line rounded-8 bg-white text-[13.5px] tracking-[-0.005em] text-ink2 hover:bg-hover-ghost-bg hover:border-line transition-colors"
           >
-            <span className="qi w-[26px] h-[26px] rounded-6 bg-fill flex items-center justify-center text-[#4E7D68]">
+            <span className="qi w-[26px] h-[26px] rounded-6 bg-fill flex items-center justify-center text-green">
               {agentBotIcon}
             </span>
             Agent: File create &amp; edit
@@ -822,7 +884,7 @@ export default function AssistantPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedProject(null)}
-                  className="text-meta hover:text-red text-[13px] leading-none ml-1 px-1 py-0.5 rounded hover:bg-[#F0EFEB] transition-colors"
+                  className="text-meta hover:text-red text-[13px] leading-none ml-1 px-1 py-0.5 rounded hover:bg-hover-tb transition-colors"
                   title="Clear project"
                 >
                   ×
@@ -848,7 +910,7 @@ export default function AssistantPage() {
                             setShowProjectPicker(false);
                           }}
                           className={`w-full text-left px-8 py-6 rounded-6 text-[12.5px] flex flex-col transition-colors ${
-                            selectedProject?.id === m.id ? "bg-fill font-medium text-ink" : "text-ink2 hover:bg-[#F9F9F8]"
+                            selectedProject?.id === m.id ? "bg-fill font-medium text-ink" : "text-ink2 hover:bg-card"
                           }`}
                         >
                           <span>{m.name}</span>
@@ -899,7 +961,7 @@ export default function AssistantPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedMatter(null)}
-                  className="text-meta hover:text-red text-[13px] leading-none ml-1 px-1 py-0.5 rounded hover:bg-[#F0EFEB] transition-colors"
+                  className="text-meta hover:text-red text-[13px] leading-none ml-1 px-1 py-0.5 rounded hover:bg-hover-tb transition-colors"
                   title="Clear matter"
                 >
                   ×
@@ -925,7 +987,7 @@ export default function AssistantPage() {
                             setShowMatterPicker(false);
                           }}
                           className={`w-full text-left px-8 py-6 rounded-6 text-[12.5px] flex flex-col transition-colors ${
-                            selectedMatter?.id === m.id ? "bg-fill font-medium text-ink" : "text-ink2 hover:bg-[#F9F9F8]"
+                            selectedMatter?.id === m.id ? "bg-fill font-medium text-ink" : "text-ink2 hover:bg-card"
                           }`}
                         >
                           <span className="font-medium">{m.name}</span>
@@ -970,7 +1032,7 @@ export default function AssistantPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedAgent(null)}
-                  className="text-meta hover:text-red text-[13px] leading-none ml-1 px-1 py-0.5 rounded hover:bg-[#F0EFEB] transition-colors"
+                  className="text-meta hover:text-red text-[13px] leading-none ml-1 px-1 py-0.5 rounded hover:bg-hover-tb transition-colors"
                   title="Clear agent"
                 >
                   ×
@@ -996,7 +1058,7 @@ export default function AssistantPage() {
                             setShowAgentPicker(false);
                           }}
                           className={`w-full text-left px-8 py-6 rounded-6 text-[12.5px] flex flex-col transition-colors ${
-                            selectedAgent?.id === ag.id ? "bg-fill font-medium text-ink" : "text-ink2 hover:bg-[#F9F9F8]"
+                            selectedAgent?.id === ag.id ? "bg-fill font-medium text-ink" : "text-ink2 hover:bg-card"
                           }`}
                         >
                           <span className="font-medium">{ag.name}</span>
@@ -1023,7 +1085,7 @@ export default function AssistantPage() {
           </div>
 
           {/* Prompt composer container */}
-          <div className="prompt mt-[10.3px] h-[191px] bg-fill rounded-12 flex flex-col p-[15px_12px_12px] border border-transparent focus-within:border-[#D5D3CD] transition-colors relative">
+          <div className="prompt mt-[10.3px] h-[191px] bg-fill rounded-12 flex flex-col p-[15px_12px_12px] border border-transparent focus-within:border-border-focus transition-colors relative">
             <textarea
               ref={taRef}
               value={prompt}
@@ -1044,6 +1106,24 @@ export default function AssistantPage() {
               </div>
             )}
 
+            {nudges.length > 0 && (
+              <div className="flex items-center gap-6 flex-wrap px-6 py-4 border-t border-line">
+                <span className="text-[10.5px] font-medium text-meta uppercase tracking-wide">Suggested for this question</span>
+                {nudges.map((n) => (
+                  <button
+                    key={`${n.kind}-${n.id}`}
+                    type="button"
+                    onClick={() => applyNudge(n)}
+                    className="inline-flex items-center gap-5 px-7 py-1 rounded-6 border border-line bg-white text-[11px] text-ink2 hover:bg-hover-card hover:text-ink transition-colors"
+                    title={n.hint}
+                  >
+                    <span className="text-[9.5px] font-semibold uppercase text-meta">{n.kind.replace("_", " ")}</span>
+                    <span className="font-medium text-ink">{n.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="prompt-bar flex items-center gap-0 h-[32px] relative mt-auto">
               {/* Files and sources */}
               <div className="relative" ref={filesDrawerRef}>
@@ -1055,7 +1135,7 @@ export default function AssistantPage() {
                     setShowCustomizeMenu(false);
                   }}
                   className={`tb flex items-center gap-7 h-[28px] px-[8px] pl-[6px] rounded-6 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
-                    showFilesDrawer || selectedDocIds.size > 0 ? "bg-[#EFEEEB] text-ink font-medium" : "text-ink2 hover:bg-[#EFEEEB]"
+                    showFilesDrawer || selectedDocIds.size > 0 ? "bg-hover-tb text-ink font-medium" : "text-ink2 hover:bg-hover-tb"
                   }`}
                   title="Select matter files and knowledge sources"
                 >
@@ -1098,7 +1178,7 @@ export default function AssistantPage() {
                             <label
                               key={doc.id}
                               className={`flex items-center gap-8 p-6 rounded-6 cursor-pointer text-left transition-colors ${
-                                isChecked ? "bg-fill" : "hover:bg-[#FAF9F8]"
+                                isChecked ? "bg-fill" : "hover:bg-card"
                               }`}
                             >
                               <input
@@ -1148,7 +1228,7 @@ export default function AssistantPage() {
                     setShowCustomizeMenu(false);
                   }}
                   className={`tb flex items-center gap-7 h-[28px] px-8 rounded-6 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
-                    showPromptsMenu ? "bg-[#EFEEEB] text-ink" : "text-ink2 hover:bg-[#EFEEEB]"
+                    showPromptsMenu ? "bg-hover-tb text-ink" : "text-ink2 hover:bg-hover-tb"
                   }`}
                   title="Browse recommended legal prompt templates"
                 >
@@ -1171,7 +1251,7 @@ export default function AssistantPage() {
                               key={pIdx}
                               type="button"
                               onClick={() => applyPrompt(p)}
-                              className="w-full text-left p-6 rounded-6 text-[12px] leading-snug text-ink2 hover:bg-[#F9F9F8] hover:text-ink transition-colors border border-transparent hover:border-line"
+                              className="w-full text-left p-6 rounded-6 text-[12px] leading-snug text-ink2 hover:bg-card hover:text-ink transition-colors border border-transparent hover:border-line"
                             >
                               {p}
                             </button>
@@ -1183,7 +1263,7 @@ export default function AssistantPage() {
                 )}
               </div>
 
-              <span className="tb-sep w-[1px] h-[14px] bg-[#DFDEDA] mx-7" />
+              <span className="tb-sep w-[1px] h-[14px] bg-sep mx-7" />
 
               {/* Customize options */}
               <div className="relative" ref={customizeMenuRef}>
@@ -1195,7 +1275,7 @@ export default function AssistantPage() {
                     setShowPromptsMenu(false);
                   }}
                   className={`tb flex items-center gap-7 h-[28px] px-8 rounded-6 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
-                    showCustomizeMenu ? "bg-[#EFEEEB] text-ink" : "text-ink2 hover:bg-[#EFEEEB]"
+                    showCustomizeMenu ? "bg-hover-tb text-ink" : "text-ink2 hover:bg-hover-tb"
                   }`}
                   title="Configure firm guidance and output style"
                 >
@@ -1262,7 +1342,7 @@ export default function AssistantPage() {
               <button
                 type="button"
                 onClick={improvePrompt}
-                className="tb flex items-center gap-7 h-[28px] px-8 rounded-6 text-[13px] tracking-[-0.005em] text-ink2 whitespace-nowrap hover:bg-[#EFEEEB] transition-colors"
+                className="tb flex items-center gap-7 h-[28px] px-8 rounded-6 text-[13px] tracking-[-0.005em] text-ink2 whitespace-nowrap hover:bg-hover-tb transition-colors"
                 title="Enhance prompt with legal precision instructions"
               >
                 {improveIcon}
@@ -1277,13 +1357,13 @@ export default function AssistantPage() {
                   openAgentModal("create");
                 }}
                 className={`tb flex items-center gap-7 h-[28px] px-8 rounded-6 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
-                  agentModeActive ? "bg-[#EFEEEB] text-ink font-medium" : "text-ink2 hover:bg-[#EFEEEB]"
+                  agentModeActive ? "bg-hover-tb text-ink font-medium" : "text-ink2 hover:bg-hover-tb"
                 }`}
                 title={agentModeActive ? "Agent active: Autonomous file creation & redlining" : "Delegate file creation and redlining to the File Create & Edit Agent"}
               >
                 {agentBotIcon}
                 <span>Agent: File create &amp; edit</span>
-                <span className={`w-1.5 h-1.5 rounded-full ${agentModeActive ? "bg-[#4E7D68]" : "bg-[#ADABA5]"}`} />
+                <span className={`w-1.5 h-1.5 rounded-full ${agentModeActive ? "bg-green" : "bg-green"}`} />
               </button>
 
               {/* Ask button */}
@@ -1291,7 +1371,7 @@ export default function AssistantPage() {
                 type="button"
                 disabled={submitting || !prompt.trim()}
                 onClick={ask}
-                className="ask ml-auto h-[32px] px-14 rounded-8 bg-ink text-white text-[13.5px] tracking-[-0.005em] hover:bg-[#26241F] disabled:opacity-40 disabled:hover:bg-ink transition-colors flex items-center gap-6"
+                className="ask ml-auto h-[32px] px-14 rounded-8 bg-ink text-white text-[13.5px] tracking-[-0.005em] hover:bg-hover-dark disabled:opacity-40 disabled:hover:bg-ink transition-colors flex items-center gap-6"
               >
                 {submitting ? (
                   <>
@@ -1313,11 +1393,11 @@ export default function AssistantPage() {
               title={activeConnectors["imanage"] ? "Active: iManage DMS repository connected" : "Connect firm document repository (iManage Work DMS)"}
               className={`chip inline-flex items-center gap-8 h-[39px] px-[11.5px] pl-[2.5px] border rounded-8 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
                 activeConnectors["imanage"]
-                  ? "bg-[#F3F2F0] border-[#C8C6C0] text-ink font-medium"
-                  : "bg-white border-line text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                  ? "bg-divider-kv border-border-selected text-ink font-medium"
+                  : "bg-white border-line text-ink2 hover:bg-hover-ghost-bg hover:border-line"
               }`}
             >
-              <span className="ci plain w-[29px] h-[29px] rounded-7 bg-white border border-[#F1F0EE] flex items-center justify-center overflow-hidden shrink-0">
+              <span className="ci plain w-[29px] h-[29px] rounded-7 bg-white border border-chip-plain-bg flex items-center justify-center overflow-hidden shrink-0">
                 {imanageIcon}
               </span>
               iManage
@@ -1337,12 +1417,78 @@ export default function AssistantPage() {
 
             <button
               type="button"
+              onClick={() => toggleConnector("gmail")}
+              title={activeConnectors["gmail"] ? "Active: Gmail search connected" : "Search Gmail messages and attachments for this matter"}
+              className={`chip inline-flex items-center gap-8 h-[39px] px-[11.5px] pl-[2.5px] border rounded-8 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
+                activeConnectors["gmail"]
+                  ? "bg-divider-kv border-border-selected text-ink font-medium"
+                  : "bg-white border-line text-ink2 hover:bg-hover-ghost-bg hover:border-line"
+              }`}
+            >
+              <span className="ci w-[29px] h-[29px] rounded-7 bg-fill flex items-center justify-center overflow-hidden shrink-0 text-ink2">
+                {gmailIcon}
+              </span>
+              Gmail
+              <svg
+                className={`plus w-[13px] h-[13px] text-ink2 ml-[1px] transition-transform duration-150 ${activeConnectors["gmail"] ? "rotate-45" : ""}`}
+                width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"
+              >
+                <path d="M8 3.4v9.2M3.4 8h9.2" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleConnector("googledrive")}
+              title={activeConnectors["googledrive"] ? "Active: Google Drive search connected" : "Search Google Drive files for this matter"}
+              className={`chip inline-flex items-center gap-8 h-[39px] px-[11.5px] pl-[2.5px] border rounded-8 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
+                activeConnectors["googledrive"]
+                  ? "bg-divider-kv border-border-selected text-ink font-medium"
+                  : "bg-white border-line text-ink2 hover:bg-hover-ghost-bg hover:border-line"
+              }`}
+            >
+              <span className="ci w-[29px] h-[29px] rounded-7 bg-fill flex items-center justify-center overflow-hidden shrink-0 text-ink2">
+                {googleDriveIcon}
+              </span>
+              Google Drive
+              <svg
+                className={`plus w-[13px] h-[13px] text-ink2 ml-[1px] transition-transform duration-150 ${activeConnectors["googledrive"] ? "rotate-45" : ""}`}
+                width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"
+              >
+                <path d="M8 3.4v9.2M3.4 8h9.2" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleConnector("teams")}
+              title={activeConnectors["teams"] ? "Active: Microsoft Teams search connected" : "Search Teams channels, chats, and shared files"}
+              className={`chip inline-flex items-center gap-8 h-[39px] px-[11.5px] pl-[2.5px] border rounded-8 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
+                activeConnectors["teams"]
+                  ? "bg-divider-kv border-border-selected text-ink font-medium"
+                  : "bg-white border-line text-ink2 hover:bg-hover-ghost-bg hover:border-line"
+              }`}
+            >
+              <span className="ci w-[29px] h-[29px] rounded-7 bg-fill flex items-center justify-center overflow-hidden shrink-0 text-ink2">
+                {teamsIcon}
+              </span>
+              Teams
+              <svg
+                className={`plus w-[13px] h-[13px] text-ink2 ml-[1px] transition-transform duration-150 ${activeConnectors["teams"] ? "rotate-45" : ""}`}
+                width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"
+              >
+                <path d="M8 3.4v9.2M3.4 8h9.2" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
               onClick={() => toggleConnector("lexisnexis")}
               title={activeConnectors["lexisnexis"] ? "Active: LexisNexis precedents connected" : "Connect statutory and case law precedents (LexisNexis)"}
               className={`chip inline-flex items-center gap-8 h-[39px] px-[11.5px] pl-[2.5px] border rounded-8 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
                 activeConnectors["lexisnexis"]
-                  ? "bg-[#F3F2F0] border-[#C8C6C0] text-ink font-medium"
-                  : "bg-white border-line text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                  ? "bg-divider-kv border-border-selected text-ink font-medium"
+                  : "bg-white border-line text-ink2 hover:bg-hover-ghost-bg hover:border-line"
               }`}
             >
               <span className="ci w-[29px] h-[29px] rounded-7 bg-fill flex items-center justify-center overflow-hidden shrink-0">
@@ -1369,8 +1515,8 @@ export default function AssistantPage() {
               title={activeConnectors["websearch"] ? "Active: Live regulatory web search connected" : "Connect live regulatory web intelligence and statutory filings"}
               className={`chip inline-flex items-center gap-8 h-[39px] px-[11.5px] pl-[2.5px] border rounded-8 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
                 activeConnectors["websearch"]
-                  ? "bg-[#F3F2F0] border-[#C8C6C0] text-ink font-medium"
-                  : "bg-white border-line text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                  ? "bg-divider-kv border-border-selected text-ink font-medium"
+                  : "bg-white border-line text-ink2 hover:bg-hover-ghost-bg hover:border-line"
               }`}
             >
               <span className="ci w-[29px] h-[29px] rounded-7 bg-fill flex items-center justify-center overflow-hidden shrink-0">
@@ -1397,8 +1543,8 @@ export default function AssistantPage() {
               title={activeConnectors["edgar"] ? "Active: SEC EDGAR database connected" : "Connect SEC EDGAR 10-K, 10-Q & 8-K filings database"}
               className={`chip inline-flex items-center gap-8 h-[39px] px-[11.5px] pl-[2.5px] border rounded-8 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
                 activeConnectors["edgar"]
-                  ? "bg-[#F3F2F0] border-[#C8C6C0] text-ink font-medium"
-                  : "bg-white border-line text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                  ? "bg-divider-kv border-border-selected text-ink font-medium"
+                  : "bg-white border-line text-ink2 hover:bg-hover-ghost-bg hover:border-line"
               }`}
             >
               <span className="ci w-[29px] h-[29px] rounded-7 bg-fill flex items-center justify-center overflow-hidden shrink-0">
@@ -1428,8 +1574,8 @@ export default function AssistantPage() {
               title={activeConnectors["whitford"] ? "Active: Whitford KM precedent database connected" : "Connect Whitford Lane firm precedent agreements & knowledge base"}
               className={`chip inline-flex items-center gap-8 h-[39px] px-[11.5px] pl-[2.5px] border rounded-8 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
                 activeConnectors["whitford"]
-                  ? "bg-[#F3F2F0] border-[#C8C6C0] text-ink font-medium"
-                  : "bg-white border-line text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                  ? "bg-divider-kv border-border-selected text-ink font-medium"
+                  : "bg-white border-line text-ink2 hover:bg-hover-ghost-bg hover:border-line"
               }`}
             >
               <span className="ci w-[29px] h-[29px] rounded-7 bg-fill flex items-center justify-center overflow-hidden shrink-0">
@@ -1456,8 +1602,8 @@ export default function AssistantPage() {
               title={activeConnectors["casablanca"] ? "Active: Casablanca cross-border deals connected" : "Connect Casablanca cross-border deal repository & precedents"}
               className={`chip inline-flex items-center gap-8 h-[39px] px-[11.5px] pl-[2.5px] border rounded-8 text-[13px] tracking-[-0.005em] whitespace-nowrap transition-colors ${
                 activeConnectors["casablanca"]
-                  ? "bg-[#F3F2F0] border-[#C8C6C0] text-ink font-medium"
-                  : "bg-white border-line text-ink2 hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                  ? "bg-divider-kv border-border-selected text-ink font-medium"
+                  : "bg-white border-line text-ink2 hover:bg-hover-ghost-bg hover:border-line"
               }`}
             >
               <span className="ci w-[29px] h-[29px] rounded-7 bg-fill flex items-center justify-center overflow-hidden shrink-0">
@@ -1482,7 +1628,7 @@ export default function AssistantPage() {
           {/* Active connectors indicator badge */}
           {Object.values(activeConnectors).some(Boolean) && (
             <div className="flex items-center justify-center gap-8 mt-12 text-[11.5px] text-meta animate-fadeIn">
-              <span className="w-6 h-6 rounded-full bg-[#4E7D68]" />
+              <span className="w-6 h-6 rounded-full bg-green" />
               <span>
                 Connected sources engaged:{" "}
                 <strong className="text-ink font-medium">
@@ -1491,6 +1637,9 @@ export default function AssistantPage() {
                     .map(([k]) => {
                       const labels: Record<string, string> = {
                         imanage: "iManage",
+                        gmail: "Gmail",
+                        googledrive: "Google Drive",
+                        teams: "Microsoft Teams",
                         lexisnexis: "LexisNexis",
                         websearch: "Web search",
                         edgar: "EDGAR",
@@ -1502,12 +1651,15 @@ export default function AssistantPage() {
                     .join(", ")}
                 </strong>
               </span>
-              <span className="text-[#DFDEDA]">|</span>
+              <span className="text-sep">|</span>
               <button
                 type="button"
                 onClick={() =>
                   setActiveConnectors({
                     imanage: false,
+                    gmail: false,
+                    googledrive: false,
+                    teams: false,
                     lexisnexis: false,
                     websearch: false,
                     edgar: false,
@@ -1551,7 +1703,7 @@ export default function AssistantPage() {
           <button
             type="button"
             onClick={() => applyPrompt("Draft a client alert summarizing recent regulatory enforcement actions, key compliance changes, and actionable steps.")}
-            className="card h-[111px] bg-card rounded-8 p-16 flex flex-col justify-between text-left hover:bg-[#F4F3F1] transition-colors"
+            className="card h-[111px] bg-card rounded-8 p-16 flex flex-col justify-between text-left hover:bg-hover-ghost-bg transition-colors"
           >
             <span className="card-title text-[13.5px] leading-[1.35] tracking-[-0.005em] text-ink">Draft a client alert</span>
             <span className="card-meta flex items-center justify-between text-meta">
@@ -1566,7 +1718,7 @@ export default function AssistantPage() {
           <button
             type="button"
             onClick={() => applyPrompt("Generate a comprehensive post-closing timeline, deliverable milestones, and escrow release checklist from execution agreements.")}
-            className="card h-[111px] bg-card rounded-8 p-16 flex flex-col justify-between text-left hover:bg-[#F4F3F1] transition-colors"
+            className="card h-[111px] bg-card rounded-8 p-16 flex flex-col justify-between text-left hover:bg-hover-ghost-bg transition-colors"
           >
             <span className="card-title text-[13.5px] leading-[1.35] tracking-[-0.005em] text-ink">Generate post-closing timeline</span>
             <span className="card-meta flex items-center justify-between text-meta">
@@ -1581,7 +1733,7 @@ export default function AssistantPage() {
           <button
             type="button"
             onClick={() => applyPrompt("Extract and assemble a full chronological factual matrix of all events, notices, communications, and breach assertions.")}
-            className="card h-[111px] bg-card rounded-8 p-16 flex flex-col justify-between text-left hover:bg-[#F4F3F1] transition-colors"
+            className="card h-[111px] bg-card rounded-8 p-16 flex flex-col justify-between text-left hover:bg-hover-ghost-bg transition-colors"
           >
             <span className="card-title text-[13.5px] leading-[1.35] tracking-[-0.005em] text-ink">Extract chronology of key events</span>
             <span className="card-meta flex items-center justify-between text-meta">
@@ -1596,7 +1748,7 @@ export default function AssistantPage() {
           <button
             type="button"
             onClick={() => applyPrompt("Extract and compare key commercial terms, purchase price adjustments, indemnity caps, and non-compete covenants from stock purchase agreements.")}
-            className="card h-[111px] bg-card rounded-8 p-16 flex flex-col justify-between text-left hover:bg-[#F4F3F1] transition-colors"
+            className="card h-[111px] bg-card rounded-8 p-16 flex flex-col justify-between text-left hover:bg-hover-ghost-bg transition-colors"
           >
             <span className="card-title text-[13.5px] leading-[1.35] tracking-[-0.005em] text-ink">Extract terms from stock purchase agreements</span>
             <span className="card-meta flex items-center justify-between text-meta">
@@ -1633,7 +1785,7 @@ export default function AssistantPage() {
               className={`px-12 py-6 text-[13px] font-medium rounded-6 transition-colors ${
                 agentTab === "create"
                   ? "bg-fill text-ink border-b-2 border-ink"
-                  : "text-meta hover:text-ink hover:bg-[#F9F9F8]"
+                  : "text-meta hover:text-ink hover:bg-card"
               }`}
             >
               + Create new agreement / memo
@@ -1650,7 +1802,7 @@ export default function AssistantPage() {
               className={`px-12 py-6 text-[13px] font-medium rounded-6 transition-colors ${
                 agentTab === "edit"
                   ? "bg-fill text-ink border-b-2 border-ink"
-                  : "text-meta hover:text-ink hover:bg-[#F9F9F8]"
+                  : "text-meta hover:text-ink hover:bg-card"
               }`}
             >
               ✎ Edit / Redline matter document
@@ -1784,14 +1936,14 @@ export default function AssistantPage() {
               {/* Generated Document Preview */}
               {agentGeneratedDoc && !agentGenerating && (
                 <div className="mt-8 border border-line rounded-8 overflow-hidden bg-white">
-                  <div className="bg-[#FAF9F8] border-b border-line px-12 py-8 flex items-center justify-between">
+                  <div className="bg-card border-b border-line px-12 py-8 flex items-center justify-between">
                     <div>
                       <span className="text-[12.5px] font-semibold text-ink">{agentGeneratedDoc.title}</span>
-                      <span className="text-[11px] text-[#4E7D68] font-medium ml-8">✓ Agent Generated</span>
+                      <span className="text-[11px] text-green font-medium ml-8">✓ Agent Generated</span>
                     </div>
                     <div className="flex items-center gap-8">
                       {agentSaveSuccess ? (
-                        <div className="flex items-center gap-6 text-[12px] text-[#4E7D68] font-medium">
+                        <div className="flex items-center gap-6 text-[12px] text-green font-medium">
                           <span>✓ Saved to Matter Vault</span>
                           {agentGeneratedDoc.savedDocId && (
                             <button
@@ -1893,7 +2045,7 @@ export default function AssistantPage() {
                       className={`p-8 rounded-6 text-left border text-[12px] transition-colors ${
                         editOperation === op.id
                           ? "bg-fill border-ink font-medium text-ink"
-                          : "bg-white border-line text-ink2 hover:bg-[#FAF9F8]"
+                          : "bg-white border-line text-ink2 hover:bg-card"
                       }`}
                     >
                       {op.label}
@@ -1947,14 +2099,14 @@ export default function AssistantPage() {
               {/* Edit Result with Redline Diff & Approval Gate */}
               {agentEditResult && !agentEditing && (
                 <div className="mt-8 border border-line rounded-8 overflow-hidden bg-white">
-                  <div className="bg-[#FAF9F8] border-b border-line px-12 py-8 flex items-center justify-between">
+                  <div className="bg-card border-b border-line px-12 py-8 flex items-center justify-between">
                     <div>
                       <span className="text-[12.5px] font-semibold text-ink">Proposed Redline for {agentEditResult.docName}</span>
-                      <span className="text-[11px] text-[#A5762A] font-medium ml-8">● Pending Approval</span>
+                      <span className="text-[11px] text-amber font-medium ml-8">● Pending Approval</span>
                     </div>
                     <div className="flex items-center gap-8">
                       {agentEditSuccess ? (
-                        <div className="text-[12px] text-[#4E7D68] font-medium">
+                        <div className="text-[12px] text-green font-medium">
                           ✓ Version {agentEditResult.savedVersion || 2} committed to Vault!
                         </div>
                       ) : (
@@ -1972,13 +2124,13 @@ export default function AssistantPage() {
                   </div>
 
                   <div className="p-12 text-[12px] flex flex-col gap-10">
-                    <div className="p-8 bg-[#FDF4F4] border border-[#F8D2D2] rounded-6 text-ink">
+                    <div className="p-8 bg-error-bg border border-error-border rounded-6 text-ink">
                       <div className="text-[11px] font-semibold text-red uppercase mb-3">Original Provision:</div>
                       <p className="line-through text-meta">{agentEditResult.originalSection}</p>
                     </div>
 
-                    <div className="p-8 bg-[#F2F8F4] border border-[#CDE5D6] rounded-6 text-ink">
-                      <div className="text-[11px] font-semibold text-[#4E7D68] uppercase mb-3">Proposed Agent Revision:</div>
+                    <div className="p-8 bg-success-bg border border-success-border rounded-6 text-ink">
+                      <div className="text-[11px] font-semibold text-green uppercase mb-3">Proposed Agent Revision:</div>
                       <p className="font-medium text-ink">{agentEditResult.revisedSection}</p>
                     </div>
 

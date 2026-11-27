@@ -208,7 +208,7 @@ export default function WordAddInPage() {
             onChange={(e) => setClauseText(e.target.value)}
             rows={12}
             className={`w-full border-0 outline-none resize-y text-[12.5px] leading-[1.7] text-ink2 bg-transparent ${
-              selectionActive ? "selection:bg-[#DCE9F7]" : ""
+              selectionActive ? "selection:bg-chip-blue" : ""
             }`}
           />
           {insertedClause && (

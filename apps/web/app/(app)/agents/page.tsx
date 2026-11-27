@@ -178,14 +178,14 @@ const DEFAULT_AGENTS: AgentItem[] = [
 
 function pillVariant(pill: AgentItem["pill"]) {
   if (pill === "pub") return "bg-green-pill-bg border-green-pill-border text-green";
-  if (pill === "draft") return "bg-white border-[#E2E1DE] text-avatar-text";
+  if (pill === "draft") return "bg-white border-border-muted text-avatar-text";
   return "bg-[var(--amber)]/10 border-[var(--amber)]/30 text-amber";
 }
 
 function pillDot(pill: AgentItem["pill"]) {
   if (pill === "pub") return "bg-green";
   if (pill === "draft") return "bg-faint";
-  return "bg-[#C79A45]";
+  return "bg-amber";
 }
 
 export default function AgentsPage() {
@@ -415,7 +415,7 @@ export default function AgentsPage() {
             aria-label="Search agents"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-[#8F8C85]"
+            className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-input-placeholder"
           />
         </label>
       </div>
@@ -439,7 +439,7 @@ export default function AgentsPage() {
             <article
               key={a.id}
               onClick={() => router.push(`/agents/${a.id}`)}
-              className="card group relative bg-card rounded-10 p-[17px_17px_14px] min-h-[150px] flex flex-col cursor-pointer hover:bg-[#F4F3F1] transition-colors duration-[120ms]"
+              className="card group relative bg-card rounded-10 p-[17px_17px_14px] min-h-[150px] flex flex-col cursor-pointer hover:bg-hover-card transition-colors duration-[120ms]"
             >
               <div className="absolute top-[12px] right-[12px] opacity-0 group-hover:opacity-100 transition-opacity z-10">
                 <button
@@ -509,7 +509,7 @@ export default function AgentsPage() {
             <article
               key={a.id}
               onClick={() => router.push(`/agents/${a.id}`)}
-              className="card group relative bg-card rounded-10 p-[17px_17px_14px] min-h-[150px] flex flex-col cursor-pointer hover:bg-[#F4F3F1] transition-colors duration-[120ms]"
+              className="card group relative bg-card rounded-10 p-[17px_17px_14px] min-h-[150px] flex flex-col cursor-pointer hover:bg-hover-card transition-colors duration-[120ms]"
             >
               <div className="absolute top-[12px] right-[12px] opacity-0 group-hover:opacity-100 transition-opacity z-10">
                 <button

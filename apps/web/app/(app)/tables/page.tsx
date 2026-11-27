@@ -104,9 +104,9 @@ export default function TablesPage() {
             </thead>
             <tbody>
               {tables.map((t) => (
-                <tr key={t.id} className="hover:bg-[#FCFCFB]">
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px]"><Link href={`/tables/${t.id}`} className="text-ink font-medium hover:underline">{t.name}</Link></td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{new Date(t.createdAt).toLocaleString()}</td>
+                <tr key={t.id} className="hover:bg-hover-ghost-bg">
+                  <td className="px-16 py-[10px] border-b border-line text-[12.5px]"><Link href={`/tables/${t.id}`} className="text-ink font-medium hover:underline">{t.name}</Link></td>
+                  <td className="px-16 py-[10px] border-b border-line text-[12.5px] text-ink2">{new Date(t.createdAt).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>

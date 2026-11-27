@@ -522,6 +522,32 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (fastif
     return reply.send({ connectors: rows, trace_id: traceId });
   });
 
+  // POST /admin/connectors — register a connector for this workspace
+  fastify.post("/connectors", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const body = z.object({
+      name: z.string().trim().min(1).max(120),
+      kind: z.enum(["API", "MCP"]).default("API"),
+      enabled: z.boolean().default(true),
+      authorised_users: z.string().max(2000).optional(),
+    }).parse(request.body);
+    const [existing] = await db.select().from(workspaceConnector).where(and(
+      eq(workspaceConnector.workspaceId, session.workspaceId),
+      sql`lower(${workspaceConnector.name}) = ${body.name.toLowerCase()}`,
+    ));
+    if (existing) throw new AppError(ErrorCode.CONFLICT, "Connector already registered", 409, traceId);
+    const [row] = await db.insert(workspaceConnector).values({
+      workspaceId: session.workspaceId,
+      name: body.name,
+      kind: body.kind,
+      enabled: body.enabled,
+      authorisedUsers: body.authorised_users,
+    }).returning();
+    await audit({ db, logger, event: { workspaceId: session.workspaceId, actorId: session.userId, action: "connector.created", resourceType: "connector", resourceId: row.id, traceId, payload: { name: row.name, kind: row.kind, enabled: row.enabled } } });
+    return reply.status(201).send({ connector: row, trace_id: traceId });
+  });
+
   // PATCH /admin/connectors/:id — enable/disable connector
   fastify.patch<{ Params: { id: string }; Body: UpdateConnectorInput }>("/connectors/:id", async (request, reply) => {
     const traceId = request.id ?? crypto.randomUUID();

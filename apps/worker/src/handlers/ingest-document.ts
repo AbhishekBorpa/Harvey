@@ -17,7 +17,41 @@ export interface TextChunk {
   text: string;
 }
 
-export function chunkExtractedText(extractedText: string, size = 800): TextChunk[] {
+const EXTRACTION_ERROR_PREFIXES = [
+  "[pdf extraction failed:",
+  "[docx extraction failed:",
+  "[ocr required:",
+  "[ocr failed",
+  "[transcription required:",
+  "[transcription failed",
+  "[binary document:",
+];
+
+export function isExtractionError(extractedText: string): boolean {
+  return EXTRACTION_ERROR_PREFIXES.some((prefix) => extractedText.startsWith(prefix));
+}
+
+function findBoundaryEnd(text: string, start: number, maxEnd: number): number {
+  if (maxEnd >= text.length) return text.length;
+  const minEnd = start + Math.floor((maxEnd - start) * 0.5);
+  const window = text.slice(minEnd, maxEnd);
+
+  const paraBreak = window.lastIndexOf("\n\n");
+  if (paraBreak >= 0) return minEnd + paraBreak + 2;
+
+  const lineBreak = window.lastIndexOf("\n");
+  if (lineBreak >= 0) return minEnd + lineBreak + 1;
+
+  const sentenceBreak = Math.max(window.lastIndexOf(". "), window.lastIndexOf("; "));
+  if (sentenceBreak >= 0) return minEnd + sentenceBreak + 2;
+
+  const wordBreak = window.lastIndexOf(" ");
+  if (wordBreak > 0) return minEnd + wordBreak + 1;
+
+  return maxEnd;
+}
+
+export function chunkExtractedText(extractedText: string, size = 800, overlap = 120): TextChunk[] {
   const chunks: TextChunk[] = [];
   const pagePattern = /(?:^|\n)-- Page (\d+) --\n/g;
   const pages: Array<{ number: number; text: string }> = [];
@@ -37,14 +71,21 @@ export function chunkExtractedText(extractedText: string, size = 800): TextChunk
   }
   pages.push({ number: previousPage, text: extractedText.slice(previousEnd) });
 
+  const effectiveOverlap = size >= 200 ? Math.min(overlap, Math.floor(size / 3)) : 0;
   let ord = 0;
   for (const page of pages) {
-    for (let i = 0; i < page.text.length; i += size) {
-      const text = page.text.slice(i, i + size).trim();
+    let start = 0;
+    while (start < page.text.length) {
+      const targetEnd = Math.min(start + size, page.text.length);
+      const end = targetEnd < page.text.length ? findBoundaryEnd(page.text, start, targetEnd) : targetEnd;
+      const text = page.text.slice(start, end).trim();
       if (text) {
         chunks.push({ page: page.number, ord, text });
         ord++;
       }
+      if (end >= page.text.length) break;
+      const nextStart = end - effectiveOverlap;
+      start = nextStart > start ? nextStart : end;
     }
   }
 
@@ -69,7 +110,7 @@ export async function ingestDocument(job: IngestJob) {
   ));
 
   const extractedText = ver.extractedText ?? "";
-  if (extractedText.startsWith("[pdf extraction failed:")) {
+  if (isExtractionError(extractedText)) {
     await db.update(document).set({ status: "failed", updatedAt: new Date() }).where(eq(document.id, job.documentId));
     logger.warn({ documentId: job.documentId }, "ingest: extraction failed");
     return;

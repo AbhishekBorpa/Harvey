@@ -56,7 +56,7 @@ export default function ThreadNewPage() {
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
           <Link href="/threads">
-            <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
+            <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-hover-ghost-bg hover:border-line">
               Back to threads
             </Button>
           </Link>
@@ -70,14 +70,14 @@ export default function ThreadNewPage() {
             id="title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
+            className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none"
             placeholder="e.g. Termination provisions"
           />
         </div>
 
         <div className="field mb-18">
           <label htmlFor="matter" className="block text-[12px] font-medium text-ink2 mb-6">Matter</label>
-          <select id="matter" value={matterId} onChange={(e) => setMatterId(e.target.value)} className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
+          <select id="matter" value={matterId} onChange={(e) => setMatterId(e.target.value)} className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
             <option value="">No specific matter</option>
             {matters.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
@@ -89,7 +89,7 @@ export default function ThreadNewPage() {
             id="message"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            className="w-full border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none p-[10px_11px] leading-[1.62] resize-vertical min-h-[120px]"
+            className="w-full border border-line rounded-8 bg-white font-sans text-[13px] outline-none p-[10px_11px] leading-[1.62] resize-vertical min-h-[120px]"
             placeholder="Ask your question about the documents in this matter..."
           />
         </div>

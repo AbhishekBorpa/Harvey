@@ -48,7 +48,7 @@ export default function AdminLibraryPage() {
               {rules.map((r) => (
                 <div key={r.id} className="flex items-center gap-12 px-16 py-[13px] border-b border-hover-card last:border-b-0">
                   <div className="flex-1 min-w-0"><b className="block text-[12.5px] font-medium text-ink">{r.title}</b><p className="m-[3px_0_0] text-[11.5px] text-meta">{r.body}</p></div>
-                  <span className={`w-[34px] h-[20px] rounded-full relative flex-0-0-34 ${r.enabled ? "bg-green" : "bg-[#DDDBD7]"}`}>
+                  <span className={`w-[34px] h-[20px] rounded-full relative flex-0-0-34 ${r.enabled ? "bg-green" : "bg-toggle-off"}`}>
                     <span className={`absolute top-[2px] w-[16px] h-[16px] rounded-full bg-white shadow ${r.enabled ? "left-[16px]" : "left-[2px]"}`} />
                   </span>
                 </div>

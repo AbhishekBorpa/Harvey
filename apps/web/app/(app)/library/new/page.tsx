@@ -26,7 +26,7 @@ export default function LibraryNewPage() {
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
           <Link href="/library">
-            <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
+            <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-hover-ghost-bg hover:border-line">
               Cancel
             </Button>
           </Link>
@@ -42,7 +42,7 @@ export default function LibraryNewPage() {
                 key={k.name}
                 onClick={() => setKind(k.name)}
                 className={`flex flex-col items-center gap-4 cursor-pointer transition-colors duration-120 ${
-                  kind === k.name ? "bg-[#FCFCFB] border-[#4E7D68]" : "border-transparent hover:bg-[#FAFAF9]"
+                  kind === k.name ? "bg-hover-ghost-bg border-green" : "border-transparent hover:bg-card"
                 } w-[100px] p-8 rounded-8 border text-center`}
               >
                 {k.icon}
@@ -56,7 +56,7 @@ export default function LibraryNewPage() {
           <label htmlFor="title" className="block text-[12px] font-medium text-ink2 mb-6">Title</label>
           <input
             id="title"
-            className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
+            className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none"
             placeholder="e.g. Termination clause review"
           />
         </div>
@@ -65,7 +65,7 @@ export default function LibraryNewPage() {
           <label htmlFor="desc" className="block text-[12px] font-medium text-ink2 mb-6">Description</label>
           <textarea
             id="desc"
-            className="w-full border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none p-[10px_11px] leading-[1.62] resize-vertical min-h-[120px]"
+            className="w-full border border-line rounded-8 bg-white font-sans text-[13px] outline-none p-[10px_11px] leading-[1.62] resize-vertical min-h-[120px]"
             placeholder="What does this prompt, playbook or template do?"
           />
         </div>
@@ -76,7 +76,7 @@ export default function LibraryNewPage() {
             {["Litigation", "Contracts", "M&A", "Real Estate", "Employment", "Corporate"].map((tag) => (
               <button
                 key={tag}
-                className="flex items-center gap-6 h-[30px] px-10 rounded-8 border border-[#E3E2DF] bg-white font-sans text-[12.5px] whitespace-nowrap hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                className="flex items-center gap-6 h-[30px] px-10 rounded-8 border border-line bg-white font-sans text-[12.5px] whitespace-nowrap hover:bg-hover-ghost-bg hover:border-line"
               >
                 {tag}
               </button>

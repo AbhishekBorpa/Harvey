@@ -27,7 +27,7 @@ export default function AuditPage() {
           </thead>
           <tbody>
             {events.map((e: any, i: number) => (
-              <tr key={e.id ?? i} className="h-[46px] border-b border-line last:border-b-0 hover:bg-[#FCFCFB]">
+              <tr key={e.id ?? i} className="h-[46px] border-b border-line last:border-b-0 hover:bg-hover-ghost-bg">
                 <td className="px-12 text-ink">{e.action}</td>
                 <td className="px-12 text-ink2">{e.actor_id ?? e.actorId ?? "—"}</td>
                 <td className="px-12 text-faint text-[11.5px]">{e.resource_type ?? e.resourceType} {e.resource_id ?? e.resourceId}</td>

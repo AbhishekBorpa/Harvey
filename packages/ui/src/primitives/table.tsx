@@ -55,7 +55,7 @@ export const Drow = React.forwardRef<HTMLDivElement, DrowProps>(
     <div
       ref={ref}
       className={[
-        "grid grid-cols-[26px_2.4fr_1.2fr_0.55fr_0.6fr_0.5fr_0.7fr_26px] align-items-center gap-12 px-14 h-[46px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 cursor-pointer hover:bg-hover-card",
+        "grid grid-cols-[26px_2.4fr_1.2fr_0.55fr_0.6fr_0.5fr_0.7fr_26px] align-items-center gap-12 px-14 h-[46px] border-b border-line text-[12.5px] text-ink2 cursor-pointer hover:bg-hover-card",
         className,
       ]
         .filter(Boolean)
@@ -96,7 +96,7 @@ export const Chk = React.forwardRef<HTMLDivElement, CellProps>(
     <div
       ref={ref}
       className={[
-        "w-[14px] h-[14px] border border-[#D9D8D5] rounded-[4px] block",
+        "w-[14px] h-[14px] border border-border-active rounded-[4px] block",
         className,
       ]
         .filter(Boolean)

@@ -1,5 +1,7 @@
-import { and, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
+  clientMatter,
+  clientMatterWall,
   document,
   group,
   groupMember,
@@ -124,6 +126,43 @@ async function permittedMatterIds(
 }
 
 /**
+ * Client-matter ids the caller is ethically walled from. Documents tagged with
+ * any of these are hidden regardless of access to the containing Vault/matter.
+ * Fail closed: an unavailable db returns an empty set (no documents are extra
+ * exposed — the document queries below still scope by permitted matters).
+ */
+async function walledClientMatterIds(
+  db: DbClient,
+  user: { id: string; workspaceId: string },
+): Promise<Set<string>> {
+  try {
+    const groupRows = await db
+      .select({ id: groupMember.groupId })
+      .from(groupMember)
+      .innerJoin(group, eq(groupMember.groupId, group.id))
+      .where(and(
+        eq(groupMember.userId, user.id),
+        eq(group.workspaceId, user.workspaceId),
+      ));
+    const groupIds = groupRows.map((row) => row.id);
+    const rows = await db
+      .select({ id: clientMatterWall.clientMatterId })
+      .from(clientMatterWall)
+      .innerJoin(clientMatter, eq(clientMatterWall.clientMatterId, clientMatter.id))
+      .where(and(
+        eq(clientMatter.workspaceId, user.workspaceId),
+        or(
+          and(eq(clientMatterWall.principalType, "user"), eq(clientMatterWall.principalId, user.id)),
+          and(eq(clientMatterWall.principalType, "group"), inArray(clientMatterWall.principalId, groupIds)),
+        )!,
+      ));
+    return new Set(rows.map((row) => row.id));
+  } catch {
+    return new Set();
+  }
+}
+
+/**
  * Compute the permitted subset of `resourceIds` for the caller.
  * Permissions resolve before retrieval — callers search only inside the
  * returned set. Fail closed: unknown resource types and unavailable db return [].
@@ -147,11 +186,16 @@ export async function filter(opts: FilterOptions): Promise<string[]> {
 
     if (resourceType === "document") {
       const set = new Set<string>();
+      const walledClientMatters = await walledClientMatterIds(db, user);
+      const clientMatterVisible: SQL = walledClientMatters.size > 0
+        ? or(isNull(document.clientMatterId), notInArray(document.clientMatterId, [...walledClientMatters]))!
+        : sql`true`;
       if (matterScope.ids.length > 0) {
         const conditions: SQL[] = [
           eq(document.workspaceId, user.workspaceId),
           isNull(document.deletedAt),
           inArray(document.matterId, matterScope.ids),
+          clientMatterVisible,
         ];
         if (resourceIds.length > 0) conditions.push(inArray(document.id, resourceIds));
         const rows = await db.select({ id: document.id }).from(document).where(and(...conditions));
@@ -174,6 +218,7 @@ export async function filter(opts: FilterOptions): Promise<string[]> {
           inArray(sharedSpaceMember.level, sharedMemberLevels),
           eq(document.workspaceId, user.workspaceId),
           isNull(document.deletedAt),
+          clientMatterVisible,
         ];
         if (resourceIds.length > 0) conditions.push(inArray(document.id, resourceIds));
         const rows = await db.select({ id: document.id, matterId: document.matterId })

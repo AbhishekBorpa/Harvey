@@ -5,7 +5,7 @@ import Link from "next/link";
 import { MatterCreate } from "@/components/matter-create";
 import { DocumentUpload } from "@/components/document-upload";
 import { ManageAccessModal } from "@/components/manage-access-modal";
-import { EmptyState, ErrorState, Skeleton } from "@harvey/ui";
+import { EmptyState, ErrorState, Skeleton, Dialog, Button } from "@harvey/ui";
 import { relativeTime, useMatters } from "@/lib/use-matters";
 
 type Doc = {
@@ -52,21 +52,21 @@ const filterIcon = (
 );
 
 const pdfIconSmall = (
-  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#B0303F" strokeWidth="1.4" strokeLinejoin="round">
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" className="text-red">
     <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z" />
     <path d="M9.2 2.4v3.6h3.6" />
   </svg>
 );
 
 const docIconSmall = (
-  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#2B5FA8" strokeWidth="1.4" strokeLinejoin="round">
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" className="text-blue">
     <path d="M9.4 2.4H4.6a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h6.8a1.4 1.4 0 0 0 1.4-1.4V5.8z" />
     <path d="M9.2 2.4v3.6h3.6" />
   </svg>
 );
 
 const xlsIconSmall = (
-  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#2F7A4F" strokeWidth="1.4">
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="text-green">
     <rect x="2.6" y="2.6" width="10.8" height="10.8" rx="1.6" />
     <path d="M2.6 6.4h10.8M6.6 6.4v7" />
   </svg>
@@ -101,6 +101,11 @@ function formatRelative(iso?: string) {
 
 export default function VaultPage() {
   const [createMatterOpen, setCreateMatterOpen] = React.useState(false);
+  const [newMenuOpen, setNewMenuOpen] = React.useState(false);
+  const [organizeOpen, setOrganizeOpen] = React.useState(false);
+  const [organizeDescription, setOrganizeDescription] = React.useState("");
+  const [organizeResult, setOrganizeResult] = React.useState<Array<{ name: string; count: number; documentIds: string[] }> | null>(null);
+  const [organizing, setOrganizing] = React.useState(false);
   const [uploadDocOpen, setUploadDocOpen] = React.useState(false);
   const [manageAccessOpen, setManageAccessOpen] = React.useState(false);
 
@@ -132,6 +137,25 @@ export default function VaultPage() {
     return () => window.removeEventListener("harvey:document-uploaded", onUploaded);
   }, [loadDocs, reload]);
 
+  const organizeVault = async () => {
+    setOrganizing(true);
+    try {
+      const res = await fetch("/api/vault-organization/organize", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: organizeDescription }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message ?? "Organization failed");
+      setOrganizeResult(data.folders ?? []);
+    } catch {
+      setOrganizeResult([]);
+    } finally {
+      setOrganizing(false);
+    }
+  };
+
   // Close popup menus on click outside
   React.useEffect(() => {
     const handleClick = () => {
@@ -144,7 +168,7 @@ export default function VaultPage() {
 
   const docIcon = (mime: string, name: string) => {
     if (mime === "application/pdf" || name.endsWith(".pdf")) {
-      return <span className="di pdf w-[20px] h-[20px] shrink-0 rounded-5 bg-[#FDF1F2] flex items-center justify-center">{pdfIconSmall}</span>;
+      return <span className="di pdf w-[20px] h-[20px] shrink-0 rounded-5 bg-chip-pdf flex items-center justify-center">{pdfIconSmall}</span>;
     }
     if (
       mime === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
@@ -152,9 +176,9 @@ export default function VaultPage() {
       name.endsWith(".xlsx") ||
       name.endsWith(".xls")
     ) {
-      return <span className="di xls w-[20px] h-[20px] shrink-0 rounded-5 bg-[#EFF7F1] flex items-center justify-center">{xlsIconSmall}</span>;
+      return <span className="di xls w-[20px] h-[20px] shrink-0 rounded-5 bg-chip-xls flex items-center justify-center">{xlsIconSmall}</span>;
     }
-    return <span className="di doc w-[20px] h-[20px] shrink-0 rounded-5 bg-[#EEF4FB] flex items-center justify-center">{docIconSmall}</span>;
+    return <span className="di doc w-[20px] h-[20px] shrink-0 rounded-5 bg-chip-doc flex items-center justify-center">{docIconSmall}</span>;
   };
 
   const getDocType = (mime: string, name: string) => {
@@ -232,7 +256,41 @@ export default function VaultPage() {
           </p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta w-[260px] max-w-full focus-within:ring-1 focus-within:ring-ink">
+          <div className="relative">
+            <button
+              className="flex items-center gap-6 h-[30px] px-10 border border-line rounded-6 bg-white text-[12.5px] font-medium text-ink whitespace-nowrap hover:bg-hover-ghost-bg transition-colors"
+              onClick={() => setNewMenuOpen(!newMenuOpen)}
+            >
+              {createIconSmall}
+              New
+            </button>
+            {newMenuOpen && (
+              <div className="absolute right-0 top-[36px] z-40 w-[210px] border border-line rounded-8 bg-white p-[4px] shadow-[0_8px_24px_rgba(16,15,12,0.12)]">
+                <button
+                  type="button"
+                  onClick={() => { setNewMenuOpen(false); window.location.href = "/threads/new"; }}
+                  className="w-full h-[32px] px-[10px] rounded-6 text-left text-[13px] text-ink hover:bg-fill"
+                >
+                  New thread
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setNewMenuOpen(false); window.location.href = "/tables/new"; }}
+                  className="w-full h-[32px] px-[10px] rounded-6 text-left text-[13px] text-ink hover:bg-fill"
+                >
+                  New review table
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            className="flex items-center gap-6 h-[30px] px-10 border border-line rounded-6 bg-white text-[12.5px] font-medium text-ink2 whitespace-nowrap hover:bg-hover-ghost-bg transition-colors"
+            onClick={() => { setOrganizeDescription(""); setOrganizeResult(null); setOrganizeOpen(true); }}
+          >
+            {filterIcon}
+            Organize
+          </button>
+          <label className="search flex items-center gap-8 h-[30px] px-10 bg-fill rounded-8 text-meta w-[260px] max-w-full focus-within:ring-1 focus-within:ring-ink">
             {searchIcon}
             <input
               type="text"
@@ -240,11 +298,11 @@ export default function VaultPage() {
               aria-label="Search documents"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-[#8F8C85]"
+              className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-input-placeholder placeholder-opacity-100"
             />
           </label>
           <button
-            className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#26241F] transition-colors"
+            className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-dark transition-colors"
             onClick={() => setUploadDocOpen(true)}
           >
             {createIconSmall}
@@ -287,7 +345,7 @@ export default function VaultPage() {
           {!loading &&
             matters.map((m, idx) => (
               <Link key={m.id} href={`/vault/matters/${m.id}`} className="block">
-                <article className="mcard border border-line rounded-10 p-[15px_16px] bg-white cursor-pointer hover:bg-card hover:border-[#E2E1DE] transition-colors duration-120">
+                <article className="mcard border border-line rounded-10 p-[15px_16px] bg-white cursor-pointer hover:bg-card hover:border-line transition-colors duration-120">
                   <span className="mtile w-[30px] h-[30px] rounded-8 bg-fill flex items-center justify-center text-ink">
                     {matterTile}
                   </span>
@@ -301,7 +359,7 @@ export default function VaultPage() {
                       {(avatarStacks[idx % avatarStacks.length] ?? ["MT", "AK"]).map((av, avIdx) => (
                         <span
                           key={avIdx}
-                          className={`av w-[20px] h-[20px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8.5px] font-semibold flex items-center justify-center border-[1.5px] border-white ${
+                          className={`av w-[20px] h-[20px] rounded-[50%] bg-avatar-bg text-avatar-text text-[8.5px] font-semibold flex items-center justify-center border-[1.5px] border-white ${
                             avIdx === 0 ? "ml-0" : "-ml-[5px]"
                           }`}
                         >
@@ -320,7 +378,7 @@ export default function VaultPage() {
 
           {!loading && (
             <article
-              className="mcard newm border-1 border-dashed border-[#E3E2DF] bg-white flex flex-col items-center justify-center gap-8 text-meta text-[12.5px] min-h-[132px] hover:bg-card hover:text-ink cursor-pointer transition-colors"
+              className="mcard newm border-1 border-dashed border-line bg-white flex flex-col items-center justify-center gap-8 text-meta text-[12.5px] min-h-[132px] hover:bg-card hover:text-ink cursor-pointer transition-colors"
               onClick={() => setCreateMatterOpen(true)}
             >
               {newMatterIcon}
@@ -381,7 +439,7 @@ export default function VaultPage() {
               className={`chk w-[14px] h-[14px] border rounded-4 cursor-pointer flex items-center justify-center ${
                 selectedDocs.size > 0 && selectedDocs.size === filteredDocs.length
                   ? "bg-ink border-ink text-white"
-                  : "border-[#D9D8D5]"
+                  : "border-border-active"
               }`}
             >
               {selectedDocs.size > 0 && selectedDocs.size === filteredDocs.length ? "✓" : ""}
@@ -408,12 +466,12 @@ export default function VaultPage() {
               return (
                 <div
                   key={doc.id}
-                  className="drow grid grid-cols-[26px_2.4fr_1.2fr_0.55fr_0.6fr_0.5fr_0.7fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-[#F4F3F1] last:border-b-0 text-[12.5px] text-ink2 cursor-pointer hover:bg-[#FCFCFB] relative"
+                  className="drow grid grid-cols-[26px_2.4fr_1.2fr_0.55fr_0.6fr_0.5fr_0.7fr_26px] items-center gap-12 px-[14px] h-[46px] border-b border-line last:border-b-0 text-[12.5px] text-ink2 cursor-pointer hover:bg-hover-ghost-bg relative"
                 >
                   <span
                     onClick={(e) => toggleSelectDoc(doc.id, e)}
                     className={`chk w-[14px] h-[14px] border rounded-4 cursor-pointer flex items-center justify-center ${
-                      isSelected ? "bg-ink border-ink text-white" : "border-[#D9D8D5]"
+                      isSelected ? "bg-ink border-ink text-white" : "border-border-active"
                     }`}
                   >
                     {isSelected ? "✓" : ""}
@@ -432,7 +490,7 @@ export default function VaultPage() {
                   <span className="ds text-meta text-[12px]">{formatSize(doc.size)}</span>
 
                   <span className="dby text-meta text-[12px]">
-                    <span className="av sm w-[19px] h-[19px] rounded-[50%] bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
+                    <span className="av sm w-[19px] h-[19px] rounded-[50%] bg-avatar-bg text-avatar-text text-[8px] font-semibold flex items-center justify-center border-[1.5px] border-white">
                       {doc.name.charAt(0).toUpperCase()}
                     </span>
                   </span>
@@ -470,7 +528,7 @@ export default function VaultPage() {
                         </Link>
                         <button
                           onClick={(e) => handleDeleteDoc(doc.id, e)}
-                          className="w-full text-left px-8 py-5 rounded-4 text-[#B0303F] hover:bg-[#FDF1F2]"
+                          className="w-full text-left px-8 py-5 rounded-4 text-red hover:bg-chip-pdf"
                         >
                           Delete document
                         </button>
@@ -510,6 +568,42 @@ export default function VaultPage() {
         open={manageAccessOpen}
         onClose={() => setManageAccessOpen(false)}
       />
+
+      <Dialog open={organizeOpen} onClose={() => setOrganizeOpen(false)} title="Organize Vault" width={560}>
+        <div className="flex flex-col gap-14 text-[13px]">
+          <p className="text-[12.5px] text-meta m-0 leading-[1.45]">
+            Describe the folder structure you want. Harvey proposes a structure by classifying your permitted documents by type — nothing is moved until you review and apply it.
+          </p>
+          <label className="flex flex-col gap-6 text-[12.5px] font-medium text-ink">
+            Desired structure
+            <textarea
+              value={organizeDescription}
+              onChange={(e) => setOrganizeDescription(e.target.value)}
+              rows={3}
+              placeholder="e.g. group my contracts, board materials, and financials into separate folders"
+              className="rounded-6 border border-line px-10 py-[10px] text-[13px] text-ink outline-none focus:border-input-focus-border resize-vertical"
+            />
+          </label>
+          <div>
+            <Button variant="ghost" size="sm" onClick={() => void organizeVault()} disabled={organizing}>
+              {organizing ? "Analyzing…" : "Preview structure"}
+            </Button>
+          </div>
+          {organizeResult !== null && (
+            <div className="flex flex-col gap-8 max-h-[320px] overflow-y-auto">
+              {organizeResult.length === 0 ? (
+                <p className="text-[12.5px] text-meta m-0">No documents available to organize.</p>
+              ) : organizeResult.map((f) => (
+                <div key={f.name} className="flex items-center justify-between p-[10px_12px] rounded-8 border border-line bg-card text-[12.5px]">
+                  <span className="font-medium text-ink">{f.name}</span>
+                  <span className="text-meta">{f.count} document{f.count === 1 ? "" : "s"}</span>
+                </div>
+              ))}
+              <p className="text-[11px] text-meta m-0">Preview only — this is a proposed structure, not applied.</p>
+            </div>
+          )}
+        </div>
+      </Dialog>
     </main>
   );
 }

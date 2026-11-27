@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+  xsi:type="TaskPaneApp">
+  <Id>8b4f3a9e-4c12-4d8e-9a1b-7c3e2f1a0d55</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Harvey AI</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="Harvey for Word" />
+  <Description DefaultValue="Draft, review against firm playbooks, verify citations, and redline contracts directly in Microsoft Word." />
+  <IconUrl DefaultValue="https://localhost:3000/favicon.ico" />
+  <SupportUrl DefaultValue="https://localhost:3000/word-addin" />
+  <AppDomains>
+    <AppDomain>https://localhost:3000</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document" />
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://localhost:3000/word-addin" />
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>

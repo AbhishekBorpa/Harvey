@@ -93,7 +93,7 @@ export default function DraftNewPage() {
         {status && <p className="mt-16 text-[12.5px] text-meta">{status}</p>}
         <div className="hacts ml-auto flex items-center gap-8">
           <Link href="/drafts">
-            <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-[#FCFCFB] hover:border-[#E2E1DE]">
+            <Button variant="ghost" size="md" className="h-[30px] px-12 rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap border border-line bg-white hover:bg-hover-ghost-bg hover:border-line">
               Back to drafts
             </Button>
           </Link>
@@ -108,14 +108,14 @@ export default function DraftNewPage() {
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             disabled={creating || retryPending}
-            className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none"
+            className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none"
             placeholder="e.g. Termination notice — Delta Supply"
           />
         </div>
 
         <div className="field mb-18">
           <label htmlFor="matter" className="block text-[12px] font-medium text-ink2 mb-6">Matter</label>
-          <select id="matter" value={matterId} onChange={(event) => setMatterId(event.target.value)} disabled={creating || retryPending} className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
+          <select id="matter" value={matterId} onChange={(event) => setMatterId(event.target.value)} disabled={creating || retryPending} className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
             <option value="">{mattersLoading ? "Loading matters..." : "Select a matter"}</option>
             {matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.name}</option>)}
           </select>
@@ -129,7 +129,7 @@ export default function DraftNewPage() {
 
         <div className="field mb-18">
           <label htmlFor="template" className="block text-[12px] font-medium text-ink2 mb-6">Template</label>
-          <select id="template" className="w-full h-[34px] px-11 border border-[#E3E2DF] rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
+          <select id="template" className="w-full h-[34px] px-11 border border-line rounded-8 bg-white font-sans text-[13px] outline-none appearance-none">
             <option>Blank document</option>
             <option>Termination notice</option>
             <option>Engagement letter</option>

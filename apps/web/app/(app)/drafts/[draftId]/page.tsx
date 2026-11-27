@@ -336,14 +336,14 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
       </div>
 
       <div className="editor-body flex-1 min-h-0 flex overflow-hidden">
-        <div className="doc-view flex-1 min-w-0 flex flex-col bg-[#F9F9F8] overflow-y-auto">
-          <div className="toolbar sticky top-0 z-10 flex-shrink-0 h-[40px] flex items-center justify-between px-24 border-b border-line bg-[#FAF9F7]/90 backdrop-blur-sm">
+        <div className="doc-view flex-1 min-w-0 flex flex-col bg-card overflow-y-auto">
+          <div className="toolbar sticky top-0 z-10 flex-shrink-0 h-[40px] flex items-center justify-between px-24 border-b border-line bg-card/90 backdrop-blur-sm">
             <div className="flex items-center gap-10">
               <span className="text-[11.5px] text-meta font-medium">Page 1 of {pageCount}</span>
-              <span className="w-[1px] h-[12px] bg-[#E5E4E0]" />
+              <span className="w-[1px] h-[12px] bg-divider-subtle" />
               <span className="text-[11.5px] text-meta">{wordCount.toLocaleString()} words</span>
               {selectedVersion !== currentVersion && (
-                <span className="ml-4 px-6 py-0.5 rounded-4 bg-[#FEF3C7] text-[#92400E] text-[11px] font-medium">
+                <span className="ml-4 px-6 py-0.5 rounded-4 bg-amber-badge-bg text-amber-badge-text text-[11px] font-medium">
                   Viewing v{selectedVersion} (Read-only)
                 </span>
               )}
@@ -360,7 +360,7 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
               <textarea
                 value={draftText}
                 onChange={(event) => setDraftText(event.target.value)}
-                className="w-full flex-1 min-h-[700px] resize-none border-0 bg-transparent font-sans text-[14px] leading-[1.65] text-[#22201D] outline-none font-normal"
+                className="w-full flex-1 min-h-[700px] resize-none border-0 bg-transparent font-sans text-[14px] leading-[1.65] text-ink-body outline-none font-normal"
                 aria-label="Draft text"
                 placeholder="Start drafting legal agreements or paste clauses…"
               />
@@ -398,7 +398,7 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
               >
                 Cite Check
                 {citeSummary && citeSummary.issue_found > 0 && (
-                  <span className="px-4 py-0.5 rounded-full bg-[#FDF2F2] text-red text-[10px] font-semibold">
+                  <span className="px-4 py-0.5 rounded-full bg-error-bg text-red text-[10px] font-semibold">
                     {citeSummary.issue_found}
                   </span>
                 )}
@@ -433,15 +433,15 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
                       aria-current={isSelected ? "true" : undefined}
                       className={`mb-8 flex w-full flex-col gap-3 rounded-7 border p-[9px_11px] text-left transition-colors cursor-pointer ${
                         isSelected
-                          ? "border-[#D5D3CD] bg-[#F6F5F4] text-ink"
-                          : "border-line bg-white text-ink2 hover:bg-card hover:border-[#D5D3CD]"
+                          ? "border-border-focus bg-fill text-ink"
+                          : "border-line bg-white text-ink2 hover:bg-card hover:border-border-focus"
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
                         <span className="text-[12.5px] font-medium flex items-center gap-6">
                           <span>Version {version.version}</span>
                           {isLatest && (
-                            <span className="px-5 py-0.5 rounded-full bg-[#EBF3EF] text-[#2D5A43] text-[9.5px] font-semibold uppercase">
+                            <span className="px-5 py-0.5 rounded-full bg-chip-green text-chip-green-text text-[9.5px] font-semibold uppercase">
                               Latest
                             </span>
                           )}
@@ -492,7 +492,7 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
                   </p>
                 )}
                 {citeError && (
-                  <p className="text-[12px] text-red p-8 rounded-8 border border-line bg-[#FDF2F2]" role="alert">
+                  <p className="text-[12px] text-red p-8 rounded-8 border border-line bg-error-bg" role="alert">
                     {citeError}
                   </p>
                 )}
@@ -507,10 +507,10 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
                 {citeFindings.map((finding) => {
                   const badgeStyle =
                     finding.status === "verified"
-                      ? "bg-[#EBF3EF] text-green"
+                      ? "bg-chip-green text-green"
                       : finding.status === "needs_review"
-                        ? "bg-[#FDF6E9] text-amber"
-                        : "bg-[#FDF2F2] text-red";
+                        ? "bg-amber-cell-bg text-amber"
+                        : "bg-error-bg text-red";
                   const badgeLabel =
                     finding.status === "verified"
                       ? "Verified"
@@ -635,7 +635,7 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
                 )}
 
                 {playbookError && (
-                  <p className="text-[12px] text-red p-8 rounded-8 border border-line bg-[#FDF2F2]" role="alert">
+                  <p className="text-[12px] text-red p-8 rounded-8 border border-line bg-error-bg" role="alert">
                     {playbookError}
                   </p>
                 )}
@@ -643,10 +643,10 @@ export default function DraftEditorPage({ params }: { params: Promise<{ draftId:
                 {playbookFindings.map((finding) => {
                   const badgeStyle =
                     finding.status === "compliant"
-                      ? "bg-[#EBF3EF] text-green"
+                      ? "bg-chip-green text-green"
                       : finding.status === "deviation"
-                        ? "bg-[#FDF6E9] text-amber"
-                        : "bg-[#FDF2F2] text-red";
+                        ? "bg-amber-cell-bg text-amber"
+                        : "bg-error-bg text-red";
                   const badgeLabel =
                     finding.status === "compliant"
                       ? "Compliant"

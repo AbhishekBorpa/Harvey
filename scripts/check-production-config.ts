@@ -88,11 +88,14 @@ if (ownerMfaConfigured) {
   }
 }
 
-// Warn (do not fail) on local-only storage — valid for a single instance but
-// not durable across multiple API instances or restarts.
+// Require durable S3 storage in production — local filesystem storage is
+// single-instance only and not safe across multiple API instances or restarts.
 const usesS3 = Boolean(process.env["S3_BUCKET"]);
 if (!usesS3) {
-  console.warn("Warning: S3_BUCKET is not set; documents/exports use local filesystem storage (single-instance only).");
+  console.error(
+    "S3_BUCKET is required in production; documents/exports use local filesystem storage (single-instance only).",
+  );
+  process.exit(1);
 }
 
 console.log("Production configuration check: PASS");

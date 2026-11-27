@@ -51,6 +51,81 @@
   --chip-green: #EBF3EF;
   --chip-green-text: #2D5A43;
 
+  /* Amber / red tinted chips (pill + badge variants) */
+  --amber-pill-bg: #FBF3E9;
+  --amber-pill-border: #ECD9B8;
+  --red-pill-bg: #FDF3F4;
+  --red-pill-border: #F7E3E6;
+
+  /* Badge text colors (not in main palette; extracted from reference HTML) */
+  --badge-indet-border: #E2E1DE;
+  --badge-indet-text: #4A4746;
+  --badge-disputed-text: #A8565F;
+
+  /* Input placeholder (used across search fields) */
+  --input-placeholder: #8F8C85;
+
+  /* Muted border for dropdown/select buttons */
+  --border-muted: #E2E1DE;
+
+  /* Selected state border (dropdown pills, tab-like selections) */
+  --border-selected: #C8C6C0;
+
+  /* Focus ring border */
+  --border-focus: #D5D3CD;
+
+  /* Error state surface (inline, non-blocking errors) */
+  --error-bg: #FDF4F4;
+  --error-border: #F8D2D2;
+
+  /* Success state surface */
+  --success-bg: #F2F8F4;
+  --success-border: #CDE5D6;
+
+  /* Toggle switch states (guidance page) */
+  --toggle-on: #3E6B52;
+  --toggle-off: #DDDBD7;
+
+  /* Error button (drafts page) */
+  --error-btn-border: #F2B8B8;
+  --error-btn-bg: #FDF2F2;
+
+  /* Avatar dark variant (workflows page) */
+  --avatar-dark-bg: #2C3538;
+  --avatar-dark-text: #EDEFEE;
+
+  /* Amber badge (drafts page) */
+  --amber-badge-bg: #FEF3C7;
+  --amber-badge-text: #92400E;
+
+  /* Amber cell bg (drafts page status cells) */
+  --amber-cell-bg: #FDF6E9;
+
+  /* Sheet / scrollbar (tables page style block) */
+  --sheet-border: #E9E9E9;
+  --scrollbar-thumb: #DCDBD8;
+
+  /* Muted chevron icon (agents page) */
+  --chevron-muted: #C4C2BD;
+
+  /* Input focus ring (spaces page) */
+  --input-focus-border: #C4C2BD;
+
+  /* Green callout (spaces page) */
+  --callout-bg: #F3FAF6;
+  --callout-border: #BCE2CD;
+  --callout-text: #1E4D36;
+
+  /* Cell status badge (spaces page) */
+  --cell-badge-border: #C3DEC0;
+  --cell-badge-hover: #DFF0E6;
+  --cell-badge-error-bg: #FEF2F2;
+  --cell-badge-error-border: #FCA5A5;
+  --cell-badge-error-hover: #FEE2E2;
+
+  /* Subtle divider (drafts page) */
+  --divider-subtle: #E5E4E0;
+
   /* Active border (selected row, checked checkbox) */
   --border-active: #D9D8D5;
 
@@ -123,6 +198,16 @@ html[data-theme="connector-rail"],
   --green: #367253;
   --rail: #0F0E0C;
   --rail-icon: #AEADA9;
+  --rail-hover-bg: #1C1A18;
+  --rail-hover-text: #DEDCDB;
+  --rail-bg: #262423;
+  --rail-text: #EDEBE9;
+  --rail-hover-alt: #302D2B;
+  --rail-active-bg: #353430;
+  --rail-active-text: #E8E6E3;
+  --rail-segment-bg: #EFEEEA;
+  --rail-search-icon: #575654;
+  --border-divider: #CFCDC9;
   --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --serif: "Signifier", "Tiempos Text", "Times New Roman", Times, serif;
 }

@@ -13,6 +13,7 @@ export const thread = pgTable("thread", {
     .notNull(),
   matterId: uuid("matter_id").references(() => matter.id),
   title: text("title").notNull(),
+  visibility: text("visibility").notNull().default("private"), // private | shared
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

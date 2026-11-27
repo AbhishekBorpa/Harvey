@@ -23,6 +23,15 @@ type MatterOption = {
   client?: string;
 };
 
+type SpaceTemplate = {
+  id: string;
+  name: string;
+  description: string | null;
+  kind: "matter" | "institutional" | "client";
+  config: { memberRoles?: Array<{ role: string; level: string }>; resourceTypes?: Array<{ resourceType: string; level: string }> };
+  createdAt: string;
+};
+
 const spaceIcon = (
   <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
     <rect x="2" y="3" width="12" height="10" rx="2" />
@@ -54,6 +63,8 @@ const fileIcon = (
 export default function SpacesPage() {
   const [spaces, setSpaces] = React.useState<Space[]>([]);
   const [matters, setMatters] = React.useState<MatterOption[]>([]);
+  const [templates, setTemplates] = React.useState<SpaceTemplate[]>([]);
+  const [view, setView] = React.useState<"spaces" | "templates">("spaces");
   const [loading, setLoading] = React.useState(true);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [kindFilter, setKindFilter] = React.useState<string>("all");
@@ -61,6 +72,7 @@ export default function SpacesPage() {
   const [name, setName] = React.useState("");
   const [kind, setKind] = React.useState<Space["kind"]>("matter");
   const [selectedMatterId, setSelectedMatterId] = React.useState<string>("");
+  const [selectedTemplateId, setSelectedTemplateId] = React.useState<string>("");
   const [status, setStatus] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -69,16 +81,19 @@ export default function SpacesPage() {
     Promise.all([
       fetch("/api/spaces", { credentials: "include" }),
       fetch("/api/matters", { credentials: "include" }),
+      fetch("/api/spaces/templates", { credentials: "include" }),
     ])
-      .then(async ([spacesRes, mattersRes]) => {
+      .then(async ([spacesRes, mattersRes, templatesRes]) => {
         const spacesData = await spacesRes.json();
         const mattersData = await mattersRes.json();
+        const templatesData = await templatesRes.json();
         if (spacesRes.ok) setSpaces(spacesData.spaces ?? []);
         if (mattersRes.ok) {
           const list = mattersData.matters ?? [];
           setMatters(list);
           if (list.length > 0 && !selectedMatterId) setSelectedMatterId(list[0].id);
         }
+        if (templatesRes.ok) setTemplates(templatesData.templates ?? []);
       })
       .catch((error) => setStatus(error.message))
       .finally(() => setLoading(false));
@@ -123,6 +138,46 @@ export default function SpacesPage() {
     }
   };
 
+  const createFromTemplate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setStatus("Space name is required.");
+      return;
+    }
+    if (!selectedTemplateId) {
+      setStatus("Choose a template to start from.");
+      return;
+    }
+    setCreating(true);
+    setStatus("Creating space from template…");
+    try {
+      const response = await fetch(`/api/spaces/templates/${selectedTemplateId}/instantiate`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          matterId: kind === "matter" && selectedMatterId ? selectedMatterId : undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setStatus(data.error?.message ?? "Create from template failed");
+        return;
+      }
+      setName("");
+      setSelectedTemplateId("");
+      setStatus("Space created from template. Collaborator roles are queued for your approval.");
+      setShowCreateModal(false);
+      setView("spaces");
+      load();
+    } catch {
+      setStatus("Failed to create space from template. Check your connection.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const filteredSpaces = React.useMemo(() => {
     return spaces.filter((sp) => {
       const matchesSearch =
@@ -161,6 +216,7 @@ export default function SpacesPage() {
           size="md"
           onClick={() => {
             setName("");
+            setSelectedTemplateId("");
             setStatus(null);
             setShowCreateModal(true);
           }}
@@ -179,8 +235,24 @@ export default function SpacesPage() {
         </div>
       )}
 
+      {/* View toggle */}
+      <div className="flex items-center border border-line rounded-6 bg-fill p-[2px] w-fit mt-20">
+        {(["spaces", "templates"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => setView(v)}
+            className={`h-[26px] px-12 rounded-5 text-[11.5px] font-medium transition-colors ${
+              view === v ? "bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)]" : "text-meta hover:text-ink bg-transparent"
+            }`}
+          >
+            {v === "spaces" ? "Spaces" : "Templates"}
+          </button>
+        ))}
+      </div>
+
       {/* Filter and search bar */}
-      <div className="flex flex-wrap items-center justify-between gap-12 mt-20 mb-20">
+      <div className="flex flex-wrap items-center justify-between gap-12 mt-12 mb-20">
         <div className="flex items-center gap-10">
           <div className="relative w-[300px]">
             <span className="absolute left-10 top-1/2 -translate-y-1/2 text-meta">{searchIcon}</span>
@@ -189,7 +261,7 @@ export default function SpacesPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search spaces, matters…"
-              className="w-full h-[32px] pl-32 pr-12 rounded-6 border border-line bg-white text-[13px] text-ink placeholder:text-meta outline-none focus:border-[#C4C2BD] transition-colors"
+              className="w-full h-[32px] pl-32 pr-12 rounded-6 border border-line bg-white text-[13px] text-ink placeholder:text-meta outline-none focus:border-input-focus-border transition-colors"
             />
           </div>
 
@@ -221,6 +293,58 @@ export default function SpacesPage() {
           <span className="inline-block w-6 h-6 rounded-full bg-meta animate-pulse mr-8 align-middle" />
           Loading collaboration spaces…
         </div>
+      ) : view === "templates" ? (
+        templates.length === 0 ? (
+          <div className="mt-32 p-48 text-center rounded-10 border border-line bg-card">
+            <div className="w-36 h-36 rounded-8 bg-fill flex items-center justify-center text-meta mx-auto mb-12">
+              {spaceIcon}
+            </div>
+            <p className="text-[14px] font-semibold text-ink m-0">No templates saved yet</p>
+            <p className="text-[12.5px] text-meta mt-6 mb-16 max-w-[420px] mx-auto">
+              Open any Space and choose "Save as template" to capture its phases, collaborator roles, and shared resources for reuse on future matters.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-16">
+            {templates.map((template) => (
+              <div
+                key={template.id}
+                className="group flex flex-col justify-between rounded-10 border border-line bg-white p-[18px_18px_16px]"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-8 mb-10">
+                    <span className="px-7 py-1.5 rounded-full bg-fill text-meta text-[11px] font-medium tracking-wide">
+                      {getKindLabel(template.kind)} template
+                    </span>
+                  </div>
+                  <h2 className="m-0 text-[14.5px] font-semibold text-ink leading-[1.3] truncate">{template.name}</h2>
+                  <p className="mt-6 text-[12px] text-meta line-clamp-2 min-h-[34px]">
+                    {template.description ?? "Reusable Space setup"}
+                  </p>
+                  <p className="mt-8 text-[11px] text-meta">
+                    {template.config?.memberRoles?.length ?? 0} collaborator roles · {template.config?.resourceTypes?.length ?? 0} resource types
+                  </p>
+                </div>
+                <div className="mt-20 pt-12 border-divider-kv flex items-center justify-between gap-8">
+                  <span className="text-faint text-[11px]">{new Date(template.createdAt).toLocaleDateString()}</span>
+                  <Button
+                    variant="dark"
+                    size="sm"
+                    onClick={() => {
+                      setName(template.name.replace(/ template$/i, ""));
+                      setKind(template.kind);
+                      setSelectedTemplateId(template.id);
+                      setStatus(null);
+                      setShowCreateModal(true);
+                    }}
+                  >
+                    Use template
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
       ) : filteredSpaces.length === 0 ? (
         <div className="mt-32 p-48 text-center rounded-10 border border-line bg-card">
           <div className="w-36 h-36 rounded-8 bg-fill flex items-center justify-center text-meta mx-auto mb-12">
@@ -250,20 +374,20 @@ export default function SpacesPage() {
             <Link
               key={space.id}
               href={`/spaces/${space.id}`}
-              className="group flex flex-col justify-between rounded-10 border border-line bg-white p-[18px_18px_16px] no-underline hover:border-[#D5D3CD] hover:shadow-[0_2px_6px_rgba(0,0,0,0.03)] transition-all"
+              className="group flex flex-col justify-between rounded-10 border border-line bg-white p-[18px_18px_16px] no-underline border-border-focus hover:shadow-[0_2px_6px_rgba(0,0,0,0.03)] transition-all"
             >
               <div>
                 <div className="flex items-center justify-between gap-8 mb-10">
                   <span className="px-7 py-1.5 rounded-full bg-fill text-meta text-[11px] font-medium tracking-wide">
                     {getKindLabel(space.kind)}
                   </span>
-                  <span className="inline-flex items-center gap-4 px-6 py-1 rounded-full bg-[#EBF3EF] text-[#2D5A43] text-[10.5px] font-semibold">
-                    <span className="w-4 h-4 rounded-full bg-[#4E7D68]" />
+                  <span className="inline-flex items-center gap-4 px-6 py-1 rounded-full bg-chip-green text-chip-green-text text-[10.5px] font-semibold">
+                    <span className="w-4 h-4 rounded-full bg-green" />
                     Active
                   </span>
                 </div>
 
-                <h2 className="m-0 text-[14.5px] font-semibold text-ink group-hover:text-[#2B5FA8] transition-colors leading-[1.3] truncate">
+                <h2 className="m-0 text-[14.5px] font-semibold text-ink group-hover:text-blue transition-colors leading-[1.3] truncate">
                   {space.name}
                 </h2>
 
@@ -272,7 +396,7 @@ export default function SpacesPage() {
                 </p>
               </div>
 
-              <div className="mt-20 pt-12 border-t border-[#F4F3F1] flex items-center justify-between text-[11.5px] text-meta">
+              <div className="mt-20 pt-12 border-divider-kv flex items-center justify-between text-[11.5px] text-meta">
                 <div className="flex items-center gap-12">
                   <span className="flex items-center gap-4 text-ink2">
                     {usersIcon}
@@ -297,10 +421,31 @@ export default function SpacesPage() {
         title="Create New Governed Space"
         width={480}
       >
-        <form onSubmit={createSpace} className="flex flex-col gap-16 text-[13px]">
+        <form onSubmit={selectedTemplateId ? createFromTemplate : createSpace} className="flex flex-col gap-16 text-[13px]">
           <p className="text-[12.5px] text-meta m-0 leading-[1.45]">
             Spaces provide boundary-enforced collaboration. External guests and shared documents require explicit manager confirmation before access is granted.
           </p>
+
+          {templates.length > 0 && (
+            <label className="flex flex-col gap-6 text-[12.5px] font-medium text-ink">
+              Start from template (optional)
+              <select
+                value={selectedTemplateId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedTemplateId(id);
+                  const t = templates.find((x) => x.id === id);
+                  if (t) setKind(t.kind);
+                }}
+                className="h-[34px] rounded-6 border border-line px-10 text-[13px] text-ink outline-none bg-white"
+              >
+                <option value="">— Blank space —</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <label className="flex flex-col gap-6 text-[12.5px] font-medium text-ink">
             Space Name
@@ -310,7 +455,7 @@ export default function SpacesPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Northgate Co-Counsel Diligence Room"
-              className="h-[34px] rounded-6 border border-line px-10 text-[13px] text-ink outline-none focus:border-[#C4C2BD]"
+              className="h-[34px] rounded-6 border border-line px-10 text-[13px] text-ink outline-none focus:border-input-focus-border"
             />
           </label>
 
@@ -363,7 +508,7 @@ export default function SpacesPage() {
               type="submit"
               disabled={creating || !name.trim()}
             >
-              {creating ? "Creating…" : "Create space"}
+              {creating ? "Creating…" : selectedTemplateId ? "Create from template" : "Create space"}
             </Button>
           </div>
         </form>

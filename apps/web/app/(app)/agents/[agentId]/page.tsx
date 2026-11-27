@@ -350,7 +350,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
                   <span className="rd whitespace-nowrap">4.2s</span>
                   <span className="rg">Agent</span>
                   <span className="ro text-ink2 truncate">diligence-p1</span>
-                  <svg className="chev w-[12px] h-[12px] text-[#C4C2BD]" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <svg className="chev w-[12px] h-[12px] text-chevron-muted" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M6 3.6 10.4 8 6 12.4" />
                   </svg>
                 </div>
@@ -371,7 +371,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ agentI
                       <span className="rd whitespace-nowrap">{r.finishedAt ? `${Math.round((new Date(r.finishedAt).getTime() - new Date(r.startedAt).getTime()) / 1000)}s` : "—"}</span>
                       <span className="rg">Agent</span>
                       <span className="ro text-ink2 truncate">{r.id.slice(0, 8)}</span>
-                      <svg className="chev w-[12px] h-[12px] text-[#C4C2BD]" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                      <svg className="chev w-[12px] h-[12px] text-chevron-muted" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M6 3.6 10.4 8 6 12.4" />
                       </svg>
                     </div>

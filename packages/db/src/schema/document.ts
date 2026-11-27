@@ -1,5 +1,6 @@
 import { customType, pgTable, uuid, text, timestamp, integer } from "drizzle-orm/pg-core";
 import { matter } from "./matter";
+import { clientMatter } from "./client-matter";
 
 export const vector1536 = customType<{ data: number[]; driverData: string }>({
   dataType: () => "vector(1536)",
@@ -20,6 +21,7 @@ export const document = pgTable("document", {
   matterId: uuid("matter_id")
     .references(() => matter.id)
     .notNull(),
+  clientMatterId: uuid("client_matter_id").references(() => clientMatter.id),
   name: text("name").notNull(),
   mime: text("mime").notNull(),
   documentType: text("document_type").notNull().default("source"),

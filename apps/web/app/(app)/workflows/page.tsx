@@ -411,7 +411,7 @@ export default function WorkflowsPage() {
             aria-label="Search workflows"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-[#8F8C85]"
+            className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-input-placeholder"
           />
         </label>
       </div>
@@ -425,7 +425,7 @@ export default function WorkflowsPage() {
               <article
                 key={w.id}
                 onClick={() => router.push(`/workflows/${w.id}`)}
-                className="wf-card bg-card rounded-8 p-[19px_17px_15px] h-[127px] flex flex-col cursor-pointer hover:bg-[#F4F3F1] transition-colors duration-[120ms]"
+                className="wf-card bg-card rounded-8 p-[19px_17px_15px] h-[127px] flex flex-col cursor-pointer hover:bg-hover-ghost-bg transition-colors duration-[120ms]"
               >
                 <h3 className="m-0 text-[13px] font-semibold tracking-[-0.012em] leading-[1.25] text-ink truncate">
                   {w.title}
@@ -435,7 +435,7 @@ export default function WorkflowsPage() {
                 </p>
                 <div className="wf-foot mt-auto flex items-center justify-between">
                   {kindIcon(w.kind, w.steps)}
-                  <span className="wf-avatar w-[18px] h-[18px] rounded-5 bg-[#2C3538] text-[#EDEFEE] text-[7.5px] font-semibold tracking-[0.02em] flex items-center justify-center">
+                  <span className="wf-avatar w-[18px] h-[18px] rounded-5 bg-avatar-dark-bg text-avatar-dark-text text-[7.5px] font-semibold tracking-[0.02em] flex items-center justify-center">
                     WL
                   </span>
                 </div>
@@ -454,7 +454,7 @@ export default function WorkflowsPage() {
               <article
                 key={w.id}
                 onClick={() => router.push(`/workflows/${w.id}`)}
-                className="wf-card bg-card rounded-8 p-[19px_17px_15px] h-[127px] flex flex-col cursor-pointer hover:bg-[#F4F3F1] transition-colors duration-[120ms]"
+                className="wf-card bg-card rounded-8 p-[19px_17px_15px] h-[127px] flex flex-col cursor-pointer hover:bg-hover-ghost-bg transition-colors duration-[120ms]"
               >
                 <h3 className="m-0 text-[13px] font-semibold tracking-[-0.012em] leading-[1.25] text-ink truncate">
                   {w.title}
@@ -464,7 +464,7 @@ export default function WorkflowsPage() {
                 </p>
                 <div className="wf-foot mt-auto flex items-center justify-between">
                   {kindIcon(w.kind, w.steps)}
-                  <span className="wf-avatar w-[18px] h-[18px] rounded-5 bg-[#2C3538] text-[#EDEFEE] text-[7.5px] font-semibold tracking-[0.02em] flex items-center justify-center">
+                  <span className="wf-avatar w-[18px] h-[18px] rounded-5 bg-avatar-dark-bg text-avatar-dark-text text-[7.5px] font-semibold tracking-[0.02em] flex items-center justify-center">
                     WL
                   </span>
                 </div>
@@ -483,7 +483,7 @@ export default function WorkflowsPage() {
               <article
                 key={w.id}
                 onClick={() => router.push(`/workflows/${w.id}`)}
-                className="wf-card bg-card rounded-8 p-[19px_17px_15px] h-[127px] flex flex-col cursor-pointer hover:bg-[#F4F3F1] transition-colors duration-[120ms]"
+                className="wf-card bg-card rounded-8 p-[19px_17px_15px] h-[127px] flex flex-col cursor-pointer hover:bg-hover-ghost-bg transition-colors duration-[120ms]"
               >
                 <h3 className="m-0 text-[13px] font-semibold tracking-[-0.012em] leading-[1.25] text-ink truncate">
                   {w.title}
@@ -493,7 +493,7 @@ export default function WorkflowsPage() {
                 </p>
                 <div className="wf-foot mt-auto flex items-center justify-between">
                   {kindIcon(w.kind, w.steps)}
-                  <span className="wf-avatar w-[18px] h-[18px] rounded-5 bg-[#2C3538] text-[#EDEFEE] text-[7.5px] font-semibold tracking-[0.02em] flex items-center justify-center">
+                  <span className="wf-avatar w-[18px] h-[18px] rounded-5 bg-avatar-dark-bg text-avatar-dark-text text-[7.5px] font-semibold tracking-[0.02em] flex items-center justify-center">
                     WL
                   </span>
                 </div>

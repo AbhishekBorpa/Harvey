@@ -15,11 +15,11 @@ import {
 import { audit, AuditAction } from "@harvey/audit";
 import { getProvider } from "@harvey/models";
 import { search } from "@harvey/retrieval";
+import { createStorage } from "@harvey/storage";
 import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 
-const STORAGE_DIR = process.env["UPLOAD_DIR"] ?? "./uploads";
+const storage = createStorage();
 
 export interface ThreadsRoutesOptions {
   db: DbClient;
@@ -187,7 +187,8 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
     if (!row) throw new AppError(ErrorCode.NOT_FOUND, "Thread not found", 404, traceId);
 
     const [updated] = await db.update(thread).set({
-      title: body.title,
+      ...(body.title !== undefined ? { title: body.title } : {}),
+      ...(body.visibility !== undefined ? { visibility: body.visibility } : {}),
       updatedAt: new Date(),
     }).where(and(
       eq(thread.id, id),
@@ -204,7 +205,7 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
         resourceType: "thread",
         resourceId: id,
         traceId,
-        payload: { previous_title: row.title, new_title: updated.title },
+        payload: { previous_title: row.title, new_title: updated.title, previous_visibility: row.visibility, new_visibility: updated.visibility },
       },
     });
 
@@ -394,11 +395,9 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
 
         const docId = crypto.randomUUID();
         const now = new Date();
-        const storageDir = path.join(STORAGE_DIR, docId, "v1");
-        const storageKey = path.join(storageDir, `${docId}.txt`);
+        const storageKey = path.join(docId, "v1", `${docId}.txt`);
         const contentBuffer = Buffer.from(content, "utf8");
-        fs.mkdirSync(storageDir, { recursive: true });
-        fs.writeFileSync(storageKey, contentBuffer);
+        await storage.put(storageKey, contentBuffer, "text/plain");
 
         const wordCount = content.trim().split(/\s+/).length;
         const pageCount = Math.max(1, Math.ceil(wordCount / 350));
@@ -508,8 +507,11 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
         page: row.page,
         version: row.version,
       }));
-    } catch {
-      chunks = [];
+    } catch (err) {
+      logger.error({ err, traceId, threadId: id, matterId: t.matterId }, "threads: retrieval failed; failing closed");
+      send("error", { code: "retrieval_failed", message: "Document retrieval failed; failing closed.", trace_id: traceId });
+      reply.raw.end();
+      return;
     }
 
     // Include grounded data sources from active connectors
@@ -599,7 +601,7 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
     if (chunks.length > 0) {
       const context = chunks.map((c, i) => `[${i + 1}] ${c.text}`).join("\n");
       systemPrompt =
-        "You are Harvey, an elite legal AI assistant powered by Sarvam AI. Answer the user's question accurately using the provided document context where applicable. Whenever you state facts or summarize terms from the context, attach an inline citation bracket like [1] or [2] matching the source numbers. You are fully integrated with the firm's matter vault and document management system; you can draft agreements, notices, memos, and redlines. Never state that you cannot save, draft, or output files. Format your work product cleanly and professionally.";
+        "You are Harvey, an enterprise legal AI assistant. Answer the user's question accurately using the provided document context where applicable. Whenever you state facts or summarize terms from the context, attach an inline citation bracket like [1] or [2] matching the source numbers. You are fully integrated with the firm's matter vault and document management system; you can draft agreements, notices, memos, and redlines. Never state that you cannot save, draft, or output files. Format your work product cleanly and professionally.";
       if (activeConnectors.length > 0) {
         systemPrompt += ` The user has explicitly connected: ${activeConnectors.join(", ")}. Integrate facts from both matter files and connected sources, citing them accurately.`;
       }
@@ -609,7 +611,7 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
       userPrompt = `Context:\n${context}\n\nQuestion: ${question}`;
     } else {
       systemPrompt =
-        "You are Harvey, an elite legal AI assistant powered by Sarvam AI. You assist lawyers, legal teams, and clients with legal analysis, contract drafting, research, statutory interpretation, strategic advice, and general questions. You are fully integrated with the firm's matter vault and document management system; you can draft contracts, notices, and memos that are automatically saved and edited in the matter vault. Never state that you cannot save, draft, or output files. Provide clear, intelligent, and highly professional answers. Format responses with clean structure and markdown where helpful.";
+        "You are Harvey, an enterprise legal AI assistant. You assist lawyers, legal teams, and clients with legal analysis, contract drafting, research, statutory interpretation, strategic advice, and general questions. You are fully integrated with the firm's matter vault and document management system; you can draft contracts, notices, and memos that are automatically saved and edited in the matter vault. Never state that you cannot save, draft, or output files. Provide clear, intelligent, and highly professional answers. Format responses with clean structure and markdown where helpful.";
       if (activeConnectors.length > 0) {
         systemPrompt += ` Active connectors: ${activeConnectors.join(", ")}.`;
       }
@@ -624,7 +626,7 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
 
     let answer = "";
     try {
-      const result = await provider.stream!({ model: "sarvam-105b-conversations", messages }, (tok) => {
+      const result = await provider.stream!({ model: "default", messages }, (tok) => {
         answer += tok;
         send("token", { text: tok });
       });

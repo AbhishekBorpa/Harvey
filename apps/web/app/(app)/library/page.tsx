@@ -460,7 +460,7 @@ export default function LibraryPage() {
           </p>
         </div>
         <div className="hacts ml-auto flex items-center gap-8">
-          <label className="search flex items-center gap-8 h-[30px] px-10 bg-[#F7F6F4] rounded-8 text-meta w-[250px] max-w-full focus-within:ring-1 focus-within:ring-ink2">
+          <label className="search flex items-center gap-8 h-[30px] px-10 bg-fill rounded-8 text-meta w-[250px] max-w-full focus-within:ring-1 focus-within:ring-ink2">
             {searchIcon}
             <input
               type="text"
@@ -468,7 +468,7 @@ export default function LibraryPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search library"
               aria-label="Search library"
-              className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-[#8F8C85]"
+              className="flex-1 min-w-0 border-0 outline-none bg-transparent font-sans text-[12.5px] text-ink placeholder-input-placeholder"
             />
             {searchQuery && (
               <button
@@ -484,7 +484,7 @@ export default function LibraryPage() {
           <button
             type="button"
             onClick={() => setShowNewModal(true)}
-            className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-[#26241F] transition-colors"
+            className="create flex items-center gap-6 h-[30px] px-12 bg-ink text-white rounded-6 font-sans text-[12.5px] font-medium whitespace-nowrap hover:bg-hover-dark transition-colors"
           >
             {createIcon}
             New
@@ -522,8 +522,8 @@ export default function LibraryPage() {
             }}
             className={`fbtn flex items-center gap-7 h-[30px] px-10 border rounded-8 text-[12.5px] transition-colors ${
               selectedPractice !== "All practice areas" || openPracticeDropdown
-                ? "bg-fill border-[#E2E1DE] text-ink"
-                : "bg-white border-line text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                ? "bg-fill border-border-muted text-ink"
+                : "bg-white border-line text-ink hover:bg-hover-ghost-bg hover:border-line"
             }`}
           >
             {selectedPractice}
@@ -540,8 +540,8 @@ export default function LibraryPage() {
                     setSelectedPractice(p);
                     setOpenPracticeDropdown(false);
                   }}
-                  className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-[#F6F5F4] ${
-                    selectedPractice === p ? "font-semibold bg-[#F6F5F4]" : ""
+                  className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-fill ${
+                    selectedPractice === p ? "font-semibold bg-fill" : ""
                   }`}
                 >
                   <span>{p}</span>
@@ -562,8 +562,8 @@ export default function LibraryPage() {
             }}
             className={`fbtn flex items-center gap-7 h-[30px] px-10 border rounded-8 text-[12.5px] transition-colors ${
               selectedSort !== "Most used" || openSortDropdown
-                ? "bg-fill border-[#E2E1DE] text-ink"
-                : "bg-white border-line text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+                ? "bg-fill border-border-muted text-ink"
+                : "bg-white border-line text-ink hover:bg-hover-ghost-bg hover:border-line"
             }`}
           >
             {selectedSort}
@@ -580,8 +580,8 @@ export default function LibraryPage() {
                     setSelectedSort(s);
                     setOpenSortDropdown(false);
                   }}
-                  className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-[#F6F5F4] ${
-                    selectedSort === s ? "font-semibold bg-[#F6F5F4]" : ""
+                  className={`w-full text-left px-12 py-6 flex items-center justify-between text-ink hover:bg-fill ${
+                    selectedSort === s ? "font-semibold bg-fill" : ""
                   }`}
                 >
                   <span>{s}</span>
@@ -598,8 +598,8 @@ export default function LibraryPage() {
           onClick={() => setMineOnly(!mineOnly)}
           className={`fbtn flex items-center gap-7 h-[30px] px-10 border rounded-8 text-[12.5px] transition-colors ${
             mineOnly
-              ? "bg-fill border-[#E2E1DE] text-ink font-medium"
-              : "bg-white border-line text-ink hover:bg-[#FCFCFB] hover:border-[#E2E1DE]"
+              ? "bg-fill border-border-muted text-ink font-medium"
+              : "bg-white border-line text-ink hover:bg-hover-ghost-bg hover:border-line"
           }`}
         >
           {moreFiltersIcon}
@@ -628,7 +628,7 @@ export default function LibraryPage() {
 
       {/* Zero results empty state */}
       {filteredItems.length === 0 && (
-        <div className="mt-48 flex flex-col items-center justify-center text-center p-32 border border-line rounded-10 bg-[#FAFAF9]">
+        <div className="mt-48 flex flex-col items-center justify-center text-center p-32 border border-line rounded-10 bg-card">
           <p className="text-[13.5px] text-ink2 m-0">No library items found matching your filters.</p>
           <button
             type="button"
@@ -639,7 +639,7 @@ export default function LibraryPage() {
               setSearchQuery("");
               setTab("All");
             }}
-            className="mt-12 text-[12.5px] font-medium text-ink bg-white border border-line rounded-6 px-12 py-6 hover:bg-[#FCFCFB]"
+            className="mt-12 text-[12.5px] font-medium text-ink bg-white border border-line rounded-6 px-12 py-6 hover:bg-hover-ghost-bg"
           >
             Clear filters
           </button>
@@ -655,7 +655,7 @@ export default function LibraryPage() {
             <article
               key={item.id}
               onClick={() => setSelectedItemForView(item)}
-              className="lcard border border-line rounded-10 p-[15px_16px_13px] bg-white flex flex-col cursor-pointer hover:bg-card hover:border-[#E2E1DE] transition-all duration-120 relative"
+              className="lcard border border-line rounded-10 p-[15px_16px_13px] bg-white flex flex-col cursor-pointer hover:bg-card hover:border-line transition-all duration-120 relative"
             >
               <div className="ltop flex items-center gap-8">
                 <span className="lic w-[26px] h-[26px] rounded-7 bg-fill flex items-center justify-center text-ink2 shrink-0">
@@ -691,7 +691,7 @@ export default function LibraryPage() {
                           setActiveMenuId(null);
                           handleUseInAssistant(item);
                         }}
-                        className="w-full text-left px-12 py-6 text-ink hover:bg-[#F6F5F4] flex items-center gap-8"
+                        className="w-full text-left px-12 py-6 text-ink hover:bg-fill flex items-center gap-8"
                       >
                         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M13.6 9.4a1.8 1.8 0 0 1-1.8 1.8H5L2.6 13.4V4.4a1.8 1.8 0 0 1 1.8-1.8h7.4a1.8 1.8 0 0 1 1.8 1.8z" />
@@ -704,7 +704,7 @@ export default function LibraryPage() {
                           setActiveMenuId(null);
                           handleCopy(item.body);
                         }}
-                        className="w-full text-left px-12 py-6 text-ink hover:bg-[#F6F5F4] flex items-center gap-8"
+                        className="w-full text-left px-12 py-6 text-ink hover:bg-fill flex items-center gap-8"
                       >
                         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                           <rect x="5.6" y="5.6" width="8" height="8" rx="1.6" />
@@ -716,7 +716,7 @@ export default function LibraryPage() {
                       <button
                         type="button"
                         onClick={() => handleDeleteItem(item.id)}
-                        className="w-full text-left px-12 py-6 text-red hover:bg-[#FFF5F5] flex items-center gap-8"
+                        className="w-full text-left px-12 py-6 text-red hover:bg-red-pill-bg flex items-center gap-8"
                       >
                         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M2.5 4h11M5.5 4V2.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V4M6.5 7v5M9.5 7v5M4 4l.8 9.5a1.5 1.5 0 0 0 1.5 1.4h3.4a1.5 1.5 0 0 0 1.5-1.4L12 4"/>
@@ -747,7 +747,7 @@ export default function LibraryPage() {
               </div>
 
               <div className="lfoot mt-auto pt-12 flex items-center gap-8 text-[11.5px] text-faint">
-                <span className="av w-[19px] h-[19px] rounded-full bg-[#EFEDEA] text-[#6E6C68] text-[8px] font-semibold flex items-center justify-center">
+                <span className="av w-[19px] h-[19px] rounded-full bg-avatar-bg text-avatar-text text-[8px] font-semibold flex items-center justify-center">
                   {item.owner}
                 </span>
                 <span>{item.uses} uses</span>
@@ -793,7 +793,7 @@ export default function LibraryPage() {
               <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-faint mb-6">
                 Prompt / Instructions Template
               </label>
-              <div className="p-14 bg-[#FAF9F7] border border-line rounded-8 text-[13px] font-mono leading-[1.6] text-ink whitespace-pre-wrap select-all max-h-[300px] overflow-y-auto">
+              <div className="p-14 bg-card border border-line rounded-8 text-[13px] font-mono leading-[1.6] text-ink whitespace-pre-wrap select-all max-h-[300px] overflow-y-auto">
                 {selectedItemForView.body}
               </div>
             </div>
@@ -802,7 +802,7 @@ export default function LibraryPage() {
               <button
                 type="button"
                 onClick={() => handleCopy(selectedItemForView.body)}
-                className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink hover:bg-[#F6F5F4] flex items-center gap-6 transition-colors"
+                className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink hover:bg-fill flex items-center gap-6 transition-colors"
               >
                 {copiedNotice ? checkIcon : (
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
@@ -817,14 +817,14 @@ export default function LibraryPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedItemForView(null)}
-                  className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink2 hover:bg-[#F6F5F4]"
+                  className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink2 hover:bg-fill"
                 >
                   Close
                 </button>
                 <button
                   type="button"
                   onClick={() => handleUseInAssistant(selectedItemForView)}
-                  className="h-[32px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-[#26241F] flex items-center gap-6"
+                  className="h-[32px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-hover-dark flex items-center gap-6"
                 >
                   <svg width="13" height="13" viewBox="0 0 16 16" stroke="#fff" strokeWidth="1.25" strokeLinecap="round">
                     <path d="M8 4.5v7M4.5 8h7M5.6 5.6l4.8 4.8M10.4 5.6 5.6 10.4" />
@@ -916,14 +916,14 @@ export default function LibraryPage() {
             <button
               type="button"
               onClick={() => setShowNewModal(false)}
-              className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink2 hover:bg-[#F6F5F4]"
+              className="h-[32px] px-12 border border-line rounded-6 text-[12.5px] text-ink2 hover:bg-fill"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!newTitle.trim() || !newBody.trim() || savingNew}
-              className="h-[32px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-[#26241F] disabled:opacity-50"
+              className="h-[32px] px-14 rounded-6 bg-ink text-white text-[12.5px] font-medium hover:bg-hover-dark disabled:opacity-50"
             >
               {savingNew ? "Saving..." : "Save to library"}
             </button>

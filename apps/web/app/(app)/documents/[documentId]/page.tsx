@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
 type Doc = { id: string; name: string; mime: string; size: number; status: string; createdAt: string; matterId: string; currentVersion: number };
+type ClientMatter = { id: string; client: string; name: string; number: string | null };
 type Ver = { id: string; version: number; pageCount: number | null; createdAt: string; extractedText: string | null };
 
 function getPageText(text: string, requestedPage: number): string | null {
@@ -28,10 +29,14 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ docum
   const requestedPage = searchParams.get("page");
   const requestedVersion = searchParams.get("version");
   const [doc, setDoc] = React.useState<Doc | null>(null);
+  const [clientMatter, setClientMatter] = React.useState<ClientMatter | null>(null);
   const [versions, setVersions] = React.useState<Ver[]>([]);
   const [sourceText, setSourceText] = React.useState<string | null>(null);
   const [exportFormat, setExportFormat] = React.useState<"csv" | "json" | "txt">("txt");
   const [exportStatus, setExportStatus] = React.useState<string | null>(null);
+  const [targetLanguage, setTargetLanguage] = React.useState("DE");
+  const [translating, setTranslating] = React.useState(false);
+  const [translationStatus, setTranslationStatus] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -43,6 +48,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ docum
       .then(([d, v]) => {
         if (d.error) throw new Error(d.error.message);
         setDoc(d.document);
+        setClientMatter(d.client_matter ?? null);
         const documentVersions = v.versions ?? [];
         setVersions(documentVersions);
         if (requestedPage) {
@@ -72,6 +78,12 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ docum
       </div>
       <h1 className="m-0 text-[26.5px] font-semibold tracking-[-0.022em] leading-[1.2] text-ink">{doc.name}</h1>
       <p className="mt-8 text-[13.5px] text-meta">{doc.mime} · {Math.round(doc.size / 1024)} KB · status {doc.status}</p>
+      {clientMatter && (
+        <p className="mt-6 text-[12.5px] text-meta">
+          Client matter: <span className="text-ink font-medium">{clientMatter.client} — {clientMatter.name}</span>
+          {clientMatter.number ? <span className="text-faint"> · {clientMatter.number}</span> : null}
+        </p>
+      )}
       {requestedPage ? (
         <section className="mt-16 border border-line rounded-10 overflow-hidden">
           <h2 className="m-0 px-16 py-[13px] text-[12.5px] font-semibold border-b border-line bg-card">
@@ -82,6 +94,52 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ docum
             : <pre className="m-0 whitespace-pre-wrap px-16 py-12 text-[12.5px] leading-[1.5] text-ink">{sourceText}</pre>}
         </section>
       ) : null}
+      <div className="mt-16 flex flex-wrap items-center gap-8 p-12 rounded-8 border border-line bg-card">
+        <label htmlFor="document-translate-language" className="text-[12px] text-meta">Translate document to</label>
+        <select
+          id="document-translate-language"
+          value={targetLanguage}
+          onChange={(event) => setTargetLanguage(event.target.value)}
+          className="h-[30px] rounded-8 border border-line bg-white px-8 text-[12px] text-ink"
+        >
+          <option value="DE">German</option>
+          <option value="FR">French</option>
+          <option value="ES">Spanish</option>
+          <option value="IT">Italian</option>
+          <option value="PT">Portuguese</option>
+          <option value="NL">Dutch</option>
+          <option value="JA">Japanese</option>
+          <option value="ZH">Chinese (Simplified)</option>
+        </select>
+        <button
+          disabled={translating}
+          onClick={async () => {
+            setTranslating(true);
+            setTranslationStatus(null);
+            try {
+              const response = await fetch("/api/translation/document", {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ document_id: documentId, target_language: targetLanguage }),
+              });
+              const data = await response.json();
+              if (!response.ok) throw new Error(data.error?.message ?? "Translation failed");
+              setTranslationStatus(`Translated via ${data.provider}.`);
+              window.setTimeout(() => { window.location.href = `/documents/${data.document.id}`; }, 600);
+            } catch (reason) {
+              setTranslationStatus(reason instanceof Error ? reason.message : "Translation failed");
+            } finally {
+              setTranslating(false);
+            }
+          }}
+          className="h-[30px] rounded-6 border border-line bg-white px-10 text-[12px] font-medium text-ink hover:bg-fill disabled:opacity-50"
+        >
+          {translating ? "Translating…" : "Translate document"}
+        </button>
+        {translationStatus && <span role="status" className="text-[12px] text-meta">{translationStatus}</span>}
+      </div>
+
       <div className="mt-16 flex flex-wrap items-center gap-8">
         <label htmlFor="document-export-format" className="text-[12px] text-meta">Export format</label>
         <select
@@ -136,10 +194,10 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ docum
             </thead>
             <tbody>
               {versions.map((v) => (
-                <tr key={v.id} className="hover:bg-[#FCFCFB]">
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] tabular-nums">{v.version}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2 tabular-nums">{v.pageCount ?? "—"}</td>
-                  <td className="px-16 py-[10px] border-b border-[#F4F3F1] text-[12.5px] text-ink2">{new Date(v.createdAt).toLocaleString()}</td>
+                <tr key={v.id} className="hover:bg-hover-ghost-bg">
+                  <td className="px-16 py-[10px] border-b border-line text-[12.5px] tabular-nums">{v.version}</td>
+                  <td className="px-16 py-[10px] border-b border-line text-[12.5px] text-ink2 tabular-nums">{v.pageCount ?? "—"}</td>
+                  <td className="px-16 py-[10px] border-b border-line text-[12.5px] text-ink2">{new Date(v.createdAt).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>

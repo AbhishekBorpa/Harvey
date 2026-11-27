@@ -10,6 +10,7 @@ import {
   updateReviewTableSchema,
   exportReviewTableSchema,
   verifyReviewTableCellSchema,
+  bulkReviewTableCellSchema,
 } from "./review-tables.schemas";
 import crypto from "node:crypto";
 import { can, filter } from "@harvey/permissions";
@@ -623,6 +624,107 @@ export const reviewTablesRoutes: FastifyPluginAsync<ReviewTablesRoutesOptions> =
     ));
     if (!extraction) throw new AppError(ErrorCode.NOT_FOUND, "Extraction not found", 404, traceId);
     return reply.send({ extraction, trace_id: traceId });
+  });
+
+  // PATCH /review-tables/:id/cells/bulk — verify, flag, lock/unlock many cells in one action
+  fastify.patch<{ Params: { id: string } }>("/:id/cells/bulk", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+    const body = bulkReviewTableCellSchema.parse(request.body);
+
+    const [table] = await db.select().from(reviewTable).where(and(
+      eq(reviewTable.id, id),
+      eq(reviewTable.workspaceId, session.workspaceId),
+    ));
+    if (!table) throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
+    if (table.matterId) {
+      const allowed = await can({
+        db,
+        logger,
+        user: { id: session.userId, workspaceId: session.workspaceId },
+        action: "write",
+        resource: { type: "matter", id: table.matterId, workspaceId: session.workspaceId },
+      });
+      if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
+    } else if (table.createdBy !== session.userId && session.role !== "owner" && session.role !== "admin") {
+      throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
+    }
+
+    const existingRows = Array.isArray(table.rows) ? (table.rows as Array<Record<string, unknown>>) : [];
+    const rowByDoc = new Map(existingRows.map((r, i) => [r["documentId"], i]));
+    const requestedKeys = new Set(body.cells.map((c) => `${c.documentId}::${c.column}`));
+    if (requestedKeys.size !== body.cells.length) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, "Duplicate cells in bulk request", 400, traceId);
+    }
+    for (const cell of body.cells) {
+      const rowIndex = rowByDoc.get(cell.documentId);
+      if (rowIndex === undefined || !existingRows[rowIndex]?.[cell.column]) {
+        throw new AppError(ErrorCode.NOT_FOUND, "One or more selected cells were not found", 404, traceId);
+      }
+    }
+
+    const nextRows = existingRows.map((row) => ({ ...row }));
+    const applied: Array<{ documentId: string; column: string }> = [];
+    for (const cell of body.cells) {
+      const rowIndex = rowByDoc.get(cell.documentId)!;
+      const row = nextRows[rowIndex]!;
+      const rawCell = row[cell.column];
+      const currentCell: Record<string, unknown> =
+        rawCell && typeof rawCell === "object" && !Array.isArray(rawCell)
+          ? { ...(rawCell as Record<string, unknown>) }
+          : { value: rawCell ?? null, status: "supported", citations: [], verificationStatus: "unverified", locked: false };
+
+      const nextVerificationStatus = body.verificationStatus ?? (currentCell["verificationStatus"] as string | undefined) ?? "unverified";
+      const nextLocked = body.locked ?? (currentCell["locked"] as boolean | undefined) ?? false;
+      if (currentCell["locked"] === true && body.locked !== false && body.verificationStatus !== undefined) {
+        continue; // locked cells are unchanged by a bulk verification action
+      }
+      row[cell.column] = {
+        ...currentCell,
+        verificationStatus: nextVerificationStatus,
+        locked: nextLocked,
+        ...(nextVerificationStatus === "verified"
+          ? { verifiedBy: session.userId, verifiedAt: new Date().toISOString() }
+          : {}),
+      };
+      applied.push({ documentId: cell.documentId, column: cell.column });
+    }
+
+    if (applied.length === 0) {
+      return reply.send({ table, applied: 0, message: "No cells changed (selected cells may be locked)", trace_id: traceId });
+    }
+
+    const updated = await db.transaction(async (tx) => {
+      const [changed] = await tx.update(reviewTable).set({
+        rows: nextRows,
+        version: sql`${reviewTable.version} + 1`,
+        updatedAt: new Date(),
+      }).where(and(eq(reviewTable.id, id), eq(reviewTable.workspaceId, session.workspaceId))).returning();
+      await tx.insert(reviewTableChange).values({
+        workspaceId: session.workspaceId,
+        tableId: id,
+        actorId: session.userId,
+        kind: "cells_bulk_update",
+        payload: { cells: applied, verificationStatus: body.verificationStatus ?? null, locked: body.locked ?? null, traceId, version: changed.version },
+      });
+      await audit({
+        db: tx,
+        logger,
+        event: {
+          workspaceId: session.workspaceId,
+          actorId: session.userId,
+          action: AuditAction.REVIEW_TABLE_UPDATED,
+          resourceType: "review_table",
+          resourceId: id,
+          traceId,
+          payload: { kind: "cells_bulk_update", cell_count: applied.length, verification_status: body.verificationStatus ?? null, locked: body.locked ?? null, version: changed.version },
+        },
+      });
+      return changed;
+    });
+
+    return reply.send({ table: updated, applied: applied.length, trace_id: traceId });
   });
 
   // PATCH /review-tables/:id/cells — verify, flag, lock/unlock, or override a single cell

@@ -6,8 +6,11 @@ import {
   sharedSpaceMember,
   sharedSpaceResource,
   sharedSpaceApproval,
+  sharedSpaceTemplate,
   document,
   matter,
+  thread,
+  reviewTable,
   user,
   workspace,
 } from "@harvey/db";
@@ -24,6 +27,8 @@ import {
   shareSpaceResourceSchema,
   decideSpaceApprovalSchema,
   revokeSpaceResourceSchema,
+  createSpaceTemplateSchema,
+  instantiateSpaceTemplateSchema,
   type UpdateSpaceInput,
 } from "./spaces.schemas";
 import crypto from "node:crypto";
@@ -546,10 +551,33 @@ export const spacesRoutes: FastifyPluginAsync<SpacesRoutesOptions> = async (fast
       resourceMatterId = sourceDocument.matterId;
       const allowed = await can({ db, logger, user: { id: session.userId, workspaceId: session.workspaceId }, action: "manage", resource: { type: "matter", id: resourceMatterId, workspaceId: session.workspaceId } });
       if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Document not found", 404, traceId);
+    } else if (body.resourceType === "thread") {
+      // Threads are private to their owner until shared into a Space.
+      const [sourceThread] = await db.select().from(thread).where(and(
+        eq(thread.id, body.resourceId),
+        eq(thread.workspaceId, session.workspaceId),
+        eq(thread.userId, session.userId),
+      ));
+      if (!sourceThread) throw new AppError(ErrorCode.NOT_FOUND, "Thread not found", 404, traceId);
+      resourceMatterId = sourceThread.matterId ?? undefined;
+      await db.update(thread).set({ visibility: "shared", updatedAt: new Date() }).where(eq(thread.id, body.resourceId));
+    } else if (body.resourceType === "review_table") {
+      const [sourceTable] = await db.select().from(reviewTable).where(and(
+        eq(reviewTable.id, body.resourceId),
+        eq(reviewTable.workspaceId, session.workspaceId),
+      ));
+      if (!sourceTable) throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
+      resourceMatterId = sourceTable.matterId ?? undefined;
+      const allowed = await can({ db, logger, user: { id: session.userId, workspaceId: session.workspaceId }, action: "write", resource: { type: "matter", id: body.resourceId, workspaceId: session.workspaceId } });
+      if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
     }
 
-    if (!resourceMatterId) throw new AppError(ErrorCode.NOT_FOUND, "Resource not found", 404, traceId);
-    if (space.matterId && space.matterId !== resourceMatterId) {
+    // Personal resources (thread/table with no matter) can be shared without a
+    // matter association; matter-bound resources still need a matter.
+    if (!resourceMatterId && (body.resourceType === "matter" || body.resourceType === "document")) {
+      throw new AppError(ErrorCode.NOT_FOUND, "Resource not found", 404, traceId);
+    }
+    if (space.matterId && resourceMatterId && space.matterId !== resourceMatterId) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, "The resource must belong to this Space's matter", 400, traceId);
     }
 
@@ -779,6 +807,204 @@ export const spacesRoutes: FastifyPluginAsync<SpacesRoutesOptions> = async (fast
           payload: { space_id: space.id, principal_user_id: member.principalUserId },
         },
       });
+    });
+    return reply.send({ ok: true, trace_id: traceId });
+  });
+
+  // ---- Space Templates (Harvey II: save a Space setup and reuse it) ----
+
+  // GET /spaces/templates — list templates visible to the caller
+  fastify.get("/templates", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const rows = await db.select().from(sharedSpaceTemplate).where(and(
+      eq(sharedSpaceTemplate.workspaceId, session.workspaceId),
+    )).orderBy(asc(sharedSpaceTemplate.createdAt));
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "space_template.listed",
+        resourceType: "space_template",
+        traceId,
+        payload: { count: rows.length },
+      },
+    });
+    return reply.send({ templates: rows, trace_id: traceId });
+  });
+
+  // POST /spaces/templates — create a template (optionally from an existing Space)
+  fastify.post("/templates", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    if (session.role === "guest") {
+      throw new AppError(ErrorCode.FORBIDDEN, "Guests cannot create Space templates", 403, traceId);
+    }
+    const body = createSpaceTemplateSchema.parse(request.body);
+
+    let config: Record<string, unknown> = body.config ?? {};
+    if (body.sourceSpaceId) {
+      const source = await requireSpaceMember(request, body.sourceSpaceId);
+      if (!source.canManage) {
+        throw new AppError(ErrorCode.FORBIDDEN, "Only Space managers can save this Space as a template", 403, traceId);
+      }
+      const [memberRoles, resourceTypes] = await Promise.all([
+        db.select({ role: sharedSpaceMember.role, level: sharedSpaceMember.level }).from(sharedSpaceMember).where(and(
+          eq(sharedSpaceMember.spaceId, source.space.id),
+          eq(sharedSpaceMember.workspaceId, session.workspaceId),
+          eq(sharedSpaceMember.status, "active"),
+        )),
+        db.select({ resourceType: sharedSpaceResource.resourceType, level: sharedSpaceResource.level }).from(sharedSpaceResource).where(and(
+          eq(sharedSpaceResource.spaceId, source.space.id),
+          eq(sharedSpaceResource.workspaceId, session.workspaceId),
+          eq(sharedSpaceResource.status, "approved"),
+        )),
+      ]);
+      config = {
+        memberRoles: memberRoles.map((m) => ({ role: m.role, level: m.level })),
+        resourceTypes: resourceTypes.map((r) => ({ resourceType: r.resourceType, level: r.level })),
+      };
+    }
+
+    const [template] = await db.insert(sharedSpaceTemplate).values({
+      workspaceId: session.workspaceId,
+      name: body.name,
+      description: body.description,
+      kind: body.kind,
+      config,
+      createdBy: session.userId,
+    }).returning();
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "space_template.created",
+        resourceType: "space_template",
+        resourceId: template.id,
+        traceId,
+        payload: { name: template.name, kind: template.kind, from_space: body.sourceSpaceId ?? null },
+      },
+    });
+    return reply.status(201).send({ template, trace_id: traceId });
+  });
+
+  // GET /spaces/templates/:id
+  fastify.get<{ Params: { id: string } }>("/templates/:id", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+    const [template] = await db.select().from(sharedSpaceTemplate).where(and(
+      eq(sharedSpaceTemplate.id, id),
+      eq(sharedSpaceTemplate.workspaceId, session.workspaceId),
+    ));
+    if (!template) throw new AppError(ErrorCode.NOT_FOUND, "Template not found", 404, traceId);
+    return reply.send({ template, trace_id: traceId });
+  });
+
+  // POST /spaces/templates/:id/instantiate — create a new Space pre-configured from the template
+  fastify.post<{ Params: { id: string } }>("/templates/:id/instantiate", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    if (session.role === "guest") {
+      throw new AppError(ErrorCode.FORBIDDEN, "Guests cannot instantiate Spaces from templates", 403, traceId);
+    }
+    const id = z.string().uuid().parse(request.params.id);
+    const body = instantiateSpaceTemplateSchema.parse(request.body);
+    const [template] = await db.select().from(sharedSpaceTemplate).where(and(
+      eq(sharedSpaceTemplate.id, id),
+      eq(sharedSpaceTemplate.workspaceId, session.workspaceId),
+    ));
+    if (!template) throw new AppError(ErrorCode.NOT_FOUND, "Template not found", 404, traceId);
+
+    if (body.matterId) {
+      const allowed = await can({ db, logger, user: { id: session.userId, workspaceId: session.workspaceId }, action: "manage", resource: { type: "matter", id: body.matterId, workspaceId: session.workspaceId } });
+      if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Matter not found", 404, traceId);
+    }
+
+    const config = template.config as { memberRoles?: Array<{ role: string; level: string }>; resourceTypes?: Array<{ resourceType: string; level: string }> };
+    const space = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(sharedSpace).values({
+        workspaceId: session.workspaceId,
+        matterId: body.matterId,
+        name: body.name,
+        kind: template.kind,
+        ownerUserId: session.userId,
+      }).returning();
+      await tx.insert(sharedSpaceMember).values({
+        spaceId: created.id,
+        workspaceId: session.workspaceId,
+        principalUserId: session.userId,
+        email: "owner",
+        name: "Owner",
+        role: "owner",
+        level: "manage",
+        status: "active",
+        invitedBy: session.userId,
+        acceptedAt: new Date(),
+      });
+      // Record the template's suggested collaborator roles as pending approvals for the manager to act on.
+      for (const role of config.memberRoles ?? []) {
+        if (role.role === "owner") continue;
+        await tx.insert(sharedSpaceApproval).values({
+          spaceId: created.id,
+          workspaceId: session.workspaceId,
+          action: "invite_member",
+          payload: { suggestedRole: role.role, suggestedLevel: role.level },
+          status: "pending",
+          requestedBy: session.userId,
+        });
+      }
+      await audit({
+        db: tx,
+        logger,
+        event: {
+          workspaceId: session.workspaceId,
+          actorId: session.userId,
+          action: "space_template.instantiated",
+          resourceType: "space",
+          resourceId: created.id,
+          traceId,
+          payload: { template_id: template.id, template_name: template.name, name: body.name, matter_id: body.matterId ?? null },
+        },
+      });
+      return created;
+    });
+    return reply.status(201).send({ space, templateId: template.id, trace_id: traceId });
+  });
+
+  // DELETE /spaces/templates/:id
+  fastify.delete<{ Params: { id: string } }>("/templates/:id", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const id = z.string().uuid().parse(request.params.id);
+    const [template] = await db.select().from(sharedSpaceTemplate).where(and(
+      eq(sharedSpaceTemplate.id, id),
+      eq(sharedSpaceTemplate.workspaceId, session.workspaceId),
+    ));
+    if (!template) throw new AppError(ErrorCode.NOT_FOUND, "Template not found", 404, traceId);
+    if (template.createdBy !== session.userId && session.role !== "owner" && session.role !== "admin") {
+      throw new AppError(ErrorCode.NOT_FOUND, "Template not found", 404, traceId);
+    }
+    await db.delete(sharedSpaceTemplate).where(and(
+      eq(sharedSpaceTemplate.id, id),
+      eq(sharedSpaceTemplate.workspaceId, session.workspaceId),
+    ));
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "space_template.deleted",
+        resourceType: "space_template",
+        resourceId: id,
+        traceId,
+        payload: { name: template.name },
+      },
     });
     return reply.send({ ok: true, trace_id: traceId });
   });

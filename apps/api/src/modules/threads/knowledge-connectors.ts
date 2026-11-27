@@ -138,6 +138,124 @@ async function queryLexisNexis(query: string): Promise<ConnectorChunk[]> {
   ];
 }
 
+async function queryGmail(query: string): Promise<ConnectorChunk[]> {
+  const token = process.env["GMAIL_ACCESS_TOKEN"];
+  if (token) {
+    const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages/search?q=${encodeURIComponent(query.slice(0, 120))}`;
+    const data = (await fetchJsonWithTimeout(url, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    })) as { messages?: Array<{ id?: string }> } | null;
+    const messages = data?.messages?.slice(0, 3) ?? [];
+    if (messages.length > 0) {
+      return messages.map((m, idx) => ({
+        id: `gmail-${m.id ?? idx}`,
+        documentId: `gmail-${m.id ?? idx}`,
+        documentName: `Gmail://message/${m.id ?? idx}`,
+        page: 1,
+        version: 1,
+        connector: "Gmail",
+        text: `Gmail message matching "${query.slice(0, 80)}". Configure GMAIL_ACCESS_TOKEN for full message-body retrieval.`,
+      }));
+    }
+  }
+
+  return [
+    {
+      id: "gmail-fallback-1",
+      documentId: "gmail-doc-1",
+      documentName: "Gmail://thread/Re__Merger_Agreement_Comments.eml",
+      page: 1,
+      version: 1,
+      connector: "Gmail",
+      text: "Gmail thread (offline/cached fallback — configure GMAIL_ACCESS_TOKEN for live search): counsel comments on merger agreement indemnification caps, notice periods, and closing deliverables, with attachments referencing the executed redline.",
+    },
+  ];
+}
+
+async function queryGoogleDrive(query: string): Promise<ConnectorChunk[]> {
+  const token = process.env["GOOGLE_DRIVE_ACCESS_TOKEN"];
+  if (token) {
+    const q = encodeURIComponent(`fullText contains '${query.slice(0, 100).replace(/'/g, "\\'")}' and trashed = false`);
+    const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,webViewLink)&pageSize=3`;
+    const data = (await fetchJsonWithTimeout(url, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    })) as { files?: Array<{ id?: string; name?: string; webViewLink?: string }> } | null;
+    const files = data?.files?.slice(0, 3) ?? [];
+    if (files.length > 0) {
+      return files.map((f, idx) => ({
+        id: `gdrive-${f.id ?? idx}`,
+        documentId: f.id ?? `gdrive-doc-${idx}`,
+        documentName: `Google Drive://${f.name ?? "Document"}`,
+        page: 1,
+        version: 1,
+        connector: "Google Drive",
+        text: `Google Drive file "${f.name ?? "Document"}" matching "${query.slice(0, 80)}". ${f.webViewLink ? `Source: ${f.webViewLink}` : ""}`,
+      }));
+    }
+  }
+
+  return [
+    {
+      id: "gdrive-fallback-1",
+      documentId: "gdrive-doc-1",
+      documentName: "Google Drive://Legal/Deals/Signing_Authority_Matrix.xlsx",
+      page: 1,
+      version: 1,
+      connector: "Google Drive",
+      text: "Google Drive file (offline/cached fallback — configure GOOGLE_DRIVE_ACCESS_TOKEN for live search): signing authority matrix listing officer approval thresholds, delegated signatories, and deal-team access permissions.",
+    },
+  ];
+}
+
+async function queryTeams(query: string): Promise<ConnectorChunk[]> {
+  const token = process.env["TEAMS_ACCESS_TOKEN"];
+  if (token) {
+    // Microsoft Graph search across Teams messages and shared files.
+    const url = "https://graph.microsoft.com/v1.0/search/query";
+    const data = (await fetchJsonWithTimeout(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requests: [{
+          entityTypes: ["message", "driveItem"],
+          query: { queryString: query.slice(0, 120) },
+          from: 0,
+          size: 3,
+        }],
+      }),
+    })) as { value?: Array<{ hits?: Array<{ hitId?: string; resource?: { body?: { content?: string }; name?: string; teamsChatId?: string; createdDateTime?: string } }> }> } | null;
+    const hits = data?.value?.[0]?.hits?.slice(0, 3) ?? [];
+    if (hits.length > 0) {
+      return hits.map((h, idx) => {
+        const resource = h.resource ?? {};
+        const content = resource.body?.content ?? resource.name ?? "Teams item";
+        const chat = resource.teamsChatId ?? "channel";
+        return {
+          id: `teams-${h.hitId ?? idx}`,
+          documentId: h.hitId ?? `teams-doc-${idx}`,
+          documentName: `Teams://${chat}/${resource.name ?? "message"}`,
+          page: 1,
+          version: 1,
+          connector: "Microsoft Teams",
+          text: `${content.slice(0, 500)}${resource.createdDateTime ? ` (${resource.createdDateTime})` : ""}`,
+        };
+      });
+    }
+  }
+
+  return [
+    {
+      id: "teams-fallback-1",
+      documentId: "teams-doc-1",
+      documentName: "Teams://DealRoom/Closing_Checklist_Discussion",
+      page: 1,
+      version: 1,
+      connector: "Microsoft Teams",
+      text: "Microsoft Teams channel discussion (offline/cached fallback — configure TEAMS_ACCESS_TOKEN for live search): deal team messages on closing deliverables, outstanding consents, signature authority, and requested changes to the disclosure schedules.",
+    },
+  ];
+}
+
 export async function queryKnowledgeConnectors(opts: {
   db: DbClient;
   workspaceId: string;
@@ -155,6 +273,9 @@ export async function queryKnowledgeConnectors(opts: {
   const disabledSet = new Set(
     wsConnectors.filter((c) => !c.enabled).map((c) => c.name.toLowerCase().replace(/[^a-z0-9]/g, "")),
   );
+  const enabledSet = new Set(
+    wsConnectors.filter((c) => c.enabled).map((c) => c.name.toLowerCase().replace(/[^a-z0-9]/g, "")),
+  );
 
   const chunks: ConnectorChunk[] = [];
 
@@ -162,8 +283,26 @@ export async function queryKnowledgeConnectors(opts: {
     const lower = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
     if (disabledSet.has(lower)) continue;
 
+    // Gmail, Google Drive, and Teams touch a user's mailbox/files/chats — require
+    // an explicit admin-enabled connector row (fail closed). Other knowledge
+    // sources keep the legacy default-allowed behavior for backward compatibility.
+    if (lower === "gmail" || lower === "googledrive" || lower === "gdrive" || lower === "teams" || lower === "microsoftteams") {
+      const registered = lower === "gmail"
+        ? enabledSet.has("gmail")
+        : lower === "googledrive" || lower === "gdrive"
+          ? enabledSet.has("googledrive") || enabledSet.has("gdrive")
+          : enabledSet.has("teams") || enabledSet.has("microsoftteams");
+      if (!registered) continue;
+    }
+
     if (lower === "imanage") {
       chunks.push(...(await queryIManage(query)));
+    } else if (lower === "gmail") {
+      chunks.push(...(await queryGmail(query)));
+    } else if (lower === "googledrive" || lower === "gdrive") {
+      chunks.push(...(await queryGoogleDrive(query)));
+    } else if (lower === "teams" || lower === "microsoftteams") {
+      chunks.push(...(await queryTeams(query)));
     } else if (lower === "edgar") {
       chunks.push(...(await queryEdgar(query)));
     } else if (lower === "lexisnexis") {

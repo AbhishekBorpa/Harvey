@@ -114,20 +114,13 @@ export async function search(opts: SearchOptions): Promise<RetrievedChunk[]> {
   `);
 
   const rows = Array.isArray(res) ? res : (res?.rows ?? []);
-  const keywordByChunk = new Map<string, number>();
-  for (const row of rows) {
-    keywordByChunk.set(String(row.chunk_id), Number(row.score ?? 0));
-  }
-
-  const embeddedChunks = await db.select({
-    id: chunk.id,
-    documentId: chunk.documentId,
-    page: chunk.page,
-    ord: chunk.ord,
-    text: chunk.text,
-    version: chunk.version,
-    embeddingRef: chunk.embeddingRef,
-  }).from(chunk).where(inArray(chunk.documentId, docIds));
+  const keywordRankByChunk = new Map<string, number>();
+  const keywordScoreByChunk = new Map<string, number>();
+  rows.forEach((row: { chunk_id: string; score?: number }, idx: number) => {
+    const chunkId = String(row.chunk_id);
+    keywordRankByChunk.set(chunkId, idx + 1);
+    keywordScoreByChunk.set(chunkId, Number(row.score ?? 0));
+  });
 
   let queryEmbedding: number[] | null = null;
   try {
@@ -136,7 +129,8 @@ export async function search(opts: SearchOptions): Promise<RetrievedChunk[]> {
     logger.warn({ err: error, workspaceId: user.workspaceId }, "retrieval: query embedding unavailable; using keyword search");
   }
 
-  const vectorByChunk = new Map<string, number>();
+  const vectorRankByChunk = new Map<string, number>();
+  const vectorScoreByChunk = new Map<string, number>();
   if (queryEmbedding) {
     try {
       const queryVector = `[${queryEmbedding.join(",")}]`;
@@ -150,28 +144,41 @@ export async function search(opts: SearchOptions): Promise<RetrievedChunk[]> {
         LIMIT ${limit * 2}
       `);
       const vectorRows = Array.isArray(vectorResult) ? vectorResult : (vectorResult?.rows ?? []);
-      for (const row of vectorRows) {
-        vectorByChunk.set(String(row.chunk_id), Number(row.score ?? 0));
-      }
+      vectorRows.forEach((row: { chunk_id: string; score?: number }, idx: number) => {
+        const chunkId = String(row.chunk_id);
+        vectorRankByChunk.set(chunkId, idx + 1);
+        vectorScoreByChunk.set(chunkId, Number(row.score ?? 0));
+      });
     } catch (error) {
       logger.warn({ err: error, workspaceId: user.workspaceId }, "retrieval: pgvector query unavailable; using keyword search");
     }
   }
 
-  const candidates = new Map<string, (typeof embeddedChunks)[number]>();
-  for (const row of embeddedChunks) {
-    if (keywordByChunk.has(row.id) || vectorByChunk.has(row.id)) {
-      candidates.set(row.id, row);
-    }
-  }
+  const matchedIds = [...new Set([...keywordRankByChunk.keys(), ...vectorRankByChunk.keys()])];
+  if (matchedIds.length === 0) return [];
 
+  const candidateChunks = await db.select({
+    id: chunk.id,
+    documentId: chunk.documentId,
+    page: chunk.page,
+    ord: chunk.ord,
+    text: chunk.text,
+    version: chunk.version,
+    embeddingRef: chunk.embeddingRef,
+  }).from(chunk).where(inArray(chunk.id, matchedIds));
+
+  // Reciprocal Rank Fusion (RRF, k=60) + raw score tie-breaker so keyword and
+  // vector results combine cleanly without scale mismatch.
+  const RRF_K = 60;
   const result: RetrievedChunk[] = [];
-  for (const row of candidates.values()) {
-    const keywordScore = keywordByChunk.get(row.id) ?? 0;
-    const vectorScore = vectorByChunk.get(row.id) ?? 0;
-    const score = queryEmbedding
-      ? (keywordScore > 0 ? 0.4 * keywordScore : 0) + 0.6 * vectorScore
-      : keywordScore;
+  for (const row of candidateChunks) {
+    const kwRank = keywordRankByChunk.get(row.id);
+    const vecRank = vectorRankByChunk.get(row.id);
+    const rrfScore =
+      (kwRank !== undefined ? 1 / (RRF_K + kwRank) : 0) +
+      (vecRank !== undefined ? 1 / (RRF_K + vecRank) : 0);
+    const rawTieBreaker = 0.4 * (keywordScoreByChunk.get(row.id) ?? 0) + 0.6 * (vectorScoreByChunk.get(row.id) ?? 0);
+    const score = rrfScore * 10 + rawTieBreaker * 0.1;
     result.push({
       chunkId: row.id,
       documentId: row.documentId,

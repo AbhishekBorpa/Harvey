@@ -433,7 +433,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ workf
                   ))
                 )}
               </select>
-              <span className="absolute right-11 top-[13px] w-[6px] h-[6px] border-r-[1.5px] border-b-[1.5px] border-[#8B8985] rotate-45 pointer-events-none" />
+              <span className="absolute right-11 top-[13px] w-[6px] h-[6px] border-r-[1.5px] border-b-[1.5px] border-meta rotate-45 pointer-events-none" />
             </div>
 
             <p className="lbl m-0 mb-6 text-[11px] font-medium text-ink2">Documents</p>

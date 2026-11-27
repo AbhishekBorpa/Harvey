@@ -6,6 +6,7 @@ import { chunk, document, documentVersion, matter } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { can } from "@harvey/permissions";
 import { audit } from "@harvey/audit";
+import { getProvider } from "@harvey/models";
 import { AppError, ErrorCode, logger } from "@harvey/shared";
 
 function requireSession(request: FastifyRequest) {
@@ -71,6 +72,105 @@ function extractRisksAndDeadlines(text: string): string[] {
   return flags;
 }
 
+export async function summarizeEmailWithAi(opts: {
+  subject: string;
+  sender: string;
+  body: string;
+  matterContext: { name: string; client: string; documentCount: number; topDocuments: string[] } | null;
+}): Promise<{
+  summary: string;
+  actionItems: string[];
+  risksAndDeadlines: string[];
+  suggestedReply: string;
+  mode: "llm" | "heuristic";
+}> {
+  const fallbackActionItems = extractActionItems(opts.body);
+  const fallbackRisks = extractRisksAndDeadlines(opts.body);
+  const firstSentences = opts.body
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(" ");
+
+  const fallbackSummary = opts.matterContext
+    ? `Thread "${opts.subject}" from ${opts.sender} regarding ${opts.matterContext.name} (${opts.matterContext.client}). ${firstSentences}`
+    : `Thread "${opts.subject}" from ${opts.sender}. ${firstSentences}`;
+
+  const fallbackReply = [
+    `Hi ${opts.sender.split(/[\s<@]/)[0] || "there"},`,
+    "",
+    `Thank you for your note regarding "${opts.subject}".`,
+    opts.matterContext
+      ? `We are reviewing the points raised against ${opts.matterContext.name} (${opts.matterContext.documentCount} matter file(s) checked)${fallbackActionItems[0] ? ` — specifically: ${fallbackActionItems[0]}` : ""}.`
+      : `We have noted the action items${fallbackActionItems[0] ? ` (${fallbackActionItems[0]})` : ""} and will revert with our markup shortly.`,
+    "",
+    "Best regards,",
+  ].join("\n");
+
+  try {
+    const provider = getProvider();
+    if (provider.name === "stub") {
+      return {
+        summary: fallbackSummary,
+        actionItems: fallbackActionItems,
+        risksAndDeadlines: fallbackRisks,
+        suggestedReply: fallbackReply,
+        mode: "heuristic",
+      };
+    }
+
+    const matterNote = opts.matterContext
+      ? `Matter: ${opts.matterContext.name} (${opts.matterContext.client}), recent files: ${opts.matterContext.topDocuments.join(", ") || "none"}.`
+      : "No matter linked.";
+
+    const completion = await provider.complete({
+      model: "default",
+      maxTokens: 800,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are Harvey for Outlook, an enterprise legal AI assistant. Return strict JSON with keys: summary (string), actionItems (string[]), risksAndDeadlines (string[]), suggestedReply (string). Ground every point strictly in the email and matter metadata.",
+        },
+        {
+          role: "user",
+          content: `Subject: ${opts.subject}\nFrom: ${opts.sender}\n${matterNote}\n\nEmail:\n${opts.body.slice(0, 12000)}`,
+        },
+      ],
+    });
+
+    const jsonMatch = completion.text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]) as {
+        summary?: string;
+        actionItems?: string[];
+        risksAndDeadlines?: string[];
+        suggestedReply?: string;
+      };
+      if (parsed.summary) {
+        return {
+          summary: parsed.summary,
+          actionItems: Array.isArray(parsed.actionItems) ? parsed.actionItems : fallbackActionItems,
+          risksAndDeadlines: Array.isArray(parsed.risksAndDeadlines) ? parsed.risksAndDeadlines : fallbackRisks,
+          suggestedReply: parsed.suggestedReply || fallbackReply,
+          mode: "llm",
+        };
+      }
+    }
+  } catch (err) {
+    logger.warn({ err }, "outlook.summarize: LLM summarization failed; using heuristic fallback");
+  }
+
+  return {
+    summary: fallbackSummary,
+    actionItems: fallbackActionItems,
+    risksAndDeadlines: fallbackRisks,
+    suggestedReply: fallbackReply,
+    mode: "heuristic",
+  };
+}
+
 export const outlookRoutes: FastifyPluginAsync<OutlookRoutesOptions> = async (fastify, opts) => {
   const { db } = opts;
 
@@ -115,29 +215,12 @@ export const outlookRoutes: FastifyPluginAsync<OutlookRoutesOptions> = async (fa
       };
     }
 
-    const actionItems = extractActionItems(body.body);
-    const risksAndDeadlines = extractRisksAndDeadlines(body.body);
-    const firstSentences = body.body
-      .split(/(?<=[.!?])\s+|\n+/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, 2)
-      .join(" ");
-
-    const summary = matterContext
-      ? `Thread "${body.subject}" from ${body.sender} regarding ${matterContext.name} (${matterContext.client}). ${firstSentences}`
-      : `Thread "${body.subject}" from ${body.sender}. ${firstSentences}`;
-
-    const suggestedReply = [
-      `Hi ${body.sender.split(/[\s<@]/)[0] || "there"},`,
-      "",
-      `Thank you for your note regarding "${body.subject}".`,
-      matterContext
-        ? `We are reviewing the points raised against ${matterContext.name} (${matterContext.documentCount} matter file(s) checked)${actionItems[0] ? ` — specifically: ${actionItems[0]}` : ""}.`
-        : `We have noted the action items${actionItems[0] ? ` (${actionItems[0]})` : ""} and will revert with our markup shortly.`,
-      "",
-      "Best regards,",
-    ].join("\n");
+    const { summary, actionItems, risksAndDeadlines, suggestedReply } = await summarizeEmailWithAi({
+      subject: body.subject,
+      sender: body.sender,
+      body: body.body,
+      matterContext,
+    });
 
     await audit({
       db,

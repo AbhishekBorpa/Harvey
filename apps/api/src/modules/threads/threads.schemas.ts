@@ -6,7 +6,10 @@ export const createThreadSchema = z.object({
 });
 
 export const updateThreadSchema = z.object({
-  title: z.string().min(1).max(200),
+  title: z.string().min(1).max(200).optional(),
+  visibility: z.enum(["private", "shared"]).optional(),
+}).refine((data) => data.title !== undefined || data.visibility !== undefined, {
+  message: "At least one of title or visibility must be provided",
 });
 
 export const createMessageSchema = z.object({

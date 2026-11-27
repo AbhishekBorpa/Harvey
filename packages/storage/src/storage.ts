@@ -36,12 +36,16 @@ export class LocalStorage implements Storage {
   private readonly rootDir: string;
 
   constructor(opts: LocalStorageOptions) {
-    this.rootDir = opts.rootDir;
+    this.rootDir = path.resolve(opts.rootDir);
     fs.mkdirSync(this.rootDir, { recursive: true });
   }
 
   private fullPath(key: string): string {
-    return path.join(this.rootDir, key);
+    const resolved = path.resolve(this.rootDir, key);
+    if (resolved !== this.rootDir && !resolved.startsWith(`${this.rootDir}${path.sep}`)) {
+      throw new Error(`storage: invalid key outside root directory: ${key}`);
+    }
+    return resolved;
   }
 
   async put(key: string, data: Buffer | Uint8Array, contentType?: string): Promise<string> {
@@ -184,6 +188,13 @@ export function createStorage(opts?: {
       region: opts?.s3Region ?? process.env["S3_REGION"] ?? "us-east-1",
       forcePathStyle: opts?.s3ForcePathStyle ?? process.env["S3_FORCE_PATH_STYLE"] === "true",
     });
+  }
+  if (process.env["NODE_ENV"] === "production") {
+    throw new Error(
+      "S3_BUCKET (or S3_ENDPOINT) is required in production for durable document storage. " +
+        "Set S3_BUCKET plus S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, and S3_REGION. " +
+        "Local filesystem storage is single-instance only and not safe for production deployments.",
+    );
   }
   return new LocalStorage({
     rootDir: opts?.localRoot ?? process.env["UPLOAD_DIR"] ?? "./uploads",

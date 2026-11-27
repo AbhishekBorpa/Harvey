@@ -83,12 +83,12 @@ export default function WorkflowBuilderPage() {
                 className={`step flex items-center gap-10 w-full h-[32px] px-10 rounded-6 font-sans text-[12.5px] whitespace-nowrap hover:bg-fill transition-colors duration-120 ${
                   active
                     ? "bg-fill font-medium text-ink"
-                    : done ? "bg-green-pill-bg text-green" : disabled ? "text-[#ADABA5]" : "text-ink2"
+                    : done ? "bg-green-pill-bg text-green" : disabled ? "text-faint" : "text-ink2"
                 } ${disabled ? "cursor-not-allowed" : ""}`}
                 disabled={disabled}
               >
                 <span className={`dot w-[18px] h-[18px] shrink-0 rounded-full border border-line flex items-center justify-center text-[10px] text-faint bg-white ${
-                  active ? "bg-ink border-ink text-white" : done ? "border-green-pill-border bg-green-pill-bg text-green" : disabled ? "border-line text-[#ADABA5]" : ""
+                  active ? "bg-ink border-ink text-white" : done ? "border-green-pill-border bg-green-pill-bg text-green" : disabled ? "border-line text-faint" : ""
                 }`}>
                   {done ? "✓" : disabled ? "—" : s.num}
                 </span>

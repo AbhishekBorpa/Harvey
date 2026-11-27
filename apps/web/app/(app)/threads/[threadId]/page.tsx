@@ -427,6 +427,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
   const [matterName, setMatterName] = React.useState<string | null>(null);
   const [messages, setMessages] = React.useState<Msg[]>([]);
   const [input, setInput] = React.useState("");
+  const [activeConnectors, setActiveConnectors] = React.useState<string[]>([]);
   const [streaming, setStreaming] = React.useState(false);
   const [streamingStatus, setStreamingStatus] = React.useState<string>("Reviewing matter documents…");
   const [scopeNote, setScopeNote] = React.useState<{ readDocuments: number; documentNames: string[]; chunkCount: number } | null>(null);
@@ -793,7 +794,7 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: text }),
+        body: JSON.stringify({ content: text, connectors: activeConnectors }),
       });
     } catch {
       // Continue to stream attempt
@@ -1402,6 +1403,36 @@ export default function ChatPage({ params }: { params: Promise<{ threadId: strin
                           </div>
                         </>
                       )}
+                    </div>
+                    <div className="mt-8 pt-8 border-t border-line">
+                      <span className="text-[10.5px] font-semibold text-meta uppercase tracking-wide">Connected sources</span>
+                      <div className="mt-6 flex flex-col gap-2">
+                        {[
+                          { id: "gmail", label: "Gmail", hint: "Messages & attachments" },
+                          { id: "googledrive", label: "Google Drive", hint: "Files & docs" },
+                          { id: "teams", label: "Microsoft Teams", hint: "Channels, chats & files" },
+                          { id: "imanage", label: "iManage", hint: "Matter repository" },
+                          { id: "edgar", label: "EDGAR", hint: "SEC filings" },
+                        ].map((c) => {
+                          const on = activeConnectors.includes(c.id);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => setActiveConnectors((prev) => on ? prev.filter((x) => x !== c.id) : [...prev, c.id])}
+                              className={`w-full flex items-center justify-between p-6 rounded-6 text-left transition-colors ${on ? "bg-fill" : "hover:bg-fill"}`}
+                            >
+                              <span className="flex flex-col">
+                                <span className="text-[12px] font-medium text-ink">{c.label}</span>
+                                <span className="text-[10.5px] text-meta">{c.hint}</span>
+                              </span>
+                              <span className={`w-[13px] h-[13px] rounded-4 border flex items-center justify-center text-[9px] ${on ? "bg-ink border-ink text-white" : "border-border-active"}`}>
+                                {on ? "✓" : ""}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                     <div className="mt-8 pt-8 border-t border-line flex items-center justify-between">
                       <span className="text-[10.5px] text-meta">

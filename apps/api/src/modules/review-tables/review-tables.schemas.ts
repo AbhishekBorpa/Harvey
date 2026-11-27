@@ -25,7 +25,19 @@ export const verifyReviewTableCellSchema = z.object({
   value: z.string().nullable().optional(),
 });
 
+export const bulkReviewTableCellSchema = z.object({
+  cells: z.array(z.object({
+    documentId: z.string().uuid(),
+    column: z.string().trim().min(1),
+  })).min(1).max(500),
+  verificationStatus: z.enum(["unverified", "verified", "flagged"]).optional(),
+  locked: z.boolean().optional(),
+}).refine((data) => data.verificationStatus !== undefined || data.locked !== undefined, {
+  message: "At least one of verificationStatus or locked must be provided",
+});
+
 export type CreateReviewTableInput = z.infer<typeof createReviewTableSchema>;
 export type UpdateReviewTableInput = z.infer<typeof updateReviewTableSchema>;
 export type ExportReviewTableInput = z.infer<typeof exportReviewTableSchema>;
 export type VerifyReviewTableCellInput = z.infer<typeof verifyReviewTableCellSchema>;
+export type BulkReviewTableCellInput = z.infer<typeof bulkReviewTableCellSchema>;

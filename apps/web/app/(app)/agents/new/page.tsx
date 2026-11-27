@@ -289,7 +289,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                       key={v}
                       type="button"
                       onClick={() => setInstructions((prev) => `${prev} ${v}`)}
-                      className="chip inline-flex items-center gap-5 h-[24px] px-9 rounded-6 bg-fill text-[11.5px] text-ink2 hover:bg-[#EBE9E6]"
+                      className="chip inline-flex items-center gap-5 h-[24px] px-9 rounded-6 bg-fill text-[11.5px] text-ink2 hover:bg-hover-tb"
                     >
                       <b className="font-semibold text-ink">{v}</b>
                     </button>
@@ -312,7 +312,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                       <option>Fast</option>
                       <option>Deep reasoning</option>
                     </select>
-                    <span className="absolute right-12 top-[14px] w-[7px] h-[7px] border-r-[1.5px] border-b-[1.5px] border-[#8B8985] rotate-45 pointer-events-none" />
+                    <span className="absolute right-12 top-[14px] w-[7px] h-[7px] border-r-[1.5px] border-b-[1.5px] border-meta rotate-45 pointer-events-none" />
                   </div>
                 </div>
                 <div className="field flex-1 mb-18">
@@ -328,7 +328,7 @@ If a document cannot be read, list it under "Not reviewed" with the reason. Do n
                       <option>Review table</option>
                       <option>Email</option>
                     </select>
-                    <span className="absolute right-12 top-[14px] w-[7px] h-[7px] border-r-[1.5px] border-b-[1.5px] border-[#8B8985] rotate-45 pointer-events-none" />
+                    <span className="absolute right-12 top-[14px] w-[7px] h-[7px] border-r-[1.5px] border-b-[1.5px] border-meta rotate-45 pointer-events-none" />
                   </div>
                 </div>
               </div>

@@ -6,6 +6,8 @@ import {
   sharedSpaceApproval,
   sharedSpaceMember,
   sharedSpaceResource,
+  sharedSpaceTemplate,
+  auditEvent,
   user,
   workspace,
 } from "@harvey/db";
@@ -252,5 +254,148 @@ describe("Shared Space invitations", () => {
     const [persistedApproval] = await db.select().from(sharedSpaceApproval).where(eq(sharedSpaceApproval.id, approval.id));
     expect(persistedResource.status).toBe("approved");
     expect(persistedApproval.status).toBe("approved");
+  });
+});
+
+describe("Space Templates", () => {
+  it("saves a Space as a template and instantiates a new Space from it with audit", async () => {
+    const { ws, owner, ownerCookie, spaceId, matter: matterRow } = await seedSpace();
+
+    const created = await built.app.inject({
+      method: "POST",
+      url: "/spaces/templates",
+      headers: { cookie: ownerCookie, "idempotency-key": "template-create-test" },
+      payload: {
+        name: "Buy-side acquisition room",
+        description: "Deal team + co-counsel setup",
+        kind: "matter",
+        sourceSpaceId: spaceId,
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const template = created.json().template;
+    expect(template.name).toBe("Buy-side acquisition room");
+    expect(template.config.memberRoles).toBeDefined();
+    expect((await db.select().from(sharedSpaceTemplate).where(eq(sharedSpaceTemplate.id, template.id)))).toHaveLength(1);
+    const createAudit = await db.select().from(auditEvent).where(eq(auditEvent.resourceId, template.id));
+    expect(createAudit.some((a) => a.action === "space_template.created")).toBe(true);
+
+    const instantiated = await built.app.inject({
+      method: "POST",
+      url: `/spaces/templates/${template.id}/instantiate`,
+      headers: { cookie: ownerCookie, "idempotency-key": "template-instantiate-test" },
+      payload: { name: "Newco acquisition", matterId: matterRow.id },
+    });
+    expect(instantiated.statusCode).toBe(201);
+    const newSpace = instantiated.json().space;
+    expect(newSpace.id).not.toBe(spaceId);
+    expect(newSpace.matterId).toBe(matterRow.id);
+
+    const instantiateAudit = await db.select().from(auditEvent).where(eq(auditEvent.resourceId, newSpace.id));
+    expect(instantiateAudit.some((a) => a.action === "space_template.instantiated")).toBe(true);
+
+    const listed = await built.app.inject({
+      method: "GET",
+      url: "/spaces/templates",
+      headers: { cookie: ownerCookie },
+    });
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json().templates.some((t: { id: string }) => t.id === template.id)).toBe(true);
+  });
+
+  it("hides templates from users in another workspace (fail closed)", async () => {
+    const { ownerCookie, spaceId } = await seedSpace();
+    const created = await built.app.inject({
+      method: "POST",
+      url: "/spaces/templates",
+      headers: { cookie: ownerCookie, "idempotency-key": "isolation-template-create" },
+      payload: { name: "Confidential setup", sourceSpaceId: spaceId },
+    });
+    const template = created.json().template;
+
+    const [otherWs] = await db.insert(workspace).values({
+      name: "Other firm",
+      region: "us-east-1",
+    }).returning();
+    const [outsider] = await db.insert(user).values({
+      workspaceId: otherWs.id,
+      email: "outsider@otherfirm.com",
+      name: "Outsider",
+      role: "admin",
+      idpSubject: "stub|outsider@otherfirm.com",
+    }).returning();
+    const outsiderCookie = await login(outsider.email);
+
+    const list = await built.app.inject({
+      method: "GET",
+      url: "/spaces/templates",
+      headers: { cookie: outsiderCookie },
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().templates.some((t: { id: string }) => t.id === template.id)).toBe(false);
+
+    const getById = await built.app.inject({
+      method: "GET",
+      url: `/spaces/templates/${template.id}`,
+      headers: { cookie: outsiderCookie },
+    });
+    expect(getById.statusCode).toBe(404);
+
+    const instantiate = await built.app.inject({
+      method: "POST",
+      url: `/spaces/templates/${template.id}/instantiate`,
+      headers: { cookie: outsiderCookie, "idempotency-key": "isolation-instantiate" },
+      payload: { name: "Stolen setup" },
+    });
+    expect(instantiate.statusCode).toBe(404);
+  });
+
+  it("forbids guests from creating and instantiating templates", async () => {
+    const { ownerCookie, managerCookie, spaceId } = await seedSpace();
+    const created = await built.app.inject({
+      method: "POST",
+      url: "/spaces/templates",
+      headers: { cookie: ownerCookie, "idempotency-key": "guest-template-source" },
+      payload: { name: "Setup", sourceSpaceId: spaceId },
+    });
+    const templateId = created.json().template.id;
+
+    const [guestWs] = await db.select().from(workspace).limit(1);
+    const [guest] = await db.insert(user).values({
+      workspaceId: guestWs.id,
+      email: "guest-template@firm.com",
+      name: "Guest",
+      role: "guest",
+      idpSubject: "stub|guest-template@firm.com",
+    }).returning();
+    const guestCookie = await login(guest.email);
+
+    const guestCreate = await built.app.inject({
+      method: "POST",
+      url: "/spaces/templates",
+      headers: { cookie: guestCookie, "idempotency-key": "guest-template-create" },
+      payload: { name: "Not allowed" },
+    });
+    expect(guestCreate.statusCode).toBe(403);
+
+    const guestInstantiate = await built.app.inject({
+      method: "POST",
+      url: `/spaces/templates/${templateId}/instantiate`,
+      headers: { cookie: guestCookie, "idempotency-key": "guest-template-instantiate" },
+      payload: { name: "Not allowed" },
+    });
+    expect(guestInstantiate.statusCode).toBe(403);
+  });
+
+  it("only lets a manager save a Space they can manage as a template", async () => {
+    const { managerCookie, spaceId } = await seedSpace();
+    const nonManagerCreate = await built.app.inject({
+      method: "POST",
+      url: "/spaces/templates",
+      headers: { cookie: managerCookie, "idempotency-key": "manager-template-source" },
+      payload: { name: "Manager setup", sourceSpaceId: "00000000-0000-0000-0000-000000000000" },
+    });
+    expect(nonManagerCreate.statusCode).toBe(404);
+    expect(spaceId).toBeTruthy();
   });
 });

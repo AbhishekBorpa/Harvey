@@ -27,7 +27,7 @@ export default function ConnectorsPage() {
           </thead>
           <tbody>
             {connectors.map((c: any) => (
-              <tr key={c.id} className="h-[46px] border-b border-line last:border-b-0 hover:bg-[#FCFCFB]">
+              <tr key={c.id} className="h-[46px] border-b border-line last:border-b-0 hover:bg-hover-ghost-bg">
                 <td className="px-12 text-ink">{c.name}</td>
                 <td className="px-12 text-ink2">{c.kind}</td>
                 <td className="px-12 text-faint text-[11.5px]">{c.status}</td>

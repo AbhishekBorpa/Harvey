@@ -1,10 +1,11 @@
 import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { document, documentVersion, exportRecord, workspaceConfig } from "@harvey/db";
+import { document, documentVersion, exportRecord, workspaceConfig, clientMatter } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { can, filter } from "@harvey/permissions";
+import { resolveEffectiveRetention } from "../retention/effective-policy";
 import {
   uploadDocumentSchema,
   updateDocumentContentSchema,
@@ -17,6 +18,7 @@ import { Queue } from "bullmq";
 import IORedis from "ioredis";
 import { createStorage } from "@harvey/storage";
 import { autoSyncReviewTablesForMatter } from "../review-tables/auto-sync";
+import { extractDocumentText } from "./extract";
 
 const storage = createStorage();
 
@@ -91,28 +93,7 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
       const storageKey = path.join(doc.id, "v1", body.name);
       await storage.put(storageKey, buf, body.mime);
 
-    // Extract text
-    let extractedText = "";
-    let pageCount = 1;
-    if (body.mime.startsWith("text/") || body.mime === "application/json") {
-      extractedText = buf.toString("utf8");
-    } else if (body.mime === "application/pdf") {
-      try {
-        const { PDFParse } = await import("pdf-parse");
-        const parser = new PDFParse({ data: buf });
-        const result = await parser.getText();
-        const pages = result.pages ?? [];
-        extractedText = pages
-          .map((page) => `-- Page ${page.num} --\n${page.text}`)
-          .join("\n\n");
-        pageCount = result.total || pages.length || 1;
-        await parser.destroy();
-      } catch (e) {
-        extractedText = `[pdf extraction failed: ${(e as Error).message}]`;
-      }
-    } else {
-      extractedText = `[binary document: ${body.name}]`;
-    }
+    const { extractedText, pageCount } = await extractDocumentText(buf, body.mime, body.name);
 
     const [ver] = await db.insert(documentVersion).values({
       documentId: doc.id,
@@ -171,46 +152,7 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
       const storageKey = path.join(doc.id, "v1", name);
       await storage.put(storageKey, buf, mime);
 
-      // Extract text
-      let extractedText = "";
-      let pageCount = 1;
-      if (mime.startsWith("text/") || mime === "application/json") {
-        extractedText = buf.toString("utf8");
-        // Count explicit page markers if present
-        const pageNumbers: number[] = [];
-        for (const m of extractedText.matchAll(/-- Page (\d+) --/g)) {
-          pageNumbers.push(Number(m[1]));
-        }
-        if (pageNumbers.length > 0) {
-          pageCount = Math.max(...pageNumbers);
-        }
-      } else if (mime === "application/pdf") {
-        try {
-          const { PDFParse } = await import("pdf-parse");
-          const parser = new PDFParse({ data: buf });
-          const result = await parser.getText();
-          const pages = result.pages ?? [];
-          extractedText = pages
-            .map((page: { num: number; text: string }) => `-- Page ${page.num} --\n${page.text}`)
-            .join("\n\n");
-          pageCount = result.total || pages.length || 1;
-          await parser.destroy();
-        } catch (e) {
-          extractedText = `[pdf extraction failed: ${(e as Error).message}]`;
-        }
-      } else if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || mime === "application/msword") {
-        try {
-          const mammoth = await import("mammoth");
-          const result = await mammoth.extractRawText({ buffer: buf });
-          extractedText = result.value ?? "";
-          // Estimate pages from character count (roughly 4000 chars per page)
-          pageCount = Math.max(1, Math.ceil(extractedText.length / 4000));
-        } catch (e) {
-          extractedText = `[docx extraction failed: ${(e as Error).message}]`;
-        }
-      } else {
-        extractedText = `[binary document: ${name}]`;
-      }
+      const { extractedText, pageCount } = await extractDocumentText(buf, mime, name);
 
       const [ver] = await db.insert(documentVersion).values({
         documentId: doc.id,
@@ -434,7 +376,12 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
         },
       });
     }
-    return reply.send({ document: doc, trace_id: traceId });
+    let clientMatterDetails: { id: string; client: string; name: string; number: string | null } | null = null;
+    if (doc.clientMatterId) {
+      const [cm] = await db.select().from(clientMatter).where(eq(clientMatter.id, doc.clientMatterId));
+      if (cm) clientMatterDetails = { id: cm.id, client: cm.client, name: cm.name, number: cm.number };
+    }
+    return reply.send({ document: doc, client_matter: clientMatterDetails, trace_id: traceId });
   });
 
   // GET /documents/:id/versions
@@ -505,13 +452,15 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
     });
     if (!allowed) throw new AppError(ErrorCode.NOT_FOUND, "Document not found", 404, traceId);
 
+    const effective = await resolveEffectiveRetention(db, session.workspaceId, doc.matterId, doc.clientMatterId);
+    // Legacy workspace config can still enforce a litigation hold as a safety net.
     const [cfg] = await db
       .select({ dataRetention: workspaceConfig.dataRetention })
       .from(workspaceConfig)
       .where(eq(workspaceConfig.workspaceId, session.workspaceId))
       .limit(1);
-    const retention = (cfg?.dataRetention ?? {}) as Record<string, string | undefined>;
-    if (retention["litigation_hold"] === "true") {
+    const legacy = (cfg?.dataRetention ?? {}) as Record<string, string | undefined>;
+    if (effective.litigationHold || legacy["litigation_hold"] === "true") {
       await audit({
         db,
         logger,
@@ -522,19 +471,19 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
           resourceType: "document",
           resourceId: id,
           traceId,
-          payload: { reason: "litigation_hold" },
+          payload: { reason: "litigation_hold", source: effective.source },
         },
       });
       throw new AppError(
         ErrorCode.CONFLICT,
-        "Document cannot be deleted while workspace litigation hold is active",
+        `Document cannot be deleted while a litigation hold is active (${effective.source} policy)`,
         409,
         traceId,
       );
     }
 
-    const minDays = Number(retention["retention_days"] ?? "0");
-    if (retention["enforce_min_retention"] === "true" && Number.isFinite(minDays) && minDays > 0) {
+    const minDays = effective.retentionDays;
+    if (Number.isFinite(minDays) && minDays > 0) {
       const ageDays = (Date.now() - doc.createdAt.getTime()) / (1000 * 60 * 60 * 24);
       if (ageDays < minDays) {
         await audit({
@@ -547,12 +496,12 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
             resourceType: "document",
             resourceId: id,
             traceId,
-            payload: { reason: "retention_window", retention_days: minDays },
+            payload: { reason: "retention_window", retention_days: minDays, source: effective.source },
           },
         });
         throw new AppError(
           ErrorCode.CONFLICT,
-          `Document is within the ${minDays}-day mandatory retention window`,
+          `Document is within the ${minDays}-day mandatory retention window (${effective.source} policy)`,
           409,
           traceId,
         );

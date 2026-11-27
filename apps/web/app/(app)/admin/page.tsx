@@ -83,7 +83,7 @@ export default function AdminOverviewPage() {
             <div className="text-[11.5px] text-faint">{s.k}</div>
             <div className="text-[21px] font-semibold tracking-[-0.022em] mt-6 tabular-nums text-ink">{s.v}<small className="text-[12px] font-normal text-meta ml-4">{s.sub}</small></div>
             <div className="text-[11.5px] text-meta mt-4">{s.d}</div>
-            {s.w > 0 && <div className="h-[3px] rounded-3 bg-[#F0EFED] mt-9 overflow-hidden"><i className="block h-full rounded-3 bg-green" style={{ width: `${s.w}%` }} /></div>}
+            {s.w > 0 && <div className="h-[3px] rounded-3 bg-skeleton-l mt-9 overflow-hidden"><i className="block h-full rounded-3 bg-green" style={{ width: `${s.w}%` }} /></div>}
           </div>
         ))}
       </div>
@@ -112,7 +112,7 @@ export default function AdminOverviewPage() {
             <div className="px-16 py-4">
               {recent.map((r, i) => (
                 <div key={`${r.t}-${i}`} className="flex gap-12 py-[9px]">
-                  <span className={`w-[7px] h-[7px] rounded-full mt-[5px] flex-0-0-7 ${r.cls === "ok" ? "bg-green" : r.cls === "warn" ? "bg-amber" : "bg-[#D5D3CF]"}`} />
+                  <span className={`w-[7px] h-[7px] rounded-full mt-[5px] flex-0-0-7 ${r.cls === "ok" ? "bg-green" : r.cls === "warn" ? "bg-amber" : "bg-border-focus"}`} />
                   <div className="text-[12px] text-ink2 leading-[1.45]">{r.t}<span className="block text-[11px] text-faint mt-2">{r.m}</span></div>
                 </div>
               ))}

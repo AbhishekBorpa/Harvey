@@ -195,4 +195,38 @@ describe("Knowledge Connectors & Live DMS Sync", () => {
     expect(connectorsReturned).toContain("EDGAR");
     expect(connectorsReturned).toContain("LexisNexis");
   });
+
+  it("requires explicit admin enablement for Gmail and Google Drive before returning chunks", async () => {
+    const active = ["Gmail", "Google Drive"];
+
+    // No connector rows -> fail closed, no mailbox/file chunks returned
+    const notRegistered = await queryKnowledgeConnectors({ db, workspaceId: wsId, activeConnectors: active, query: "merger agreement" });
+    expect(notRegistered.map((c) => c.connector)).not.toContain("Gmail");
+    expect(notRegistered.map((c) => c.connector)).not.toContain("Google Drive");
+
+    // Register both connectors (enabled) and re-query
+    await db.insert(workspaceConnector).values([
+      { workspaceId: wsId, name: "Gmail", kind: "API", enabled: true },
+      { workspaceId: wsId, name: "Google Drive", kind: "API", enabled: true },
+    ]);
+    const registered = await queryKnowledgeConnectors({ db, workspaceId: wsId, activeConnectors: active, query: "merger agreement" });
+    expect(registered.map((c) => c.connector)).toContain("Gmail");
+    expect(registered.map((c) => c.connector)).toContain("Google Drive");
+
+    // Disabling Gmail removes it but leaves Drive
+    await db.update(workspaceConnector).set({ enabled: false }).where(eq(workspaceConnector.name, "Gmail"));
+    const afterDisable = await queryKnowledgeConnectors({ db, workspaceId: wsId, activeConnectors: active, query: "merger agreement" });
+    expect(afterDisable.map((c) => c.connector)).not.toContain("Gmail");
+    expect(afterDisable.map((c) => c.connector)).toContain("Google Drive");
+  });
+
+  it("requires explicit admin enablement for Microsoft Teams before returning chunks", async () => {
+    const active = ["Microsoft Teams"];
+    const before = await queryKnowledgeConnectors({ db, workspaceId: wsId, activeConnectors: active, query: "closing checklist" });
+    expect(before.map((c) => c.connector)).not.toContain("Microsoft Teams");
+
+    await db.insert(workspaceConnector).values({ workspaceId: wsId, name: "Microsoft Teams", kind: "API", enabled: true });
+    const after = await queryKnowledgeConnectors({ db, workspaceId: wsId, activeConnectors: active, query: "closing checklist" });
+    expect(after.map((c) => c.connector)).toContain("Microsoft Teams");
+  });
 });

@@ -248,7 +248,7 @@ export default function SettingsPage() {
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-12 text-[12px] text-meta py-[7px] border-t border-[#F3F2F0] first:border-t-0">
+    <div className="flex justify-between gap-12 text-[12px] text-meta py-[7px] border-t border-divider-kv first:border-t-0">
       <span>{label}</span>
       <b className="text-ink font-medium text-right truncate">{value}</b>
     </div>

@@ -315,7 +315,7 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
 
         const provider = getProvider();
         const res = await provider.complete({
-          model: "stub",
+          model: "",
           messages: [{ role: "user", content: prompt }],
           maxTokens: 1000,
         });
@@ -441,7 +441,7 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
           ].filter(Boolean).join("\n\n");
 
           const res = await provider.complete({
-            model: "stub",
+            model: "",
             messages: [
               { role: "system", content: systemPrompt },
               { role: "user", content: userPrompt },

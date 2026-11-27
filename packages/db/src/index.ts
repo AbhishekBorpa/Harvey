@@ -2,6 +2,9 @@ export { workspace } from "./schema/workspace";
 export { workspaceConfig } from "./schema/workspace-config";
 export { user, group, groupMember, identitySession } from "./schema/identity";
 export { matter, matterAcl, matterWall } from "./schema/matter";
+export { clientMatter, clientMatterWall } from "./schema/client-matter";
+export { retentionPolicy } from "./schema/retention";
+export { translation } from "./schema/translation";
 export { document, documentVersion, chunk } from "./schema/document";
 export { thread, message } from "./schema/thread";
 export { workflow, run, runStep, approval } from "./schema/run";
@@ -34,12 +37,12 @@ export {
   ownerMfaCredential,
   ownerMfaChallenge,
 } from "./schema/owner";
-export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval } from "./schema/space";
+export { sharedSpace, sharedSpaceMember, sharedSpaceResource, sharedSpaceApproval, sharedSpaceTemplate } from "./schema/space";
 export { userMemory } from "./schema/memory";
 export { matterFact } from "./schema/facts";
 export { horizonAlert, intakeRequest } from "./schema/horizon-intake";
 import { createDbClient } from "./client";
-export { createDbClient, type DbClient } from "./client";
+export { createDbClient, withWorkspaceRls, type DbClient, type DbTransaction } from "./client";
 
 const defaultDbUrl =
   process.env["DATABASE_URL"] ??

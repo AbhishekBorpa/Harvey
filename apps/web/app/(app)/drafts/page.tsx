@@ -86,7 +86,7 @@ export default function DraftsPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search drafts or matters…"
-            className="w-full h-[32px] pl-32 pr-12 rounded-6 border border-line bg-white text-[13px] text-ink placeholder:text-meta outline-none focus:border-[#C4C2BD] transition-colors"
+            className="w-full h-[32px] pl-32 pr-12 rounded-6 border border-line bg-white text-[13px] text-ink placeholder:text-meta outline-none focus:border-input-focus-border transition-colors"
           />
         </div>
         <span className="text-[12px] text-meta">
@@ -100,7 +100,7 @@ export default function DraftsPage() {
           Loading drafts…
         </div>
       ) : error ? (
-        <div className="mt-24 p-16 rounded-8 bg-[#FEF2F2] border border-[#FCA5A5] flex items-center justify-between" role="alert">
+        <div className="mt-24 p-16 rounded-8 bg-cell-badge-error-bg border border-cell-badge-error-border flex items-center justify-between" role="alert">
           <p className="text-[13.5px] text-red m-0">{error}</p>
           <Button variant="ghost" size="sm" onClick={() => void loadDrafts()}>
             Retry
@@ -129,13 +129,13 @@ export default function DraftsPage() {
             </thead>
             <tbody>
               {filteredDrafts.map((draft) => (
-                <tr key={draft.id} className="h-[48px] border-b border-line text-[13px] hover:bg-[#FAF9F7] transition-colors last:border-0">
+                <tr key={draft.id} className="h-[48px] border-b border-line text-[13px] hover:bg-card transition-colors last:border-0">
                   <td className="px-16">
                     <Link
                       className="font-medium text-ink no-underline hover:text-ink hover:underline flex items-center gap-9"
                       href={`/drafts/${draft.id}`}
                     >
-                      <span className="w-24 h-24 rounded-5 bg-[#EEF4FB] text-[#2B5FA8] flex items-center justify-center shrink-0">
+                      <span className="w-24 h-24 rounded-5 bg-chip-doc text-blue flex items-center justify-center shrink-0">
                         {docIcon}
                       </span>
                       <span className="truncate">{draft.name}</span>
@@ -147,7 +147,7 @@ export default function DraftsPage() {
                     </span>
                   </td>
                   <td className="px-16">
-                    <span className="inline-flex items-center gap-4 px-6 py-1 rounded-full bg-[#EBF3EF] text-[#2D5A43] text-[11px] font-medium">
+                    <span className="inline-flex items-center gap-4 px-6 py-1 rounded-full bg-chip-green text-chip-green-text text-[11px] font-medium">
                       v{draft.currentVersion}
                     </span>
                   </td>
