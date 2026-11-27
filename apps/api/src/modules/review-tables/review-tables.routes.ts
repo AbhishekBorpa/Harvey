@@ -651,8 +651,16 @@ export const reviewTablesRoutes: FastifyPluginAsync<ReviewTablesRoutesOptions> =
       throw new AppError(ErrorCode.NOT_FOUND, "Review table not found", 404, traceId);
     }
 
-    const existingRows = Array.isArray(table.rows) ? (table.rows as Array<Record<string, unknown>>) : [];
-    const rowByDoc = new Map(existingRows.map((r, i) => [r["documentId"], i]));
+    const rawRows = Array.isArray(table.rows) ? (table.rows as Array<Record<string, unknown>>) : [];
+    // Collapse duplicate-document rows into one row per document + per-column
+    // cells (the review-table model). Preserves applied model + per-row checks.
+    const byDoc = new Map<string, Record<string, unknown>>();
+    for (const row of rawRows) {
+      const docId = typeof row["documentId"] === "string" ? row["documentId"] : "";
+      byDoc.set(docId, { ...(byDoc.get(docId) ?? {}), ...row });
+    }
+    const existingRows = [...byDoc.values()];
+    const rowByDoc = new Map(existingRows.map((r, i) => [String(r["documentId"] ?? ""), i]));
     const requestedKeys = new Set(body.cells.map((c) => `${c.documentId}::${c.column}`));
     if (requestedKeys.size !== body.cells.length) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, "Duplicate cells in bulk request", 400, traceId);
