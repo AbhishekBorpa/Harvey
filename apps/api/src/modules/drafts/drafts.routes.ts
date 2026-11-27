@@ -148,7 +148,7 @@ export const draftsRoutes: FastifyPluginAsync<DraftsRoutesOptions> = async (fast
 
     const id = crypto.randomUUID();
     const now = new Date();
-    const storageKey = path.join(id, "v1", `${id}.txt`);
+    const storageKey = path.resolve(process.env["UPLOAD_DIR"] ?? "./uploads", id, "v1", `${id}.txt`);
     const content = Buffer.from(body.content_text, "utf8");
     await storage.put(storageKey, content, "text/plain");
 

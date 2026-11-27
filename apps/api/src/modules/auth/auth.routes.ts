@@ -211,7 +211,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       let [dbUser] = await db
         .select()
         .from(user)
-        .where(and(eq(user.workspaceId, ws.id), eq(user.email, body.email)));
+        .where(eq(user.email, body.email));
       if (!dbUser) {
         [dbUser] = await db
           .insert(user)
@@ -232,7 +232,13 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       }
 
       // Register the session with the identity store so middleware can resolve it.
-      const sessionId = await identity.createSession(dbUser.id, ws.id, ws.region);
+      // Pin the session to the user's ACTUAL workspace (not always the first
+      // seeded workspace) so cross-workspace isolation checks are correct.
+      const sessionWorkspaceId = dbUser.workspaceId;
+      const sessionWs = sessionWorkspaceId === ws.id
+        ? ws
+        : (await db.select().from(workspace).where(eq(workspace.id, sessionWorkspaceId)).limit(1))[0] ?? ws;
+      const sessionId = await identity.createSession(dbUser.id, sessionWorkspaceId, sessionWs.region);
 
       reply.setCookie("session", sessionId, {
         httpOnly: true,
@@ -246,7 +252,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
         db,
         logger,
         event: {
-          workspaceId: ws.id,
+          workspaceId: sessionWorkspaceId,
           actorId: dbUser.id,
           action: AuditAction.SESSION_CREATED,
           resourceType: "session",
@@ -256,7 +262,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       });
 
       logger.info(
-        { traceId, userId: dbUser.id, workspaceId: ws.id, durationMs: Date.now() - start },
+        { traceId, userId: dbUser.id, workspaceId: sessionWorkspaceId, durationMs: Date.now() - start },
         "auth.session.created",
       );
 

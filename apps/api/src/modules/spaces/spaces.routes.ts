@@ -58,11 +58,11 @@ export const spacesRoutes: FastifyPluginAsync<SpacesRoutesOptions> = async (fast
       eq(sharedSpaceMember.principalUserId, session.userId),
       eq(sharedSpaceMember.status, "active"),
     ));
-    if (!member) throw new AppError(ErrorCode.NOT_FOUND, "Space not found", 404, request.id);
+    if (!member && space.ownerUserId !== session.userId) throw new AppError(ErrorCode.NOT_FOUND, "Space not found", 404, request.id);
     return {
       session,
       space,
-      canManage: space.ownerUserId === session.userId || member.role === "admin",
+      canManage: space.ownerUserId === session.userId || member?.role === "admin",
     };
   }
 

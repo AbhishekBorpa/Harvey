@@ -30,7 +30,9 @@ const FOLDER_RULES: Array<{ folder: VaultFolderName; pattern: RegExp }> = [
 ];
 
 export function classifyVaultDocument(name: string, sampleText = ""): VaultFolderName {
-  const combined = `${name} ${sampleText.slice(0, 800)}`;
+  // Filenames commonly use underscores; `_` is a word char in JS regex, which
+  // defeats `\b`. Normalize `_` to a space so `\b...\b` rules match tokens.
+  const combined = `${name} ${sampleText.slice(0, 800)}`.replace(/_/g, " ");
   for (const rule of FOLDER_RULES) {
     if (rule.pattern.test(combined)) {
       return rule.folder;

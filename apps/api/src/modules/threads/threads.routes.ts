@@ -137,7 +137,7 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
       matterId: body.matter_id,
       title: body.title,
     }).returning();
-    await audit({ db, logger, event: { workspaceId: session.workspaceId, actorId: session.userId, action: AuditAction.THREAD_CREATED, resourceType: "thread", resourceId: row.id, traceId } });
+    await audit({ db, logger, event: { workspaceId: session.workspaceId, actorId: session.userId, action: AuditAction.THREAD_CREATED, resourceType: "thread", resourceId: row.id, traceId, payload: { new_visibility: row.visibility, previous_visibility: null } } });
     return reply.status(201).send({ thread: row, trace_id: traceId });
   });
 
