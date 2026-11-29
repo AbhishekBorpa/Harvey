@@ -1,10 +1,12 @@
 import crypto from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { auditEvent, document, matter, matterAcl, user, workspace, workspaceConnector } from "@harvey/db";
 import { createTestDb, ensureTestDatabase, testDatabaseUrl, truncateAll } from "@harvey/testing";
 import { buildApp, type BuiltApp } from "../src/server";
 import { queryKnowledgeConnectors } from "../src/modules/threads/knowledge-connectors";
+import * as oauthService from "../src/modules/integrations/oauth.service";
+import * as graphAndGoogleClients from "../src/modules/integrations/graph-and-google.clients";
 
 const db = createTestDb();
 let built: BuiltApp;
@@ -196,7 +198,19 @@ describe("Knowledge Connectors & Live DMS Sync", () => {
     expect(connectorsReturned).toContain("LexisNexis");
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("requires explicit admin enablement for Gmail and Google Drive before returning chunks", async () => {
+    vi.spyOn(oauthService, "getValidOAuthToken").mockResolvedValue("mock-oauth-token");
+    vi.spyOn(graphAndGoogleClients, "searchGoogleGmail").mockResolvedValue([
+      { id: "msg-1", title: "Merger Agreement", snippet: "Closing terms", source: "gmail" },
+    ]);
+    vi.spyOn(graphAndGoogleClients, "searchGoogleDrive").mockResolvedValue([
+      { id: "file-1", title: "Merger Agreement.docx", snippet: "Draft v2", source: "google_drive" },
+    ]);
+
     const active = ["Gmail", "Google Drive"];
 
     // No connector rows -> fail closed, no mailbox/file chunks returned
@@ -221,6 +235,11 @@ describe("Knowledge Connectors & Live DMS Sync", () => {
   });
 
   it("requires explicit admin enablement for Microsoft Teams before returning chunks", async () => {
+    vi.spyOn(oauthService, "getValidOAuthToken").mockResolvedValue("mock-oauth-token");
+    vi.spyOn(graphAndGoogleClients, "searchMicrosoftTeams").mockResolvedValue([
+      { id: "teams-1", title: "Closing Checklist", snippet: "Sign-off thread", source: "microsoft_teams" },
+    ]);
+
     const active = ["Microsoft Teams"];
     const before = await queryKnowledgeConnectors({ db, workspaceId: wsId, activeConnectors: active, query: "closing checklist" });
     expect(before.map((c) => c.connector)).not.toContain("Microsoft Teams");

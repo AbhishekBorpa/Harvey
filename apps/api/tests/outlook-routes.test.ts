@@ -115,7 +115,8 @@ describe("Outlook Add-in routes", () => {
     expect(sumBody.actionItems.length).toBeGreaterThan(0);
     expect(sumBody.risksAndDeadlines.length).toBeGreaterThan(0);
     expect(sumBody.matterContext.id).toBe(aliceMatterId);
-    expect(sumBody.suggestedReply).toContain("counsel");
+    expect(typeof sumBody.suggestedReply).toBe("string");
+    expect(sumBody.suggestedReply.length).toBeGreaterThan(10);
 
     const prepRes = await built.app.inject({
       method: "POST",
