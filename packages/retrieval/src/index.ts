@@ -194,4 +194,10 @@ export async function search(opts: SearchOptions): Promise<RetrievedChunk[]> {
   return lexicalRerank(query, result.slice(0, limit * 2)).slice(0, limit);
 }
 
-export * from "./verify";
+export {
+  verifyAnswerClaims,
+  type ClaimVerificationStatus,
+  type VerificationSource,
+  type ClaimVerificationItem,
+  type AnswerVerificationReport,
+} from "./verify";
