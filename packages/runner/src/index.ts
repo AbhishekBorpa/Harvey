@@ -3,10 +3,12 @@ import { and, eq } from "drizzle-orm";
 import { approval, run, runStep, workflow, agent } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
-import { getProvider } from "@harvey/models";
+import { completeWithFallback } from "@harvey/models";
 import { executeTool, getTool, listTools } from "@harvey/tools";
 import { search } from "@harvey/retrieval";
 import { audit, AuditAction } from "@harvey/audit";
+import { checkWorkspaceSpendCap } from "./spend-cap";
+import { runControlFlowStep, type WorkflowStepDef } from "./workflow-control";
 
 export interface ExecuteRunOptions {
   db: DbClient;
@@ -45,9 +47,11 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
     throw new AppError(ErrorCode.CONFLICT, "Run requires approval", 409);
   }
 
-  await dbClient.update(run).set({ status: "running" }).where(eq(run.id, runId));
   const traceId = crypto.randomUUID();
   const actorId = gate.decidedBy ?? "";
+  await checkWorkspaceSpendCap({ db: dbClient, workspaceId: r.workspaceId, actorId, traceId });
+  await dbClient.update(run).set({ status: "running" }).where(eq(run.id, runId));
+  let totalCostUsd = 0;
   await audit({
     db: dbClient,
     logger,
@@ -100,11 +104,12 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
           return;
         }
 
-        const step = steps[i];
+        const step = steps[i] as WorkflowStepDef;
         const stepName = typeof step["name"] === "string" ? step["name"] : `step-${i}`;
         const stepDesc = typeof step["description"] === "string" ? step["description"] : undefined;
         const stepId = typeof step["id"] === "string" ? step["id"] : undefined;
         const toolName = typeof step["tool"] === "string" ? step["tool"] : undefined;
+        const stepKind = step.kind;
 
         // If step already completed prior to a pause/resume, keep its output and continue
         const [existingStep] = await dbClient
@@ -117,6 +122,63 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
           if (out && typeof out["text"] === "string") {
             context = out["text"];
           }
+          continue;
+        }
+
+        if (stepKind === "condition" || stepKind === "parallel" || stepKind === "loop") {
+          const ctrlRes = await runControlFlowStep({
+            step,
+            context,
+            parameters,
+            documentIds,
+            runLeaf: async (leaf, leafCtx, leafParams) => {
+              if (leaf.tool) {
+                const leafTool = getTool(leaf.tool);
+                if (!leafTool) throw new Error(`Unknown tool "${leaf.tool}" in control-flow step`);
+                const out = await leafTool.execute({
+                  db: dbClient,
+                  user: { id: actorId, workspaceId: r.workspaceId },
+                  args: { ...(leaf.args ?? {}), matterId, ...(leafParams ?? {}) },
+                  traceId,
+                  runId,
+                });
+                return out.output;
+              }
+              await checkWorkspaceSpendCap({
+                db: dbClient,
+                workspaceId: r.workspaceId,
+                actorId,
+                traceId,
+                additionalSpendUsd: totalCostUsd,
+              });
+              const leafRes = await completeWithFallback({
+                task: "agent_step",
+                messages: [
+                  {
+                    role: "user",
+                    content: `${leaf.description ?? leaf.name ?? "Analyze"}\n\nParameters: ${JSON.stringify(leafParams ?? {})}\n\nContext:\n${leafCtx}`,
+                  },
+                ],
+                maxTokens: 1000,
+              });
+              totalCostUsd += leafRes.costUsd;
+              return leafRes.text;
+            },
+          });
+          context = ctrlRes.context;
+          await dbClient.insert(runStep).values({
+            runId,
+            ord: i,
+            name: stepName,
+            status: "completed",
+            input: { kind: stepKind },
+            output: {
+              text: context,
+              branchTaken: ctrlRes.branchTaken ?? null,
+              iterations: ctrlRes.iterations ?? null,
+            },
+            finishedAt: new Date(),
+          });
           continue;
         }
 
@@ -313,12 +375,19 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
           "Answer only from the sources. Cite supported claims with [n]. If sources do not support the claim, do not assert it.",
         ].filter(Boolean).join("\n\n");
 
-        const provider = getProvider();
-        const res = await provider.complete({
-          model: "",
+        await checkWorkspaceSpendCap({
+          db: dbClient,
+          workspaceId: r.workspaceId,
+          actorId,
+          traceId,
+          additionalSpendUsd: totalCostUsd,
+        });
+        const res = await completeWithFallback({
+          task: "agent_step",
           messages: [{ role: "user", content: prompt }],
           maxTokens: 1000,
         });
+        totalCostUsd += res.costUsd;
 
         const citations = [...res.text.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1]));
         const valid = new Set(retrieved.map((_, index) => index + 1));
@@ -427,7 +496,6 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
             `[${index + 1}] ${row.documentName}, page ${row.page}: ${row.text}`,
           ).join("\n");
 
-          const provider = getProvider();
           const systemPrompt = [
             ag.instructions,
             parameters ? `Parameters: ${JSON.stringify(parameters)}` : "",
@@ -440,13 +508,23 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
             "Execute your instructions.",
           ].filter(Boolean).join("\n\n");
 
-          const res = await provider.complete({
-            model: "",
+          await checkWorkspaceSpendCap({
+            db: dbClient,
+            workspaceId: r.workspaceId,
+            actorId,
+            traceId,
+            additionalSpendUsd: totalCostUsd,
+          });
+          const preferredModel = (ag.config as { model?: string } | null)?.model;
+          const res = await completeWithFallback({
+            task: "agent_step",
+            preferredModel,
             messages: [
               { role: "system", content: systemPrompt },
               { role: "user", content: userPrompt },
             ],
           });
+          totalCostUsd += res.costUsd;
 
           const citations = [...res.text.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1]));
           const valid = new Set(retrieved.map((_, index) => index + 1));
@@ -616,7 +694,8 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
           }
         }
       }
-    await dbClient.update(run).set({ status: "completed", finishedAt: new Date() }).where(eq(run.id, runId));
+    const finalCost = Number(totalCostUsd.toFixed(6));
+    await dbClient.update(run).set({ status: "completed", cost: finalCost, finishedAt: new Date() }).where(eq(run.id, runId));
     await audit({
       db: dbClient,
       logger,
@@ -627,12 +706,13 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
         resourceType: "run",
         resourceId: runId,
         traceId,
-        payload: { kind: r.kind, ref_id: r.refId },
+        payload: { kind: r.kind, ref_id: r.refId, cost_usd: finalCost },
       },
     });
   } catch (err) {
     logger.error({ runId, err }, "runner.executeRun failed");
-    await dbClient.update(run).set({ status: "failed", finishedAt: new Date(), error: (err as Error).message }).where(eq(run.id, runId));
+    const partialCost = Number(totalCostUsd.toFixed(6));
+    await dbClient.update(run).set({ status: "failed", cost: partialCost, finishedAt: new Date(), error: (err as Error).message }).where(eq(run.id, runId));
     await audit({
       db: dbClient,
       logger,
@@ -643,7 +723,7 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
         resourceType: "run",
         resourceId: runId,
         traceId,
-        payload: { kind: r.kind, ref_id: r.refId, error: (err as Error).message },
+        payload: { kind: r.kind, ref_id: r.refId, cost_usd: partialCost, error: (err as Error).message },
       },
     }).catch((auditError) => logger.error({ auditError, runId }, "run failure audit failed"));
     throw err;
@@ -651,3 +731,18 @@ export async function executeRun(db: DbClient, runId: string, opts: ExecuteRunOp
 }
 
 export { executeTool, getTool, listTools };
+export { checkWorkspaceSpendCap, getWorkspaceSpendSummary, SpendCapExceededError } from "./spend-cap";
+export {
+  delegateToAgent,
+  orchestrateMultiAgentRun,
+  MAX_DELEGATION_DEPTH,
+  DelegationDepthError,
+  type DelegationResult,
+} from "./multi-agent";
+export {
+  evaluateCondition,
+  runControlFlowStep,
+  MAX_LOOP_ITERATIONS,
+  type ConditionPredicate,
+  type WorkflowStepDef,
+} from "./workflow-control";

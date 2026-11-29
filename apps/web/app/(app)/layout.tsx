@@ -11,6 +11,7 @@ import { useMe } from "@/lib/use-me";
 
 const NAV_ITEMS: SidebarProps["nav"] = [
   { label: "Assistant", href: "/assistant" },
+  { label: "Legal Research", href: "/research" },
   { label: "Vault", href: "/vault", children: [] },
   { label: "Drafts", href: "/drafts" },
   { label: "Spaces", href: "/spaces" },

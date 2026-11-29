@@ -5,6 +5,7 @@ import { document, documentVersion, chunk } from "@harvey/db";
 import { and, eq } from "drizzle-orm";
 import { audit, AuditAction } from "@harvey/audit";
 import { dispatchEventTriggers } from "./trigger-scheduler";
+import { ocrScannedPdf } from "./ocr-scanned-pdf";
 
 export interface IngestJob {
   documentId: string;
@@ -20,6 +21,8 @@ export interface TextChunk {
 const EXTRACTION_ERROR_PREFIXES = [
   "[pdf extraction failed:",
   "[docx extraction failed:",
+  "[xlsx extraction failed:",
+  "[pptx extraction failed:",
   "[ocr required:",
   "[ocr failed",
   "[transcription required:",
@@ -109,7 +112,61 @@ export async function ingestDocument(job: IngestJob) {
     eq(chunk.version, job.version),
   ));
 
-  const extractedText = ver.extractedText ?? "";
+  let extractedText = ver.extractedText ?? "";
+  let pageCount = ver.pageCount ?? 1;
+  const traceId = crypto.randomUUID();
+
+  if (extractedText.startsWith("[ocr required: scanned PDF")) {
+    try {
+      const ocr = await ocrScannedPdf(ver.storageKey);
+      extractedText = ocr.extractedText;
+      pageCount = ocr.pageCount;
+      await db.update(documentVersion)
+        .set({ extractedText, pageCount })
+        .where(and(
+          eq(documentVersion.documentId, job.documentId),
+          eq(documentVersion.version, job.version),
+        ));
+      await audit({
+        db,
+        logger,
+        event: {
+          workspaceId: doc.workspaceId,
+          actorId: ver.createdBy ?? doc.workspaceId,
+          action: AuditAction.DOCUMENT_OCR_COMPLETED,
+          resourceType: "document_version",
+          resourceId: ver.id,
+          traceId,
+          payload: { version: job.version, pages: pageCount },
+        },
+      });
+    } catch (error) {
+      extractedText = `[ocr failed: ${(error as Error).message.slice(0, 300)}]`;
+      await db.update(documentVersion)
+        .set({ extractedText })
+        .where(and(
+          eq(documentVersion.documentId, job.documentId),
+          eq(documentVersion.version, job.version),
+        ));
+      await audit({
+        db,
+        logger,
+        event: {
+          workspaceId: doc.workspaceId,
+          actorId: ver.createdBy ?? doc.workspaceId,
+          action: AuditAction.DOCUMENT_OCR_FAILED,
+          resourceType: "document_version",
+          resourceId: ver.id,
+          traceId,
+          payload: { version: job.version, error: (error as Error).message.slice(0, 300) },
+        },
+      });
+      await db.update(document).set({ status: "failed", updatedAt: new Date() }).where(eq(document.id, job.documentId));
+      logger.warn({ documentId: job.documentId, err: error }, "ingest: OCR failed");
+      return;
+    }
+  }
+
   if (isExtractionError(extractedText)) {
     await db.update(document).set({ status: "failed", updatedAt: new Date() }).where(eq(document.id, job.documentId));
     logger.warn({ documentId: job.documentId }, "ingest: extraction failed");
@@ -129,7 +186,6 @@ export async function ingestDocument(job: IngestJob) {
   logger.info({ documentId: job.documentId, chunks: chunks.length }, "ingest: done");
   await db.update(document).set({ status: "ready", updatedAt: new Date() }).where(eq(document.id, job.documentId));
 
-  const traceId = crypto.randomUUID();
   await audit({
     db,
     logger,
@@ -143,7 +199,7 @@ export async function ingestDocument(job: IngestJob) {
       payload: {
         version: job.version,
         chunks_count: chunks.length,
-        page_count: ver.pageCount ?? 1,
+        page_count: pageCount,
       },
     },
   });

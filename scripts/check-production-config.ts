@@ -98,4 +98,10 @@ if (!usesS3) {
   process.exit(1);
 }
 
+// Uploads must be scanned in production; an unavailable scanner fails closed.
+if (process.env["VIRUS_SCAN_ENABLED"] !== "true") {
+  console.error("VIRUS_SCAN_ENABLED=true is required in production to scan uploads.");
+  process.exit(1);
+}
+
 console.log("Production configuration check: PASS");

@@ -4,7 +4,15 @@ import { Pool } from "pg";
 import * as schema from "./schema";
 
 export function createDbClient(connectionString: string) {
-  const pool = new Pool({ connectionString });
+  const max = Number(process.env["DB_POOL_MAX"] ?? "20");
+  const idleTimeoutMillis = Number(process.env["DB_IDLE_TIMEOUT_MS"] ?? "30000");
+  const connectionTimeoutMillis = Number(process.env["DB_CONNECTION_TIMEOUT_MS"] ?? "5000");
+  const pool = new Pool({
+    connectionString,
+    max: Number.isFinite(max) && max > 0 ? max : 20,
+    idleTimeoutMillis: Number.isFinite(idleTimeoutMillis) ? idleTimeoutMillis : 30000,
+    connectionTimeoutMillis: Number.isFinite(connectionTimeoutMillis) ? connectionTimeoutMillis : 5000,
+  });
   return drizzle(pool, { schema });
 }
 

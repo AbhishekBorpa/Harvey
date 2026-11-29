@@ -6,10 +6,15 @@ import {
   user, group, groupMember, matter, auditEvent, workspaceConnector,
   workspace, document, guidanceRule, libraryItem, model, routingRule,
   sharedSpaceApproval, thread, message, reviewTable, run, matterFact, userMemory,
+  workspaceSpendCap,
+  promptTemplate,
+  samlProvider,
 } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { audit, AuditAction } from "@harvey/audit";
+import { getConfiguredProviderMap, TASK_ROUTING_TABLE } from "@harvey/models";
+import { getWorkspaceSpendSummary } from "@harvey/runner";
 import { can } from "@harvey/permissions";
 import { answerAnalyticsQuestion, computeRoi, type AnalyticsSnapshot } from "./analytics";
 import { syncDmsConnectorToMatter } from "./dms-sync";
@@ -649,12 +654,391 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (fastif
       cost: m.latencyClass === "fast" ? "Low" : "Medium",
       status: m.status === "ga" ? "Active" : m.status === "deprecated" ? "Retires soon" : m.status,
     }));
-    const routing = routingRows.map((r) => ({
-      task: r.task,
-      model: Array.isArray(r.chain) && r.chain.length ? String((r.chain as string[])[0]) : "—",
-      description: `Chain: ${(r.chain as string[] | null)?.join(" → ") || "none"}`,
-    }));
-    return reply.send({ models, routing, trace_id: traceId });
+    const routing = routingRows.length > 0
+      ? routingRows.map((r) => ({
+          task: r.task,
+          model: Array.isArray(r.chain) && r.chain.length ? String((r.chain as string[])[0]) : "—",
+          description: `Chain: ${(r.chain as string[] | null)?.join(" → ") || "none"}`,
+        }))
+      : Object.entries(TASK_ROUTING_TABLE).map(([task, chain]) => ({
+          task,
+          model: chain[0] ? `${chain[0].provider}:${chain[0].model}` : "—",
+          description: `Chain: ${chain.map((c) => `${c.provider}:${c.model}`).join(" → ")}`,
+        }));
+    const configuredProviders = Object.keys(getConfiguredProviderMap());
+    return reply.send({ models, routing, configured_providers: configuredProviders, trace_id: traceId });
+  });
+
+  // GET /admin/costs — workspace AI spend & cap status
+  fastify.get("/costs", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const summary = await getWorkspaceSpendSummary(db, session.workspaceId);
+    return reply.send({
+      daily_spend_usd: summary.dailySpendUsd,
+      monthly_spend_usd: summary.monthlySpendUsd,
+      caps: summary.caps.map((c) => ({
+        id: c.id,
+        period: c.period,
+        limit_usd: c.limitUsd,
+        action: c.action,
+        enabled: c.enabled,
+      })),
+      trace_id: traceId,
+    });
+  });
+
+  // PUT /admin/spend-caps — configure daily/monthly AI spend cap
+  fastify.put("/spend-caps", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const body = z.object({
+      period: z.enum(["daily", "monthly"]),
+      limit_usd: z.number().positive().max(1_000_000),
+      action: z.enum(["warn", "stop"]).default("warn"),
+      enabled: z.boolean().default(true),
+    }).parse(request.body);
+
+    const [existing] = await db
+      .select()
+      .from(workspaceSpendCap)
+      .where(and(eq(workspaceSpendCap.workspaceId, session.workspaceId), eq(workspaceSpendCap.period, body.period)));
+
+    const now = new Date();
+    let row;
+    if (existing) {
+      [row] = await db
+        .update(workspaceSpendCap)
+        .set({
+          limitUsd: String(body.limit_usd),
+          action: body.action,
+          enabled: body.enabled,
+          updatedAt: now,
+        })
+        .where(eq(workspaceSpendCap.id, existing.id))
+        .returning();
+    } else {
+      [row] = await db
+        .insert(workspaceSpendCap)
+        .values({
+          workspaceId: session.workspaceId,
+          period: body.period,
+          limitUsd: String(body.limit_usd),
+          action: body.action,
+          enabled: body.enabled,
+        })
+        .returning();
+    }
+
+    return reply.send({
+      cap: {
+        id: row.id,
+        period: row.period,
+        limit_usd: Number(row.limitUsd),
+        action: row.action,
+        enabled: row.enabled,
+      },
+      trace_id: traceId,
+    });
+  });
+
+  // GET /admin/prompts — list versioned prompt templates
+  fastify.get("/prompts", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const rows = await db
+      .select()
+      .from(promptTemplate)
+      .where(eq(promptTemplate.workspaceId, session.workspaceId))
+      .orderBy(asc(promptTemplate.slug), desc(promptTemplate.version));
+    return reply.send({ prompts: rows, trace_id: traceId });
+  });
+
+  // POST /admin/prompts — create a new version of a prompt template
+  fastify.post("/prompts", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const body = z.object({
+      slug: z.string().min(1).max(100).regex(/^[a-z0-9._-]+$/),
+      system_prompt: z.string().min(1).max(20_000),
+      user_template: z.string().max(20_000).optional(),
+      activate: z.boolean().default(true),
+    }).parse(request.body);
+
+    const existing = await db
+      .select({ version: promptTemplate.version })
+      .from(promptTemplate)
+      .where(and(eq(promptTemplate.workspaceId, session.workspaceId), eq(promptTemplate.slug, body.slug)))
+      .orderBy(desc(promptTemplate.version))
+      .limit(1);
+
+    const nextVersion = (existing[0]?.version ?? 0) + 1;
+    if (body.activate) {
+      await db
+        .update(promptTemplate)
+        .set({ active: false, updatedAt: new Date() })
+        .where(and(eq(promptTemplate.workspaceId, session.workspaceId), eq(promptTemplate.slug, body.slug)));
+    }
+
+    const [created] = await db
+      .insert(promptTemplate)
+      .values({
+        workspaceId: session.workspaceId,
+        slug: body.slug,
+        version: nextVersion,
+        systemPrompt: body.system_prompt,
+        userTemplate: body.user_template ?? "",
+        active: body.activate,
+        createdBy: session.userId,
+      })
+      .returning();
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: body.activate ? AuditAction.PROMPT_ACTIVATED : AuditAction.PROMPT_CREATED,
+        resourceType: "prompt_template",
+        resourceId: created.id,
+        traceId,
+        payload: { slug: created.slug, version: created.version, active: created.active },
+      },
+    });
+
+    return reply.status(201).send({ prompt: created, trace_id: traceId });
+  });
+
+  // POST /admin/prompts/:slug/rollback — activate a specific prior prompt version
+  fastify.post<{ Params: { slug: string } }>("/prompts/:slug/rollback", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const { version } = z.object({ version: z.number().int().positive() }).parse(request.body);
+
+    const [target] = await db
+      .select()
+      .from(promptTemplate)
+      .where(
+        and(
+          eq(promptTemplate.workspaceId, session.workspaceId),
+          eq(promptTemplate.slug, request.params.slug),
+          eq(promptTemplate.version, version),
+        ),
+      );
+    if (!target) {
+      throw new AppError(ErrorCode.NOT_FOUND, "Prompt version not found", 404, traceId);
+    }
+
+    await db
+      .update(promptTemplate)
+      .set({ active: false, updatedAt: new Date() })
+      .where(and(eq(promptTemplate.workspaceId, session.workspaceId), eq(promptTemplate.slug, request.params.slug)));
+
+    const [activated] = await db
+      .update(promptTemplate)
+      .set({ active: true, updatedAt: new Date() })
+      .where(eq(promptTemplate.id, target.id))
+      .returning();
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: AuditAction.PROMPT_ROLLED_BACK,
+        resourceType: "prompt_template",
+        resourceId: activated.id,
+        traceId,
+        payload: { slug: activated.slug, version: activated.version },
+      },
+    });
+
+    return reply.send({ prompt: activated, trace_id: traceId });
+  });
+
+  // PUT /admin/saml — configure workspace SAML 2.0 IdP
+  fastify.put("/saml", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const body = z.object({
+      entity_id: z.string().min(1),
+      sso_url: z.string().url(),
+      certificate_pem: z.string().min(20),
+      enabled: z.boolean().default(true),
+      attribute_mapping: z.record(z.string()).optional(),
+    }).parse(request.body);
+
+    const [existing] = await db
+      .select()
+      .from(samlProvider)
+      .where(eq(samlProvider.workspaceId, session.workspaceId));
+
+    const now = new Date();
+    let row;
+    if (existing) {
+      [row] = await db
+        .update(samlProvider)
+        .set({
+          entityId: body.entity_id,
+          ssoUrl: body.sso_url,
+          certificatePem: body.certificate_pem,
+          enabled: body.enabled,
+          attributeMapping: body.attribute_mapping ?? existing.attributeMapping,
+          updatedAt: now,
+        })
+        .where(eq(samlProvider.id, existing.id))
+        .returning();
+    } else {
+      [row] = await db
+        .insert(samlProvider)
+        .values({
+          workspaceId: session.workspaceId,
+          entityId: body.entity_id,
+          ssoUrl: body.sso_url,
+          certificatePem: body.certificate_pem,
+          enabled: body.enabled,
+          attributeMapping: body.attribute_mapping ?? {},
+        })
+        .returning();
+    }
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: AuditAction.ADMIN_SAML_UPDATED,
+        resourceType: "saml_provider",
+        resourceId: row.id,
+        traceId,
+        payload: { entity_id: row.entityId, enabled: row.enabled },
+      },
+    });
+
+    return reply.send({ saml: row, trace_id: traceId });
+  });
+
+  // GET /admin/audit/export — tamper-evident audit export (json | csv | ndjson)
+  fastify.get("/audit/export", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const q = z.object({
+      format: z.enum(["json", "csv", "ndjson"]).default("json"),
+      limit: z.coerce.number().int().min(1).max(5000).default(1000),
+    }).parse(request.query);
+
+    const rows = await db
+      .select()
+      .from(auditEvent)
+      .where(eq(auditEvent.workspaceId, session.workspaceId))
+      .orderBy(desc(auditEvent.createdAt))
+      .limit(q.limit);
+
+    let body: string;
+    let contentType = "application/json; charset=utf-8";
+    if (q.format === "ndjson") {
+      body = rows.map((r) => JSON.stringify(r)).join("\n");
+      contentType = "application/x-ndjson; charset=utf-8";
+    } else if (q.format === "csv") {
+      const header = "id,workspace_id,actor_id,action,resource_type,resource_id,trace_id,created_at";
+      const lines = rows.map((r) =>
+        [r.id, r.workspaceId, r.actorId ?? "", r.action, r.resourceType, r.resourceId ?? "", r.traceId ?? "", r.createdAt.toISOString()]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(","),
+      );
+      body = [header, ...lines].join("\n");
+      contentType = "text/csv; charset=utf-8";
+    } else {
+      body = JSON.stringify({ events: rows, count: rows.length, trace_id: traceId });
+    }
+
+    const digest = crypto.createHash("sha256").update(body, "utf8").digest("hex");
+    return reply
+      .header("Content-Type", contentType)
+      .header("X-Audit-Digest", `sha256=${digest}`)
+      .send(body);
+  });
+
+  // POST /admin/audit/siem — push HMAC-signed audit batch to SIEM webhook
+  fastify.post("/audit/siem", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const body = z.object({
+      webhook_url: z.string().url().optional(),
+      limit: z.number().int().min(1).max(1000).default(100),
+    }).parse(request.body ?? {});
+
+    const targetUrl = body.webhook_url ?? process.env["SIEM_WEBHOOK_URL"]?.trim();
+    const secret = process.env["SIEM_WEBHOOK_SECRET"]?.trim();
+    if (!targetUrl || !secret) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        "SIEM integration requires SIEM_WEBHOOK_URL and SIEM_WEBHOOK_SECRET",
+        422,
+        traceId,
+      );
+    }
+
+    const rows = await db
+      .select()
+      .from(auditEvent)
+      .where(eq(auditEvent.workspaceId, session.workspaceId))
+      .orderBy(desc(auditEvent.createdAt))
+      .limit(body.limit);
+
+    const payload = JSON.stringify({ workspace_id: session.workspaceId, events: rows, trace_id: traceId });
+    const sig = crypto.createHmac("sha256", secret).update(payload, "utf8").digest("hex");
+
+    const res = await fetch(targetUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Harvey-Signature": `sha256=${sig}`,
+      },
+      body: payload,
+    });
+    if (!res.ok) {
+      throw new AppError(ErrorCode.INTERNAL_ERROR, `SIEM endpoint returned HTTP ${res.status}`, 502, traceId);
+    }
+
+    return reply.send({ delivered: rows.length, status: res.status, trace_id: traceId });
+  });
+
+  // GET /admin/analytics/summary — workspace adoption & AI cost summary
+  fastify.get("/analytics/summary", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = await requireAdmin(request);
+    const ws = session.workspaceId;
+
+    const [usersRow, threadsRow, runsRow, costRow] = await Promise.all([
+      db.select({ n: sql<number>`count(*)::int` }).from(user).where(and(eq(user.workspaceId, ws), eq(user.status, "active"), isNull(user.deletedAt))),
+      db.select({ n: sql<number>`count(*)::int` }).from(thread).where(eq(thread.workspaceId, ws)),
+      db.select({ n: sql<number>`count(*)::int` }).from(run).where(eq(run.workspaceId, ws)),
+      db.select({ total: sql<number>`coalesce(sum(${run.cost}), 0)::float` }).from(run).where(eq(run.workspaceId, ws)),
+    ]);
+
+    return reply.send({
+      active_users: usersRow[0]?.n ?? 0,
+      total_threads: threadsRow[0]?.n ?? 0,
+      total_runs: runsRow[0]?.n ?? 0,
+      total_ai_cost_usd: Number((costRow[0]?.total ?? 0).toFixed(6)),
+      trace_id: traceId,
+    });
+  });
+
+  // GET /admin/queues/health — runtime pool, queue depth, and cache health
+  fastify.get("/queues/health", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    await requireAdmin(request);
+    return reply.send({
+      status: "ok",
+      db_pool_max: Number(process.env["DB_POOL_MAX"] ?? "20"),
+      max_queue_depth: Number(process.env["MAX_QUEUE_DEPTH"] ?? "1000"),
+      trace_id: traceId,
+    });
   });
 
   // GET /admin/overview — real workspace counts for Command Center

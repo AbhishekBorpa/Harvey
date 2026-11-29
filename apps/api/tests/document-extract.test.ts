@@ -56,4 +56,65 @@ describe("extractDocumentText", () => {
     expect(img.extractionMethod).toBe("vision_ocr");
     expect(img.extractedText).toBe("Executed Signature Page");
   });
+
+  it("extracts XLSX sheets as page-marked cell text", async () => {
+    const buf = await zipBuffer({
+      "xl/workbook.xml": '<workbook><sheets><sheet name="Terms" r:id="rId1"/><sheet name="Fees" r:id="rId2"/></sheets></workbook>',
+      "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+      "xl/sharedStrings.xml": '<sst><si><t>Governing law</t></si><si><t>Delaware</t></si></sst>',
+      "xl/worksheets/sheet1.xml": '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row></sheetData></worksheet>',
+      "xl/worksheets/sheet2.xml": '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Hourly rate</t></is></c><c r="B1"><v>450</v></c></row></sheetData></worksheet>',
+    });
+
+    const res = await extractDocumentText(
+      buf,
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "rates.xlsx",
+    );
+    expect(res.extractionMethod).toBe("xlsx");
+    expect(res.pageCount).toBe(2);
+    expect(res.extractedText).toContain("-- Page 1 --");
+    expect(res.extractedText).toContain("Sheet: Terms");
+    expect(res.extractedText).toContain("A1=Governing law | B1=Delaware");
+    expect(res.extractedText).toContain("-- Page 2 --");
+    expect(res.extractedText).toContain("A1=Hourly rate | B1=450");
+  });
+
+  it("extracts PPTX slides as page-marked paragraphs", async () => {
+    const buf = await zipBuffer({
+      "ppt/slides/slide1.xml": '<p:sld><a:p><a:t>Executive Summary</a:t></a:p><a:p><a:t>Indemnity cap: 12 months.</a:t></a:p></p:sld>',
+      "ppt/slides/slide2.xml": '<p:sld><a:p><a:t>Approvals</a:t></a:p></p:sld>',
+    });
+
+    const res = await extractDocumentText(
+      buf,
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "closing.pptx",
+    );
+    expect(res.extractionMethod).toBe("pptx");
+    expect(res.pageCount).toBe(2);
+    expect(res.extractedText).toContain("-- Page 1 --");
+    expect(res.extractedText).toContain("Indemnity cap: 12 months.");
+    expect(res.extractedText).toContain("-- Page 2 --");
+    expect(res.extractedText).toContain("Approvals");
+  });
+
+  it("reports malformed Office files as extraction errors", async () => {
+    const xlsx = await extractDocumentText(Buffer.from("not a zip"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "bad.xlsx");
+    expect(xlsx.extractionMethod).toBe("xlsx");
+    expect(xlsx.extractedText).toMatch(/^\[xlsx extraction failed:/);
+
+    const pptx = await extractDocumentText(Buffer.from("not a zip"), "application/vnd.openxmlformats-officedocument.presentationml.presentation", "bad.pptx");
+    expect(pptx.extractionMethod).toBe("pptx");
+    expect(pptx.extractedText).toMatch(/^\[pptx extraction failed:/);
+  });
 });
+
+async function zipBuffer(files: Record<string, string>): Promise<Buffer> {
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  for (const [name, content] of Object.entries(files)) {
+    zip.file(name, content);
+  }
+  return zip.generateAsync({ type: "nodebuffer" });
+}

@@ -464,4 +464,9 @@ export function getProvider(): ModelProvider {
   throw new Error("No LLM provider API key configured (ANTHROPIC_API_KEY, OPENAI_API_KEY, or SARVAM_API_KEY). Set a provider key before running the API or worker.");
 }
 
+export { ocrImage } from "./ocr";
+export * from "./pricing";
+export * from "./router";
+export * from "./structured";
+export * from "./prompts";
 export { logger };

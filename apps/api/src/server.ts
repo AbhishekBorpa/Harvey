@@ -14,6 +14,7 @@ import { createIdentity } from "@harvey/identity";
 import { createDbClient, user, workspace } from "@harvey/db";
 import { loadApiConfig, MAX_UPLOAD_BYTES } from "./config";
 import { errorHandlerPlugin } from "./plugins";
+import { buildOpenApiSpec, type OpenApiRouteEntry } from "./openapi";
 import { sessionMiddleware } from "./middleware/session";
 import { ipAllowlistMiddleware } from "./middleware/ip-allowlist";
 import { policyMiddleware } from "./middleware/policy";
@@ -23,6 +24,7 @@ import {
   adminRoutes,
   agentsRoutes,
   authRoutes,
+  apiKeysRoutes,
   documentsRoutes,
   draftsRoutes,
   exportsRoutes,
@@ -51,6 +53,14 @@ import {
   netDocumentsRoutes,
   nudgesRoutes,
   vaultOrganizationRoutes,
+  legalResearchRoutes,
+  dmsRoutes,
+  integrationsRoutes,
+  citeCheckRoutes,
+  billingRoutes,
+  commentsRoutes,
+  notificationsRoutes,
+  mcpRoutes,
 } from "./modules";
 
 export interface BuiltApp {
@@ -95,9 +105,17 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
     },
   });
 
+  const registeredRoutes: OpenApiRouteEntry[] = [];
+  app.addHook("onRoute", (routeOptions) => {
+    const methods = Array.isArray(routeOptions.method) ? routeOptions.method : [routeOptions.method];
+    for (const m of methods) {
+      registeredRoutes.push({ method: String(m), url: routeOptions.url });
+    }
+  });
+
   // Global plugins & middleware — order matters: trace → session → policy → idempotency → errors
   await app.register(fp(traceMiddleware));
-  await app.register(fp(sessionMiddleware), { identity });
+  await app.register(fp(sessionMiddleware), { identity, db });
   await app.register(ipAllowlistMiddleware, { db });
   await app.register(fp(policyMiddleware));
   await app.register(idempotencyMiddleware, { db });
@@ -132,6 +150,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
 
   // Domain modules
   await app.register(authRoutes, { prefix: "/auth", db, identity });
+  await app.register(apiKeysRoutes, { prefix: "/auth/api-keys", db });
   await app.register(mattersRoutes, { prefix: "/matters", db });
   await app.register(ownerRoutes, { prefix: "/owner", db });
   await app.register(documentsRoutes, { prefix: "/documents", db });
@@ -162,6 +181,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<BuiltApp>
   await app.register(netDocumentsRoutes, { prefix: "/netdocuments", db });
   await app.register(nudgesRoutes, { prefix: "/nudges", db });
   await app.register(vaultOrganizationRoutes, { prefix: "/vault-organization", db });
+  await app.register(legalResearchRoutes, { prefix: "/legal-research", db });
+  await app.register(dmsRoutes, { prefix: "/dms", db });
+  await app.register(integrationsRoutes, { prefix: "/integrations", db });
+  await app.register(citeCheckRoutes, { prefix: "/cite-check", db });
+  await app.register(billingRoutes, { prefix: "/billing", db });
+  await app.register(commentsRoutes, { prefix: "/comments", db });
+  await app.register(notificationsRoutes, { prefix: "/notifications", db });
+  await app.register(mcpRoutes, { prefix: "/mcp", db });
+
+  app.get("/openapi.json", async () => buildOpenApiSpec(registeredRoutes));
 
   return { app, db, identity };
 }

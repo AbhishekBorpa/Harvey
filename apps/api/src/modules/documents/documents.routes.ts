@@ -19,6 +19,8 @@ import IORedis from "ioredis";
 import { createStorage } from "@harvey/storage";
 import { autoSyncReviewTablesForMatter } from "../review-tables/auto-sync";
 import { extractDocumentText } from "./extract";
+import { findDuplicateDocument } from "./dedup";
+import { MalwareDetectedError, scanForMalware } from "./scan";
 
 const storage = createStorage();
 
@@ -31,6 +33,41 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
 
   const redis = new IORedis(process.env["REDIS_URL"] ?? "redis://localhost:6379", { maxRetriesPerRequest: null });
   const ingestQueue = new Queue("ingest-document", { connection: redis });
+
+  async function guardMalware(
+    buf: Buffer,
+    name: string,
+    workspaceId: string,
+    actorId: string,
+    traceId: string,
+  ) {
+    try {
+      await scanForMalware(buf, name);
+    } catch (error) {
+      if (error instanceof MalwareDetectedError) {
+        await audit({
+          db,
+          logger,
+          event: {
+            workspaceId,
+            actorId,
+            action: AuditAction.DOCUMENT_MALWARE_DETECTED,
+            resourceType: "document_upload",
+            resourceId: name,
+            traceId,
+            payload: { name, size: buf.length, signature: error.signature },
+          },
+        });
+        throw new AppError(ErrorCode.VALIDATION_ERROR, `Malware detected: ${error.signature}`, 422, traceId);
+      }
+      throw new AppError(
+        ErrorCode.INTERNAL_ERROR,
+        `Malware scan unavailable: ${(error as Error).message.slice(0, 200)}`,
+        500,
+        traceId,
+      );
+    }
+  }
 
   fastify.addHook("onClose", async () => {
     await ingestQueue.close();
@@ -78,6 +115,14 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
 
     const buf = Buffer.from(body.content_base64, "base64");
     const hash = crypto.createHash("sha256").update(buf).digest("hex");
+
+    await guardMalware(buf, body.name, session.workspaceId, session.userId, traceId);
+
+    const duplicate = await findDuplicateDocument(db, session.workspaceId, body.matter_id, hash);
+    if (duplicate) {
+      await audit({ db, logger, event: { workspaceId: session.workspaceId, actorId: session.userId, action: AuditAction.DOCUMENT_DUPLICATE_DETECTED, resourceType: "document", resourceId: duplicate.id, traceId, payload: { name: body.name, size: buf.length } } });
+      return reply.status(200).send({ document: duplicate, duplicate: true, status: duplicate.status, trace_id: traceId });
+    }
 
     const [doc] = await db.insert(document).values({
       workspaceId: session.workspaceId,
@@ -137,6 +182,14 @@ export const documentsRoutes: FastifyPluginAsync<DocumentsRoutesOptions> = async
       const hash = crypto.createHash("sha256").update(buf).digest("hex");
       const mime = filePart.mimetype ?? "application/octet-stream";
       const name = filePart.filename ?? "unnamed";
+
+      await guardMalware(buf, name, session.workspaceId, session.userId, traceId);
+
+      const duplicate = await findDuplicateDocument(db, session.workspaceId, matterId, hash);
+      if (duplicate) {
+        await audit({ db, logger, event: { workspaceId: session.workspaceId, actorId: session.userId, action: AuditAction.DOCUMENT_DUPLICATE_DETECTED, resourceType: "document", resourceId: duplicate.id, traceId, payload: { name, size: buf.length } } });
+        return reply.status(200).send({ document: duplicate, duplicate: true, status: duplicate.status, trace_id: traceId });
+      }
 
       const [doc] = await db.insert(document).values({
         workspaceId: session.workspaceId,

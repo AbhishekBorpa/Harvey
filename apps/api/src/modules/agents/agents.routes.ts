@@ -1,11 +1,12 @@
 import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { and, asc, desc, eq, ne, or, ilike, sql } from "drizzle-orm";
-import { agent, run, runStep, approval, agentTrigger, userMemory } from "@harvey/db";
+import { agent, agentHandoff, run, runStep, approval, agentTrigger, userMemory } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { audit, AuditAction } from "@harvey/audit";
 import { can } from "@harvey/permissions";
+import { orchestrateMultiAgentRun } from "@harvey/runner";
 import {
   createAgentSchema,
   updateAgentSchema,
@@ -1281,4 +1282,142 @@ export const agentsRoutes: FastifyPluginAsync<AgentsRoutesOptions> = async (fast
       return reply.send({ ok: true, id: triggerId, trace_id: traceId });
     },
   );
+
+  // POST /agents/:id/orchestrate — create an approval-gated multi-agent orchestration run
+  fastify.post<{ Params: { id: string } }>("/:id/orchestrate", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+    const body = z.object({
+      delegate_agent_ids: z.array(z.string().uuid()).min(1).max(10),
+      mode: z.enum(["sequential", "parallel"]).default("parallel"),
+      task: z.string().min(2).max(5000),
+      matter_id: z.string().uuid().optional(),
+    }).parse(request.body);
+
+    const [coord] = await db
+      .select()
+      .from(agent)
+      .where(and(eq(agent.id, request.params.id), eq(agent.workspaceId, session.workspaceId)));
+    if (!coord) {
+      throw new AppError(ErrorCode.NOT_FOUND, "Coordinator agent not found", 404, traceId);
+    }
+
+    const [parentRun] = await db
+      .insert(run)
+      .values({
+        workspaceId: session.workspaceId,
+        kind: "agent",
+        refId: coord.id,
+        status: "awaiting_approval",
+        delegationDepth: 0,
+      })
+      .returning();
+
+    const [approvalRow] = await db
+      .insert(approval)
+      .values({
+        runId: parentRun.id,
+        action: "agent.orchestrate",
+        payload: {
+          coordinator_agent_id: coord.id,
+          delegate_agent_ids: body.delegate_agent_ids,
+          mode: body.mode,
+          task: body.task,
+          ...(body.matter_id ? { matter_id: body.matter_id } : {}),
+        },
+        status: "pending",
+      })
+      .returning();
+
+    return reply.status(202).send({
+      run_id: parentRun.id,
+      approval_id: approvalRow.id,
+      status: "awaiting_approval",
+      mode: body.mode,
+      delegate_agent_ids: body.delegate_agent_ids,
+      trace_id: traceId,
+    });
+  });
+
+  // POST /agents/runs/:runId/orchestrate/execute — execute an approved multi-agent run
+  fastify.post<{ Params: { runId: string } }>("/runs/:runId/orchestrate/execute", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+
+    const [parentRun] = await db
+      .select()
+      .from(run)
+      .where(and(eq(run.id, request.params.runId), eq(run.workspaceId, session.workspaceId)));
+    if (!parentRun) {
+      throw new AppError(ErrorCode.NOT_FOUND, "Run not found", 404, traceId);
+    }
+
+    const [gate] = await db
+      .select()
+      .from(approval)
+      .where(and(eq(approval.runId, parentRun.id), eq(approval.action, "agent.orchestrate"), eq(approval.status, "approved")));
+    if (!gate) {
+      throw new AppError(ErrorCode.CONFLICT, "Multi-agent orchestration requires approval", 409, traceId);
+    }
+
+    const payload = gate.payload as {
+      coordinator_agent_id: string;
+      delegate_agent_ids: string[];
+      mode: "sequential" | "parallel";
+      task: string;
+      matter_id?: string;
+    };
+
+    const result = await orchestrateMultiAgentRun({
+      db,
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      parentRunId: parentRun.id,
+      parentAgentId: payload.coordinator_agent_id,
+      delegateAgentIds: payload.delegate_agent_ids,
+      mode: payload.mode,
+      task: payload.task,
+      matterId: payload.matter_id,
+      traceId,
+    });
+
+    await db
+      .update(run)
+      .set({ status: "completed", cost: result.totalChildCostUsd, finishedAt: new Date() })
+      .where(eq(run.id, parentRun.id));
+
+    return reply.send({ ...result, run_id: parentRun.id, trace_id: traceId });
+  });
+
+  // GET /agents/runs/:runId/tree — inspect parent run + handoff graph + child runs
+  fastify.get<{ Params: { runId: string } }>("/runs/:runId/tree", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = requireSession(request);
+
+    const [parentRun] = await db
+      .select()
+      .from(run)
+      .where(and(eq(run.id, request.params.runId), eq(run.workspaceId, session.workspaceId)));
+    if (!parentRun) {
+      throw new AppError(ErrorCode.NOT_FOUND, "Run not found", 404, traceId);
+    }
+
+    const handoffs = await db
+      .select()
+      .from(agentHandoff)
+      .where(and(eq(agentHandoff.parentRunId, parentRun.id), eq(agentHandoff.workspaceId, session.workspaceId)))
+      .orderBy(asc(agentHandoff.createdAt));
+
+    const childRuns = await db
+      .select()
+      .from(run)
+      .where(and(eq(run.parentRunId, parentRun.id), eq(run.workspaceId, session.workspaceId)));
+
+    return reply.send({
+      run: parentRun,
+      handoffs,
+      child_runs: childRuns,
+      trace_id: traceId,
+    });
+  });
 };

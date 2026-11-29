@@ -1,6 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import { workspaceConnector } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
+import { searchWorkspaceLegalSources } from "../legal-research/legal-research.service";
+import { getValidOAuthToken } from "../integrations/oauth.service";
+import {
+  searchGoogleDrive,
+  searchGoogleGmail,
+  searchMicrosoftDrive,
+  searchMicrosoftTeams,
+} from "../integrations/graph-and-google.clients";
 
 export interface ConnectorChunk {
   id: string;
@@ -138,131 +146,99 @@ async function queryLexisNexis(query: string): Promise<ConnectorChunk[]> {
   ];
 }
 
-async function queryGmail(query: string): Promise<ConnectorChunk[]> {
-  const token = process.env["GMAIL_ACCESS_TOKEN"];
-  if (token) {
-    const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages/search?q=${encodeURIComponent(query.slice(0, 120))}`;
-    const data = (await fetchJsonWithTimeout(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    })) as { messages?: Array<{ id?: string }> } | null;
-    const messages = data?.messages?.slice(0, 3) ?? [];
-    if (messages.length > 0) {
-      return messages.map((m, idx) => ({
-        id: `gmail-${m.id ?? idx}`,
-        documentId: `gmail-${m.id ?? idx}`,
-        documentName: `Gmail://message/${m.id ?? idx}`,
-        page: 1,
-        version: 1,
-        connector: "Gmail",
-        text: `Gmail message matching "${query.slice(0, 80)}". Configure GMAIL_ACCESS_TOKEN for full message-body retrieval.`,
-      }));
-    }
-  }
-
-  return [
-    {
-      id: "gmail-fallback-1",
-      documentId: "gmail-doc-1",
-      documentName: "Gmail://thread/Re__Merger_Agreement_Comments.eml",
+async function queryGmail(db: DbClient, workspaceId: string, userId: string | undefined, query: string): Promise<ConnectorChunk[]> {
+  try {
+    const token = await getValidOAuthToken({
+      db,
+      workspaceId,
+      userId,
+      provider: "google",
+      allowWorkspaceFallback: false,
+    });
+    if (!token) return [];
+    const hits = await searchGoogleGmail(token, query);
+    return hits.map((h) => ({
+      id: `gmail-${h.id}`,
+      documentId: `gmail-${h.id}`,
+      documentName: `Gmail://${h.title}`,
       page: 1,
       version: 1,
       connector: "Gmail",
-      text: "Gmail thread (offline/cached fallback — configure GMAIL_ACCESS_TOKEN for live search): counsel comments on merger agreement indemnification caps, notice periods, and closing deliverables, with attachments referencing the executed redline.",
-    },
-  ];
+      text: h.snippet || h.title,
+    }));
+  } catch {
+    return [];
+  }
 }
 
-async function queryGoogleDrive(query: string): Promise<ConnectorChunk[]> {
-  const token = process.env["GOOGLE_DRIVE_ACCESS_TOKEN"];
-  if (token) {
-    const q = encodeURIComponent(`fullText contains '${query.slice(0, 100).replace(/'/g, "\\'")}' and trashed = false`);
-    const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,webViewLink)&pageSize=3`;
-    const data = (await fetchJsonWithTimeout(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    })) as { files?: Array<{ id?: string; name?: string; webViewLink?: string }> } | null;
-    const files = data?.files?.slice(0, 3) ?? [];
-    if (files.length > 0) {
-      return files.map((f, idx) => ({
-        id: `gdrive-${f.id ?? idx}`,
-        documentId: f.id ?? `gdrive-doc-${idx}`,
-        documentName: `Google Drive://${f.name ?? "Document"}`,
-        page: 1,
-        version: 1,
-        connector: "Google Drive",
-        text: `Google Drive file "${f.name ?? "Document"}" matching "${query.slice(0, 80)}". ${f.webViewLink ? `Source: ${f.webViewLink}` : ""}`,
-      }));
-    }
-  }
-
-  return [
-    {
-      id: "gdrive-fallback-1",
-      documentId: "gdrive-doc-1",
-      documentName: "Google Drive://Legal/Deals/Signing_Authority_Matrix.xlsx",
+async function queryGoogleDrive(db: DbClient, workspaceId: string, userId: string | undefined, query: string): Promise<ConnectorChunk[]> {
+  try {
+    const token = await getValidOAuthToken({
+      db,
+      workspaceId,
+      userId,
+      provider: "google",
+      allowWorkspaceFallback: false,
+    });
+    if (!token) return [];
+    const hits = await searchGoogleDrive(token, query);
+    return hits.map((h) => ({
+      id: `gdrive-${h.id}`,
+      documentId: h.id,
+      documentName: `Google Drive://${h.title}`,
       page: 1,
       version: 1,
       connector: "Google Drive",
-      text: "Google Drive file (offline/cached fallback — configure GOOGLE_DRIVE_ACCESS_TOKEN for live search): signing authority matrix listing officer approval thresholds, delegated signatories, and deal-team access permissions.",
-    },
-  ];
+      text: `${h.snippet}${h.url ? ` (${h.url})` : ""}`,
+    }));
+  } catch {
+    return [];
+  }
 }
 
-async function queryTeams(query: string): Promise<ConnectorChunk[]> {
-  const token = process.env["TEAMS_ACCESS_TOKEN"];
-  if (token) {
-    // Microsoft Graph search across Teams messages and shared files.
-    const url = "https://graph.microsoft.com/v1.0/search/query";
-    const data = (await fetchJsonWithTimeout(url, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        requests: [{
-          entityTypes: ["message", "driveItem"],
-          query: { queryString: query.slice(0, 120) },
-          from: 0,
-          size: 3,
-        }],
-      }),
-    })) as { value?: Array<{ hits?: Array<{ hitId?: string; resource?: { body?: { content?: string }; name?: string; teamsChatId?: string; createdDateTime?: string } }> }> } | null;
-    const hits = data?.value?.[0]?.hits?.slice(0, 3) ?? [];
-    if (hits.length > 0) {
-      return hits.map((h, idx) => {
-        const resource = h.resource ?? {};
-        const content = resource.body?.content ?? resource.name ?? "Teams item";
-        const chat = resource.teamsChatId ?? "channel";
-        return {
-          id: `teams-${h.hitId ?? idx}`,
-          documentId: h.hitId ?? `teams-doc-${idx}`,
-          documentName: `Teams://${chat}/${resource.name ?? "message"}`,
-          page: 1,
-          version: 1,
-          connector: "Microsoft Teams",
-          text: `${content.slice(0, 500)}${resource.createdDateTime ? ` (${resource.createdDateTime})` : ""}`,
-        };
-      });
-    }
-  }
-
-  return [
-    {
-      id: "teams-fallback-1",
-      documentId: "teams-doc-1",
-      documentName: "Teams://DealRoom/Closing_Checklist_Discussion",
+async function queryMicrosoftGraphSource(
+  db: DbClient,
+  workspaceId: string,
+  userId: string | undefined,
+  query: string,
+  source: "teams" | "sharepoint" | "onedrive",
+): Promise<ConnectorChunk[]> {
+  try {
+    const token = await getValidOAuthToken({
+      db,
+      workspaceId,
+      userId,
+      provider: "microsoft365",
+      allowWorkspaceFallback: source === "teams" || source === "sharepoint",
+    });
+    if (!token) return [];
+    const hits =
+      source === "teams"
+        ? await searchMicrosoftTeams(token, query)
+        : await searchMicrosoftDrive(token, query, source);
+    const label = source === "teams" ? "Microsoft Teams" : source === "sharepoint" ? "SharePoint" : "OneDrive";
+    return hits.map((h) => ({
+      id: `${source}-${h.id}`,
+      documentId: h.id,
+      documentName: `${label}://${h.title}`,
       page: 1,
       version: 1,
-      connector: "Microsoft Teams",
-      text: "Microsoft Teams channel discussion (offline/cached fallback — configure TEAMS_ACCESS_TOKEN for live search): deal team messages on closing deliverables, outstanding consents, signature authority, and requested changes to the disclosure schedules.",
-    },
-  ];
+      connector: label,
+      text: `${h.snippet}${h.url ? ` (${h.url})` : ""}`,
+    }));
+  } catch {
+    return [];
+  }
 }
 
 export async function queryKnowledgeConnectors(opts: {
   db: DbClient;
   workspaceId: string;
+  userId?: string;
   activeConnectors: string[];
   query: string;
 }): Promise<ConnectorChunk[]> {
-  const { db, workspaceId, activeConnectors, query } = opts;
+  const { db, workspaceId, userId, activeConnectors, query } = opts;
   if (activeConnectors.length === 0) return [];
 
   const wsConnectors = await db
@@ -298,15 +274,39 @@ export async function queryKnowledgeConnectors(opts: {
     if (lower === "imanage") {
       chunks.push(...(await queryIManage(query)));
     } else if (lower === "gmail") {
-      chunks.push(...(await queryGmail(query)));
+      chunks.push(...(await queryGmail(db, workspaceId, userId, query)));
     } else if (lower === "googledrive" || lower === "gdrive") {
-      chunks.push(...(await queryGoogleDrive(query)));
+      chunks.push(...(await queryGoogleDrive(db, workspaceId, userId, query)));
     } else if (lower === "teams" || lower === "microsoftteams") {
-      chunks.push(...(await queryTeams(query)));
+      chunks.push(...(await queryMicrosoftGraphSource(db, workspaceId, userId, query, "teams")));
+    } else if (lower === "sharepoint") {
+      chunks.push(...(await queryMicrosoftGraphSource(db, workspaceId, userId, query, "sharepoint")));
+    } else if (lower === "onedrive") {
+      chunks.push(...(await queryMicrosoftGraphSource(db, workspaceId, userId, query, "onedrive")));
     } else if (lower === "edgar") {
       chunks.push(...(await queryEdgar(query)));
     } else if (lower === "lexisnexis") {
       chunks.push(...(await queryLexisNexis(query)));
+    } else if (lower === "westlaw" || lower === "legalresearch") {
+      const providers = lower === "westlaw" ? ["westlaw"] : undefined;
+      const { passages } = await searchWorkspaceLegalSources({
+        db,
+        workspaceId,
+        query,
+        providers,
+        limit: 5,
+      });
+      for (const p of passages) {
+        chunks.push({
+          id: p.id,
+          documentId: p.sourceId,
+          documentName: `${p.title} (${p.citation})`,
+          page: 1,
+          version: 1,
+          connector: p.sourceName,
+          text: `[${p.citation}${p.pinCite ? `, ${p.pinCite}` : ""}] ${p.snippet}`,
+        });
+      }
     } else if (lower === "websearch") {
       chunks.push({
         id: "web-chunk-1",

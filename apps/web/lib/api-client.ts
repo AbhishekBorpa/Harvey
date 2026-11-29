@@ -48,3 +48,59 @@ export function createClient(baseUrl = "") {
 }
 
 export type ApiClient = ReturnType<typeof createClient>;
+
+export class ApiClientError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly code?: string,
+    public readonly traceId?: string,
+  ) {
+    super(message);
+    this.name = "ApiClientError";
+  }
+}
+
+export async function apiFetch<T>(
+  path: string,
+  init: RequestInit & { idempotencyKey?: string } = {},
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (!headers.has("Content-Type") && init.body && typeof init.body === "string") {
+    headers.set("Content-Type", "application/json");
+  }
+  if (init.idempotencyKey) {
+    headers.set("Idempotency-Key", init.idempotencyKey);
+  }
+
+  const res = await fetch(path, {
+    ...init,
+    credentials: init.credentials ?? "include",
+    cache: init.cache ?? "no-store",
+    headers,
+  });
+
+  const data = (await res.json()) as T & {
+    error?: { code?: string; message?: string; trace_id?: string };
+  };
+  if (!res.ok) {
+    throw new ApiClientError(
+      res.status,
+      data.error?.message ?? `Request failed (${res.status})`,
+      data.error?.code,
+      data.error?.trace_id,
+    );
+  }
+  return data;
+}
+
+export const apiClient = {
+  get: <T>(path: string) => apiFetch<T>(path, { method: "GET" }),
+  post: <T>(path: string, body: unknown, idempotencyKey = crypto.randomUUID()) =>
+    apiFetch<T>(path, { method: "POST", body: JSON.stringify(body), idempotencyKey }),
+  patch: <T>(path: string, body: unknown) =>
+    apiFetch<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
+  put: <T>(path: string, body: unknown) =>
+    apiFetch<T>(path, { method: "PUT", body: JSON.stringify(body) }),
+  delete: <T>(path: string) => apiFetch<T>(path, { method: "DELETE" }),
+};

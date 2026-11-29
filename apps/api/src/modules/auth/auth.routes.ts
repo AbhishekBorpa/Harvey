@@ -1,12 +1,18 @@
 import { FastifyPluginAsync } from "fastify";
 import { eq, and, asc } from "drizzle-orm";
-import { workspace, user } from "@harvey/db";
+import { workspace, user, samlProvider } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import type { StubIdentity } from "@harvey/identity";
 import { logger, AppError, ErrorCode } from "@harvey/shared";
 import { audit, AuditAction } from "@harvey/audit";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { sessionCreateSchema, updateMeSchema } from "./auth.schemas";
+import {
+  buildAuthnRequestUrl,
+  buildSpMetadataXml,
+  SamlValidationError,
+  validateSamlResponse,
+} from "./saml.service";
 
 export interface AuthRoutesOptions {
   db: DbClient;
@@ -331,5 +337,124 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       region: session.region,
       traceId,
     });
+  });
+
+  // GET /auth/saml/metadata — SP metadata XML
+  fastify.get("/saml/metadata", async (_request, reply) => {
+    const appUrl = (process.env["APP_URL"] ?? "http://localhost:3000").replace(/\/$/, "");
+    const xml = buildSpMetadataXml({
+      entityId: `${appUrl}/auth/saml/metadata`,
+      acsUrl: `${appUrl}/api/auth/saml/acs`,
+    });
+    reply.header("Content-Type", "application/samlmetadata+xml; charset=utf-8");
+    return reply.send(xml);
+  });
+
+  // GET /auth/saml/login?workspace_id=... — redirect URL to IdP SSO
+  fastify.get<{ Querystring: { workspace_id?: string } }>("/saml/login", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const workspaceId = request.query.workspace_id;
+    if (!workspaceId) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, "workspace_id is required", 400, traceId);
+    }
+
+    const [idp] = await db
+      .select()
+      .from(samlProvider)
+      .where(and(eq(samlProvider.workspaceId, workspaceId), eq(samlProvider.enabled, true)));
+    if (!idp) {
+      throw new AppError(ErrorCode.NOT_FOUND, "SAML SSO is not enabled for this workspace", 404, traceId);
+    }
+
+    const appUrl = (process.env["APP_URL"] ?? "http://localhost:3000").replace(/\/$/, "");
+    const redirectUrl = buildAuthnRequestUrl({
+      ssoUrl: idp.ssoUrl,
+      entityId: `${appUrl}/auth/saml/metadata`,
+      acsUrl: `${appUrl}/api/auth/saml/acs`,
+      relayState: workspaceId,
+    });
+
+    return reply.send({ redirect_url: redirectUrl, workspace_id: workspaceId });
+  });
+
+  // POST /auth/saml/acs — Assertion Consumer Service (validates SAMLResponse, JIT-provisions user, sets httpOnly session)
+  fastify.post("/saml/acs", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const body = (request.body ?? {}) as { SAMLResponse?: string; RelayState?: string };
+    const samlResponse = body.SAMLResponse;
+    const workspaceId = body.RelayState;
+    if (!samlResponse || !workspaceId) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, "SAMLResponse and RelayState (workspace_id) are required", 400, traceId);
+    }
+
+    const [idp] = await db
+      .select()
+      .from(samlProvider)
+      .where(and(eq(samlProvider.workspaceId, workspaceId), eq(samlProvider.enabled, true)));
+    if (!idp) {
+      throw new AppError(ErrorCode.UNAUTHORIZED, "SAML SSO is not enabled for this workspace", 401, traceId);
+    }
+
+    const appUrl = (process.env["APP_URL"] ?? "http://localhost:3000").replace(/\/$/, "");
+    let assertion;
+    try {
+      assertion = validateSamlResponse({
+        samlResponseBase64: samlResponse,
+        expectedIssuer: idp.entityId,
+        expectedRecipient: `${appUrl}/api/auth/saml/acs`,
+        certificatePem: idp.certificatePem,
+      });
+    } catch (err) {
+      if (err instanceof SamlValidationError) {
+        throw new AppError(ErrorCode.UNAUTHORIZED, err.message, 401, traceId);
+      }
+      throw err;
+    }
+
+    let [dbUser] = await db
+      .select()
+      .from(user)
+      .where(and(eq(user.workspaceId, workspaceId), eq(user.email, assertion.email)));
+
+    if (!dbUser) {
+      [dbUser] = await db
+        .insert(user)
+        .values({
+          workspaceId,
+          email: assertion.email,
+          name: assertion.name,
+          status: "active",
+          role: "member",
+          idpSubject: `saml|${assertion.nameId}`,
+        })
+        .returning();
+    }
+
+    const [ws] = await db.select().from(workspace).where(eq(workspace.id, workspaceId)).limit(1);
+    const sessionId = await identity.createSession(dbUser.id, workspaceId, ws?.region ?? "us");
+
+    reply.setCookie("session", sessionId, {
+      httpOnly: true,
+      secure: process.env["NODE_ENV"] === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60,
+    });
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId,
+        actorId: dbUser.id,
+        action: AuditAction.AUTH_SAML_LOGIN,
+        resourceType: "user",
+        resourceId: dbUser.id,
+        traceId,
+        payload: { issuer: assertion.issuer, email: assertion.email },
+      },
+    });
+
+    return reply.send({ userId: dbUser.id, email: dbUser.email, workspaceId, traceId });
   });
 };

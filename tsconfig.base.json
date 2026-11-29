@@ -28,6 +28,9 @@
       "@harvey/shared": [
         "packages/shared/src/index.ts"
       ],
+      "@harvey/mcp": [
+        "packages/mcp/src/index.ts"
+      ],
       "@harvey/ui": [
         "packages/ui/src/index.ts"
       ],

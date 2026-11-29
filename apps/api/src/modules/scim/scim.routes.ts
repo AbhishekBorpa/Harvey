@@ -31,11 +31,42 @@ export const scimRoutes: FastifyPluginAsync<ScimRoutesOptions> = async (fastify,
     return ws ?? null;
   }
 
-  fastify.get("/Users", async (request, reply) => {
+  fastify.get("/ServiceProviderConfig", async (request, reply) => {
+    await requireScim(request);
+    return reply.send({
+      schemas: ["urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"],
+      patch: { supported: true },
+      bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
+      filter: { supported: true, maxResults: 200 },
+      changePassword: { supported: false },
+      sort: { supported: false },
+      etag: { supported: false },
+      authenticationSchemes: [{ type: "oauthbearertoken", name: "OAuth Bearer Token", description: "SCIM Bearer Token" }],
+    });
+  });
+
+  fastify.get("/Schemas", async (request, reply) => {
+    await requireScim(request);
+    return reply.send({
+      schemas: ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
+      totalResults: 2,
+      Resources: [
+        { id: "urn:ietf:params:scim:schemas:core:2.0:User", name: "User" },
+        { id: "urn:ietf:params:scim:schemas:core:2.0:Group", name: "Group" },
+      ],
+    });
+  });
+
+  fastify.get<{ Querystring: { filter?: string } }>("/Users", async (request, reply) => {
     await requireScim(request);
     const ws = await defaultWorkspace();
     if (!ws) return reply.send({ schemas: ["urn:ietf:params:scim:api:messages:2.0:ListResponse"], totalResults: 0, Resources: [] });
-    const rows = await db.select().from(user).where(and(eq(user.workspaceId, ws.id), isNull(user.deletedAt)));
+    let rows = await db.select().from(user).where(and(eq(user.workspaceId, ws.id), isNull(user.deletedAt)));
+    const eqMatch = /userName\s+eq\s+"([^"]+)"/i.exec(request.query.filter ?? "");
+    if (eqMatch?.[1]) {
+      const targetEmail = eqMatch[1].toLowerCase();
+      rows = rows.filter((r) => r.email.toLowerCase() === targetEmail);
+    }
     return reply.send({
       schemas: ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
       totalResults: rows.length,
@@ -46,6 +77,51 @@ export const scimRoutes: FastifyPluginAsync<ScimRoutesOptions> = async (fastify,
         active: row.status === "active",
         meta: { resourceType: "User", created: row.createdAt.toISOString(), lastModified: row.updatedAt.toISOString() },
       })),
+    });
+  });
+
+  fastify.get<{ Params: { id: string } }>("/Users/:id", async (request, reply) => {
+    await requireScim(request);
+    const ws = await defaultWorkspace();
+    if (!ws) throw new AppError(ErrorCode.NOT_FOUND, "User not found", 404, request.id);
+    const [row] = await db
+      .select()
+      .from(user)
+      .where(and(eq(user.id, request.params.id), eq(user.workspaceId, ws.id), isNull(user.deletedAt)));
+    if (!row) throw new AppError(ErrorCode.NOT_FOUND, "User not found", 404, request.id);
+    return reply.send({
+      schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
+      id: row.id,
+      userName: row.email,
+      name: { formatted: row.name },
+      active: row.status === "active",
+      meta: { resourceType: "User", created: row.createdAt.toISOString(), lastModified: row.updatedAt.toISOString() },
+    });
+  });
+
+  fastify.put<{ Params: { id: string }; Body: unknown }>("/Users/:id", async (request, reply) => {
+    await requireScim(request);
+    const ws = await defaultWorkspace();
+    if (!ws) throw new AppError(ErrorCode.NOT_FOUND, "User not found", 404, request.id);
+    const body = scimUserCreateSchema.parse(request.body);
+    const [updated] = await db
+      .update(user)
+      .set({
+        email: body.userName,
+        name: body.displayName ?? body.userName.split("@")[0] ?? "User",
+        status: body.active === false ? "disabled" : "active",
+        updatedAt: new Date(),
+      })
+      .where(and(eq(user.id, request.params.id), eq(user.workspaceId, ws.id), isNull(user.deletedAt)))
+      .returning();
+    if (!updated) throw new AppError(ErrorCode.NOT_FOUND, "User not found", 404, request.id);
+    return reply.send({
+      schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
+      id: updated.id,
+      userName: updated.email,
+      name: { formatted: updated.name },
+      active: updated.status === "active",
+      meta: { resourceType: "User", created: updated.createdAt.toISOString(), lastModified: updated.updatedAt.toISOString() },
     });
   });
 

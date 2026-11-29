@@ -14,7 +14,8 @@ import {
 } from "./threads.schemas";
 import { audit, AuditAction } from "@harvey/audit";
 import { getProvider } from "@harvey/models";
-import { search } from "@harvey/retrieval";
+import { checkWorkspaceSpendCap } from "@harvey/runner";
+import { search, verifyAnswerClaims } from "@harvey/retrieval";
 import { createStorage } from "@harvey/storage";
 import crypto from "node:crypto";
 import path from "node:path";
@@ -518,6 +519,7 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
     const connectorChunks = await queryKnowledgeConnectors({
       db,
       workspaceId: session.workspaceId,
+      userId: session.userId,
       activeConnectors,
       query: question,
     });
@@ -587,6 +589,12 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
 
     send("status", { label: `Synthesizing grounded answer across ${distinctDocs.length} source(s)…` });
 
+    await checkWorkspaceSpendCap({
+      db,
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      traceId,
+    });
     const provider = getProvider();
 
     // Prior conversation history (excluding the current user question)
@@ -651,6 +659,34 @@ export const threadsRoutes: FastifyPluginAsync<ThreadsRoutesOptions> = async (fa
 
       for (const citation of citedCitations) {
         send("citation", citation);
+      }
+
+      const verification = verifyAnswerClaims({
+        answer,
+        sources: citations.map((c, idx) => ({
+          index: c.index,
+          documentId: c.document_id,
+          documentName: c.document_name,
+          page: c.page,
+          text: chunks[idx]?.text ?? c.snippet ?? "",
+        })),
+      });
+      send("verification", verification);
+
+      if (verification.summary.issueFoundCount > 0) {
+        await audit({
+          db,
+          logger,
+          event: {
+            workspaceId: session.workspaceId,
+            actorId: session.userId,
+            action: AuditAction.AI_CLAIM_VERIFICATION_FLAGGED,
+            resourceType: "thread",
+            resourceId: id,
+            traceId,
+            payload: verification.summary,
+          },
+        });
       }
 
       await db.insert(message).values({

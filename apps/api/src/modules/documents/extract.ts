@@ -1,4 +1,6 @@
 import path from "node:path";
+import { ocrImage } from "@harvey/models";
+import { extractPptx, extractXlsx } from "./extract-office";
 
 export interface ExtractedDocument {
   extractedText: string;
@@ -9,6 +11,8 @@ export interface ExtractedDocument {
     | "eml"
     | "pdf"
     | "docx"
+    | "xlsx"
+    | "pptx"
     | "vision_ocr"
     | "whisper_audio"
     | "unsupported";
@@ -60,41 +64,15 @@ function countExplicitPages(text: string): number {
 }
 
 async function ocrImageWithOpenAI(buf: Buffer, mime: string): Promise<string> {
-  const apiKey = process.env["OPENAI_API_KEY"];
-  if (!apiKey) {
-    return "[ocr required: configure OPENAI_API_KEY for image OCR]";
+  try {
+    return await ocrImage(buf, mime);
+  } catch (error) {
+    const message = (error as Error).message;
+    if (message.includes("OPENAI_API_KEY")) {
+      return "[ocr required: configure OPENAI_API_KEY for image OCR]";
+    }
+    return `[ocr failed: ${message.slice(0, 300)}]`;
   }
-  const model = process.env["OPENAI_VISION_MODEL"] ?? "gpt-4o-mini";
-  const dataUrl = `data:${mime};base64,${buf.toString("base64")}`;
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 2048,
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: "Extract all text from this legal document image verbatim, preserving headings, clause numbers, and table structure.",
-            },
-            { type: "image_url", image_url: { url: dataUrl } },
-          ],
-        },
-      ],
-    }),
-  });
-  if (!response.ok) {
-    const detail = await response.text();
-    return `[ocr failed (${response.status}): ${detail.slice(0, 300)}]`;
-  }
-  const json = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  return json.choices?.[0]?.message?.content?.trim() || "[ocr failed: empty response]";
 }
 
 async function transcribeMediaWithOpenAI(buf: Buffer, mime: string, name: string): Promise<string> {
@@ -199,6 +177,38 @@ export async function extractDocumentText(
         extractedText: `[docx extraction failed: ${(e as Error).message}]`,
         pageCount: 1,
         extractionMethod: "docx",
+      };
+    }
+  }
+
+  if (
+    lowerMime === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+    ext === ".xlsx"
+  ) {
+    try {
+      const result = await extractXlsx(buf);
+      return { ...result, extractionMethod: "xlsx" };
+    } catch (e) {
+      return {
+        extractedText: `[xlsx extraction failed: ${(e as Error).message}]`,
+        pageCount: 1,
+        extractionMethod: "xlsx",
+      };
+    }
+  }
+
+  if (
+    lowerMime === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ||
+    ext === ".pptx"
+  ) {
+    try {
+      const result = await extractPptx(buf);
+      return { ...result, extractionMethod: "pptx" };
+    } catch (e) {
+      return {
+        extractedText: `[pptx extraction failed: ${(e as Error).message}]`,
+        pageCount: 1,
+        extractionMethod: "pptx",
       };
     }
   }

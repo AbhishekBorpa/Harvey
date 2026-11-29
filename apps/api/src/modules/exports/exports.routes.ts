@@ -1,6 +1,6 @@
 import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import { document, exportRecord, reviewTable, user } from "@harvey/db";
+import { auditEvent, document, exportRecord, message, reviewTable, thread, user, userMemory } from "@harvey/db";
 import type { DbClient } from "@harvey/db";
 import { audit } from "@harvey/audit";
 import { can, filter } from "@harvey/permissions";
@@ -455,5 +455,68 @@ export const exportsRoutes: FastifyPluginAsync<ExportsRoutesOptions> = async (fa
       .header("Content-Disposition", `attachment; filename="export-${record.id}.${record.format}"`)
       .header("Cache-Control", "no-store")
       .send(body);
+  });
+
+  // POST /exports/subject-access — GDPR/CCPA portable JSON export for a workspace user
+  fastify.post("/subject-access", async (request, reply) => {
+    const traceId = request.id ?? crypto.randomUUID();
+    const session = request.session;
+    if (!session) throw new AppError(ErrorCode.UNAUTHORIZED, "No session", 401, traceId);
+    if (session.role !== "owner" && session.role !== "admin") {
+      throw new AppError(ErrorCode.FORBIDDEN, "Admin or owner role required", 403, traceId);
+    }
+
+    const { user_id } = z.object({ user_id: z.string().uuid() }).parse(request.body);
+    const [targetUser] = await db
+      .select()
+      .from(user)
+      .where(and(eq(user.id, user_id), eq(user.workspaceId, session.workspaceId)));
+    if (!targetUser) {
+      throw new AppError(ErrorCode.NOT_FOUND, "User not found", 404, traceId);
+    }
+
+    const [threads, memories, audits] = await Promise.all([
+      db.select().from(thread).where(and(eq(thread.workspaceId, session.workspaceId), eq(thread.userId, user_id))),
+      db.select().from(userMemory).where(and(eq(userMemory.workspaceId, session.workspaceId), eq(userMemory.userId, user_id))),
+      db.select().from(auditEvent).where(and(eq(auditEvent.workspaceId, session.workspaceId), eq(auditEvent.actorId, user_id))),
+    ]);
+
+    const threadIds = threads.map((t) => t.id);
+    const messages = threadIds.length
+      ? await db.select().from(message).where(inArray(message.threadId, threadIds))
+      : [];
+
+    await audit({
+      db,
+      logger,
+      event: {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        action: "export.subject_access",
+        resourceType: "user",
+        resourceId: user_id,
+        traceId,
+        payload: { threads: threads.length, messages: messages.length, memories: memories.length, audits: audits.length },
+      },
+    });
+
+    return reply
+      .header("Cache-Control", "no-store")
+      .send({
+        exported_at: new Date().toISOString(),
+        workspace_id: session.workspaceId,
+        user: {
+          id: targetUser.id,
+          email: targetUser.email,
+          name: targetUser.name,
+          role: targetUser.role,
+          status: targetUser.status,
+        },
+        threads,
+        messages,
+        memories,
+        audit_events: audits,
+        trace_id: traceId,
+      });
   });
 };

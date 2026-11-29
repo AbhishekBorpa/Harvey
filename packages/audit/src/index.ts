@@ -2,6 +2,16 @@ export const AuditAction = {
   // Auth
   SESSION_CREATED: "auth.session_created",
   SESSION_ENDED: "auth.session_ended",
+  AUTH_SAML_LOGIN: "auth.saml_login",
+  API_KEY_CREATED: "api_key.created",
+  API_KEY_REVOKED: "api_key.revoked",
+  COMMENT_CREATED: "comment.created",
+  COMMENT_RESOLVED: "comment.resolved",
+  COMMENT_DELETED: "comment.deleted",
+  NOTIFICATION_CREATED: "notification.created",
+  MCP_SERVER_DISCOVERED: "mcp.server_discovered",
+  MCP_TOOL_CALLED: "mcp.tool_called",
+  ADMIN_SAML_UPDATED: "admin.saml_updated",
 
   // Workspaces
   WORKSPACE_CREATED: "workspace.created",
@@ -16,9 +26,13 @@ export const AuditAction = {
 
   // Documents
   DOCUMENT_UPLOADED: "document.uploaded",
+  DOCUMENT_DUPLICATE_DETECTED: "document.duplicate_detected",
+  DOCUMENT_MALWARE_DETECTED: "document.malware_detected",
   DOCUMENT_INGESTED: "document.ingested",
   DOCUMENT_DELETED: "document.deleted",
   DOCUMENT_VERSION_CREATED: "document.version_created",
+  DOCUMENT_OCR_COMPLETED: "document.ocr_completed",
+  DOCUMENT_OCR_FAILED: "document.ocr_failed",
   DRAFT_CREATED: "draft.created",
   DRAFT_LISTED: "draft.listed",
   DRAFT_VIEWED: "draft.viewed",
@@ -36,9 +50,25 @@ export const AuditAction = {
   // Retrieval
   RETRIEVAL_QUERY: "retrieval.query",
 
+  // Legal research
+  LEGAL_RESEARCH_SEARCHED: "legal_research.searched",
+  LEGAL_RESEARCH_CITE_CHECKED: "legal_research.cite_checked",
+  LEGAL_RESEARCH_MEMORANDUM_GENERATED: "legal_research.memorandum_generated",
+  LEGAL_SOURCE_UPDATED: "legal_research.source_updated",
+
   // Model
   MODEL_COMPLETION: "model.completion",
   MODEL_STREAM: "model.stream",
+  AI_SPEND_WARNING: "ai.spend_warning",
+  AI_SPEND_CAP_BLOCKED: "ai.spend_cap_blocked",
+  AI_CLAIM_VERIFICATION_FLAGGED: "ai.claim_verification_flagged",
+  PROMPT_CREATED: "prompt.created",
+  PROMPT_ACTIVATED: "prompt.activated",
+  PROMPT_ROLLED_BACK: "prompt.rolled_back",
+  BILLING_CHECKOUT_CREATED: "billing.checkout_created",
+  BILLING_SUBSCRIPTION_UPDATED: "billing.subscription_updated",
+  BILLING_WEBHOOK_RECEIVED: "billing.webhook_received",
+  BILLING_ENTITLEMENT_BLOCKED: "billing.entitlement_blocked",
 
   // Tools
   TOOL_CALL: "tool.call",
@@ -62,6 +92,9 @@ export const AuditAction = {
   AGENT_TRIGGER_UPDATED: "agent_trigger.updated",
   AGENT_TRIGGER_DELETED: "agent_trigger.deleted",
   AGENT_RUN_STARTED: "agent.run_started",
+  AGENT_DELEGATED: "agent.delegated",
+  AGENT_HANDOFF_COMPLETED: "agent.handoff_completed",
+  AGENT_HANDOFF_FAILED: "agent.handoff_failed",
   REVIEW_TABLE_CREATED: "review_table.created",
   REVIEW_TABLE_UPDATED: "review_table.updated",
   REVIEW_TABLE_DELETED: "review_table.deleted",
@@ -84,7 +117,19 @@ export const AuditAction = {
   GROUP_DELETED: "admin.group_deleted",
   GROUP_MEMBER_ADDED: "admin.group_member_added",
   GROUP_MEMBER_REMOVED: "admin.group_member_removed",
+  // Connectors / DMS
   CONNECTOR_UPDATED: "admin.connector_updated",
+  DMS_PULLED: "dms.pulled",
+  DMS_PUSH_REQUESTED: "dms.push_requested",
+  DMS_PUSHED: "dms.pushed",
+  DMS_WEBHOOK_RECEIVED: "dms.webhook_received",
+  DMS_ACL_SYNCED: "dms.acl_synced",
+  DMS_CONFLICT_DETECTED: "dms.conflict_detected",
+  DMS_CONFLICT_RESOLVED: "dms.conflict_resolved",
+  OAUTH_CONNECTED: "oauth.connected",
+  OAUTH_REFRESHED: "oauth.refreshed",
+  OAUTH_REVOKED: "oauth.revoked",
+  OAUTH_TOKEN_FAILED: "oauth.token_failed",
 
   // Export
   EXPORT_INITIATED: "export.initiated",

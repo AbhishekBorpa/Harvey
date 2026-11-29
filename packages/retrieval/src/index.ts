@@ -193,3 +193,5 @@ export async function search(opts: SearchOptions): Promise<RetrievedChunk[]> {
   result.sort((left, right) => right.score - left.score || left.ord - right.ord);
   return lexicalRerank(query, result.slice(0, limit * 2)).slice(0, limit);
 }
+
+export * from "./verify";

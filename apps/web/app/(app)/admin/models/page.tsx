@@ -9,6 +9,7 @@ type R = { task: string; model: string; description: string };
 export default function AdminModelsPage() {
   const [models, setModels] = React.useState<M[]>([]);
   const [routing, setRouting] = React.useState<R[]>([]);
+  const [configuredProviders, setConfiguredProviders] = React.useState<string[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [requestOpen, setRequestOpen] = React.useState(false);
   const [requestModelName, setRequestModelName] = React.useState("");
@@ -20,7 +21,7 @@ export default function AdminModelsPage() {
 
   React.useEffect(() => {
     fetch("/api/admin/models", { credentials: "include" })
-      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || "Failed"); setModels(d.models ?? []); setRouting(d.routing ?? []); })
+      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || "Failed"); setModels(d.models ?? []); setRouting(d.routing ?? []); setConfiguredProviders(d.configured_providers ?? []); })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -57,7 +58,8 @@ export default function AdminModelsPage() {
           ["Routing rules", loading ? "—" : String(routing.length), "active tasks"],
           ["Deprecated", loading ? "—" : String(models.filter((m) => m.status.toLowerCase().includes("retire") || m.status.toLowerCase() === "deprecated").length), "in the catalog"],
           ["Default model", loading ? "—" : (routing[0]?.model ?? "—"), "first routing task"],
-        ].map(([k, v, d]) => (
+          ["Active providers", loading ? "—" : (configuredProviders.length > 0 ? configuredProviders.join(", ") : "None"), "configured keys"],
+        ].slice(0, 4).map(([k, v, d]) => (
           <div key={k} className="border border-line rounded-10 p-[13px_15px]">
             <div className="text-[11.5px] text-faint">{k}</div>
             <div className="text-[21px] font-semibold tracking-[-0.022em] mt-6 tabular-nums text-ink">{v}</div>
