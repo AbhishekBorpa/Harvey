@@ -25,6 +25,7 @@
     "@harvey/db": "workspace:*",
     "@harvey/entitlements": "workspace:*",
     "@harvey/identity": "workspace:*",
+    "@harvey/mcp": "workspace:*",
     "@harvey/models": "workspace:*",
     "@harvey/permissions": "workspace:*",
     "@harvey/retrieval": "workspace:*",

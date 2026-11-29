@@ -203,6 +203,9 @@ importers:
       '@harvey/identity':
         specifier: workspace:*
         version: link:../../packages/identity
+      '@harvey/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@harvey/models':
         specifier: workspace:*
         version: link:../../packages/models
