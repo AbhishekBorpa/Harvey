@@ -215,6 +215,9 @@ importers:
       '@harvey/retrieval':
         specifier: workspace:*
         version: link:../../packages/retrieval
+      '@harvey/runner':
+        specifier: workspace:*
+        version: link:../../packages/runner
       '@harvey/shared':
         specifier: workspace:*
         version: link:../../packages/shared

@@ -29,6 +29,7 @@
     "@harvey/models": "workspace:*",
     "@harvey/permissions": "workspace:*",
     "@harvey/retrieval": "workspace:*",
+    "@harvey/runner": "workspace:*",
     "@harvey/shared": "workspace:*",
     "@harvey/storage": "workspace:*",
     "@harvey/tools": "workspace:*",
