@@ -465,8 +465,29 @@ export function getProvider(): ModelProvider {
 }
 
 export { ocrImage } from "./ocr";
-export * from "./pricing";
-export * from "./router";
-export * from "./structured";
-export * from "./prompts";
+export {
+  MODEL_PRICING_PER_1M,
+  getModelPrice,
+  computeCompletionCostUsd,
+  type ModelPrice,
+} from "./pricing";
+export {
+  TASK_ROUTING_TABLE,
+  getConfiguredProviderMap,
+  resolveModelCandidates,
+  completeWithFallback,
+  streamWithFallback,
+  NoPermittedModelError,
+  type ProviderId,
+  type RoutingTask,
+  type ModelCandidate,
+  type RoutedCompletionResult,
+} from "./router";
+export {
+  completeStructured,
+  extractJsonText,
+  StructuredOutputError,
+  type StructuredSchema,
+} from "./structured";
+export { renderPromptTemplate } from "./prompts";
 export { logger };
