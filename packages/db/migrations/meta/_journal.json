@@ -155,6 +155,146 @@
       "when": 1795210000000,
       "tag": "0021_draft_persistence",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795211000000,
+      "tag": "0022_workspace_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795212000000,
+      "tag": "0023_user_memory",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795213000000,
+      "tag": "0024_matter_fact_graph",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795214000000,
+      "tag": "0025_horizon_and_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795215000000,
+      "tag": "0026_space_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795216000000,
+      "tag": "0027_document_client_matters",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795217000000,
+      "tag": "0028_retention_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795218000000,
+      "tag": "0029_translations",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795219000000,
+      "tag": "0030_thread_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795220000000,
+      "tag": "0031_document_hash_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795221000000,
+      "tag": "0032_legal_research",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795222000000,
+      "tag": "0033_dms_two_way_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795223000000,
+      "tag": "0034_oauth_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795224000000,
+      "tag": "0035_workspace_spend_caps",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795225000000,
+      "tag": "0036_multi_agent_orchestration",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795226000000,
+      "tag": "0037_prompt_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795227000000,
+      "tag": "0038_workspace_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795228000000,
+      "tag": "0039_saml_providers",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795229000000,
+      "tag": "0040_api_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795230000000,
+      "tag": "0041_comments_and_notifications",
+      "breakpoints": true
     }
   ]
 }
